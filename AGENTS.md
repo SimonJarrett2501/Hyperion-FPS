@@ -1,0 +1,20 @@
+# Hyperion FPS — repository instructions
+
+## Context and cost
+- Start with docs/STATUS.md and use docs/ARCHITECTURE.md as a file map. Read other docs only when relevant.
+- Locate relevant code with targeted file listings or searches; do not read the entire repository by default.
+- Exclude assets, build output, caches, dependency folders, and generated files from broad searches. Inspect an asset only if the current task needs it.
+- Never dump binary files, minified bundles, or embedded resource data into the model context. Keep binary assets as separate files; refer to paths and small metadata.
+- Read enough dependent code to implement the requested change correctly; do not skip necessary verification.
+- Make focused patches and tests. Avoid unrelated rewrites, duplicate documentation, and speculative scaffolding.
+- Keep summaries concise: changed files, tests, unresolved issues.
+- Update docs/STATUS.md after substantive changes and update only affected design docs.
+
+## Design and correctness
+- The user owns the Hyperion canon. Preserve confirmed facts; never invent canon, abbreviations, map layouts, asset names, or gameplay constants.
+- Ask if a required detail or materially consequential technical choice is unknown.
+- Preserve the original game design and early-2000s / DirectX 8 visual direction; do not copy existing games or their assets.
+- Keep rendering, simulation, input, gameplay, UI, level data and assets separate.
+- Use explicit units in simulation interfaces; do not assume unspecified movement speeds, HP values, or scale.
+- Run the smallest relevant tests, plus a suitable build or launch check when behavior changes.
+- Do not commit credentials, third-party protected assets without authorization, or local/generated output.

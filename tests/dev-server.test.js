@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createDevServer } from '../scripts/dev.mjs';
+
+test('dev server serves the entry and ES module, but not private project docs', async t => {
+  const server = createDevServer().listen(0, '127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const page = await fetch(base + '/');
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Hyperion FPS/);
+  const module = await fetch(base + '/src/main.js');
+  assert.equal(module.status, 200);
+  assert.match(module.headers.get('content-type'), /javascript/);
+  assert.match(await module.text(), /Development bootstrap ready/);
+  for (const path of ['/AGENTS.md', '/docs/CANON.md', '/src/%2e%2e%2fAGENTS.md', '/missing.glb']) {
+    assert.equal((await fetch(base + path)).status, 404);
+  }
+});

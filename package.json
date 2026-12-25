@@ -1,0 +1,13 @@
+{
+  "name": "hyperion-fps",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/dev.mjs",
+    "test": "node --test"
+  }
+}

@@ -8,7 +8,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | src/core/ | Shared state, math, simulation loop, pause and synthesized sound |
 | src/player/ | Input and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
-| src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves SG-1 level collisions and ray tests |
+| src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js |
 | src/levels/ | SG-1 resource loader, door interactions and layout.js for spawn, zone names and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world and character rendering |
 | src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |

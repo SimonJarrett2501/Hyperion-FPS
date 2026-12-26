@@ -1,5 +1,6 @@
 export async function resource(path, kind = 'gzip') {
   const url = new URL('../../assets/' + path, import.meta.url);
+  if (path.startsWith('maps/') || path === 'textures/sg1-light.jpg') url.search = '?v=bay3';
   const res = await fetch(url);
   if (!res.ok) throw new Error(path + ' — HTTP ' + res.status);
   if (kind === 'json') return res.json();

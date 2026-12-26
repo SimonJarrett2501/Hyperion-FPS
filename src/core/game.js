@@ -1,3 +1,4 @@
+import { map } from '../levels/sg1.js';
 import { inBay } from '../levels/layout.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
@@ -14,7 +15,7 @@ import { live } from '../player/animation.js';
 function tick(dt) {
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
-  steer(game, dt, aim, low);
+  steer(game, dt, aim, low, map.cars);
   const p = game.player;
   const N = Math.ceil((dt * Math.hypot(p.vx, p.vz)) / 0.04) || 1;
   for (let i = 0; i < N; i++) move((p.vx * dt) / N, (p.vz * dt) / N);

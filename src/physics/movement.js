@@ -1,3 +1,14 @@
+import {
+  roof,
+  windshield,
+  roofWidth,
+  hoodFront,
+  bumper,
+  fender,
+  hoodHeight,
+  support,
+  bayClearance,
+} from './sg1.js';
 import { roofHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
@@ -11,29 +22,26 @@ const EYE = 1.89;
 const hop = () => game.altitude;
 const hulls = map.solids.slice(-map.cars.length);
 const fixedSolids = map.solids.slice(0, -map.cars.length);
-const cabins = map.cars.map(([x, z], i) => {
-  let b = hulls[i].slice();
-  b[3] = x + 1.765;
-  return b;
-});
-const hoodHeight = (u) => 1.665 + 0.15 * (3.7242 - clamp(u, 1.7242, 3.7242));
+const cabins = map.cars.map(([x, z], i) => [
+  hulls[i][0],
+  0,
+  z - roofWidth,
+  x + windshield,
+  roof,
+  z + roofWidth,
+]);
 function floorY(x, z) {
-  let floor = 0;
-  for (let [cx, cz] of map.cars) {
-    let u = x - cx,
-      w = Math.abs(z - cz);
-    if (u > 1.75 && u < 4.19 && w < 1.6) {
-      if (u < 3.81 && w < 1.06) floor = hoodHeight(u) - Math.max(0, w - 0.6) * 0.534;
-      else if (u < 3.81) floor = 1.465;
-      else floor = 0.84;
-    }
+  for (const [cx, cz] of map.cars) {
+    const h = support(x - cx, Math.abs(z - cz));
+    // A ledge overhead cannot be a landing surface.
+    if (h && h <= game.altitude + (game.airborne ? 0.025 : 0.095)) return h;
   }
-  return floor;
+  return 0;
 }
 function ceilingAt(x, z) {
   const h = roofHeight(x, z);
   if (h === 3.5) return 3.04;
-  if (h === 5) return 4.21;
+  if (h === 5) return bayClearance;
   if (x < -4.72 && z > 16.22 && z < 20.28) return 4;
   return Math.min(4.84, 8.57 - Math.abs(x));
 }
@@ -104,15 +112,15 @@ function ray(org, v, skip = 0) {
       cx = map.cars[i][0],
       cz = map.cars[i][1];
     slab(org, v, cabins[i], base, b);
-    slab(org, v, [cx + 1.765, 0, b[2], cx + 3.81, 1.465, b[5]], base, b);
-    slab(org, v, [cx + 3.81, 0, b[2], b[3], 0.84, b[5]], base, b);
+    slab(org, v, [b[0], 0, b[2], cx + hoodFront, fender, b[5]], base, b);
+    slab(org, v, [cx + hoodFront, 0, b[2], b[3], bumper, b[5]], base, b);
     let u = org[0] - cx,
       d = (hoodHeight(2) + 0.3 - org[1] - 0.15 * u) / (v[1] + 0.15 * v[0]);
     if (
       d > skip &&
       d < near &&
-      u + d * v[0] >= 1.765 &&
-      u + d * v[0] < 3.81 &&
+      u + d * v[0] >= windshield &&
+      u + d * v[0] < hoodFront &&
       Math.abs(org[2] + d * v[2] - cz) < 1.06
     ) {
       near = d;
@@ -152,6 +160,7 @@ function move(dx, dz) {
       z = Z + ((z - Z) * r) / dist;
     }
   }
+  let truckContact = false;
   for (let it = 0; it < 3; it++) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= 0) continue;
@@ -161,24 +170,30 @@ function move(dx, dz) {
       let [a, , c, r, , f] = hulls[i],
         cx = map.cars[i][0],
         cz = map.cars[i][1];
-      let u = x - cx,
-        margin = game.airborne ? 0.007 : 0.095;
-      let high = game.altitude + margin;
-      if (high >= 0.84) r = cx + 3.81;
-      if (high >= 1.465) r = cabins[i][3];
-      push(clamp(x, a, r), clamp(z, c, f), 0.214);
-      if (high >= 1.465 && high < hoodHeight(u)) {
-        let edge = clamp(0.6 + (hoodHeight(u) - high) / 0.534, 0.6, 1.06);
-        let width = edge;
-        let nose = cx + clamp(3.7242 - (high - 1.665) / 0.15, 1.765, 3.81);
-        if (high < 1.665) nose = cx + 3.81;
-        push(clamp(x, a, nose), clamp(z, cz - width, cz + width), 0.082);
+      const high = game.altitude + (game.airborne ? 0.007 : 0.095);
+      if (high >= roof) continue;
+      const prevX = x,
+        prevZ = z;
+      if (high < fender) {
+        if (high >= bumper) r = cx + hoodFront;
+        push(clamp(x, a, r), clamp(z, c, f), 0.214);
+      } else {
+        push(clamp(x, a, cx + windshield), clamp(z, cz - roofWidth, cz + roofWidth), 0.214);
+        const edge = clamp(0.6 + (hoodHeight(x - cx) - high) / 0.534, 0.6, 1.06);
+        const nose = Math.min(hoodFront, (hoodHeight(0) - high) / 0.15);
+        if (nose > windshield)
+          push(clamp(x, cx + windshield, cx + nose), clamp(z, cz - edge, cz + edge), 0.082);
       }
+      if (x !== prevX || z !== prevZ) truckContact = true;
     }
     for (let d of map.doors) push(...closestPoint(d, x, z), 0.269);
   }
-  if (Math.abs(x - game.player.x) < Math.abs(dx) * 0.15) game.player.vx = 0;
-  if (Math.abs(z - game.player.z) < Math.abs(dz) * 0.15) game.player.vz = 0;
+  // While ascending, slide up the obstacle without spending the approach
+  // velocity. Once the boots clear the edge it carries the player over it.
+  if (!(truckContact && game.airborne && game.vertical > 0)) {
+    if (Math.abs(x - game.player.x) < Math.abs(dx) * 0.15) game.player.vx = 0;
+    if (Math.abs(z - game.player.z) < Math.abs(dz) * 0.15) game.player.vz = 0;
+  }
   game.player.x = x;
   game.player.z = z;
 }

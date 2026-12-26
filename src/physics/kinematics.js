@@ -1,3 +1,5 @@
+import { roof, windshield } from './sg1.js';
+
 // Metres and seconds. Turning in flight rotates momentum, never adds to it.
 export const GRAVITY = 3.71;
 export const LIFT = Math.sqrt(2 * GRAVITY * 1.99);
@@ -5,7 +7,7 @@ export const RECOVERY = 0.32;
 const AIR_TURN = Math.PI / 20; // 9°/s at full lateral input
 export const speeds = { duck: 1.43, aim: 2.06, walk: 2.94, run: 6.25 };
 
-export function steer(state, dt, aim, low) {
+export function steer(state, dt, aim, low, cars = []) {
   const { player, keys, yaw } = state;
   const side = +!!keys.KeyD - +!!keys.KeyA;
   const forward = +!!keys.KeyW - +!!keys.KeyS;
@@ -18,7 +20,28 @@ export function steer(state, dt, aim, low) {
 
   if (state.airborne) {
     const speed = Math.hypot(vx, vz);
-    if (!length || !speed) return;
+    if (!length) return;
+    // A standing jump against the truck has no approach velocity. Let the
+    // suit pull toward the nose or windshield only on the way up.
+    if (
+      state.vertical > 0 &&
+      vx <= 0 &&
+      speed < speeds.walk &&
+      x < -0.55 &&
+      cars.some(
+        ([cx, cz]) =>
+          Math.abs(player.z - cz) < 1.4 &&
+          player.x - cx >= windshield &&
+          player.x - cx <= 4.65 &&
+          state.altitude < roof,
+      )
+    ) {
+      const top = aim ? speeds.aim : speeds.walk;
+      const pull = Math.min(-x * top, Math.sqrt(Math.max(0, top * top - vz * vz)));
+      player.vx = Math.min(vx, -pull);
+      return;
+    }
+    if (!speed) return;
     const correction = (vx * z - vz * x) / speed;
     const turn = correction * AIR_TURN * dt;
     player.vx = vx * Math.cos(turn) - vz * Math.sin(turn);

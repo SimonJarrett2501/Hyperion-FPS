@@ -13,3 +13,4 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - HUD, pause menu and procedural Web Audio.
 
 No combat NPCs, campaign or working damage system yet. Health and armor indicators are placeholders.
+- Russian and English UI. The selector in the Esc / P menu remembers the language in local storage when available. In-world signage stays in Russian.

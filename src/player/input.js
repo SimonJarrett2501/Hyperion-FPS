@@ -80,6 +80,7 @@ function full() {
 }
 document.addEventListener('keydown', (e) => {
   let k = e.code;
+  if (!game.active && e.target.closest?.('button, select, input') && k !== 'KeyP') return;
   if (k === 'Escape' || k === 'KeyP') {
     if (!e.repeat) {
       if (game.active) pause();
@@ -115,12 +116,18 @@ document.addEventListener('keydown', (e) => {
     ];
     $('expression').value = live.face;
     game.open = true;
-    msg($('expression').selectedOptions[0].textContent);
+    msg({ auto: 'Авто', talk: 'Речь', frown: 'Хмурится', still: 'Покой' }[live.face]);
   }
 });
 document.addEventListener('keyup', (e) => {
   delete game.keys[e.code];
 });
+function refreshLanguage() {
+  text('sounds', game.sound ? 'Включён' : 'Выключен');
+  game.redraw = true;
+}
+$('language').addEventListener('change', refreshLanguage);
+refreshLanguage();
 $('go').onclick = start;
 $('begin').onclick = start;
 $('sounds').onclick = toggleSound;

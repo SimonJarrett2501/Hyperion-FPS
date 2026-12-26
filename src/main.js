@@ -1,3 +1,5 @@
+import { initLanguage, translate } from './ui/language.js';
+initLanguage();
 try {
   await import('./player/input.js');
   const { loadLevel } = await import('./rendering/scene.js');
@@ -8,6 +10,6 @@ try {
 } catch (error) {
   const loading = document.getElementById('loading');
   loading.hidden = false;
-  loading.textContent = 'Ошибка загрузки комплекса. ' + error.message;
+  loading.textContent = translate('Ошибка загрузки комплекса.') + ' ' + error.message;
   console.error(error);
 }

@@ -11,7 +11,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves SG-1 level collisions and ray tests |
 | src/levels/ | SG-1 resource loader, door interactions and layout.js for spawn, zone names and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world and character rendering |
-| src/ui/ | HUD, menu styling and labels |
+| src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js) |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, labels, Hyperion stencil and mars.jpg panorama |
 | assets/models/ | Legioner-RPK29.glb.bin (soldier, weapon, textures and directional animation clips), Hyperion-SG1.glb (standalone scene for editors) |

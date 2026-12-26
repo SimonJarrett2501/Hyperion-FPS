@@ -1,3 +1,4 @@
+import { translate } from './language.js';
 import { zoneAt } from '../levels/layout.js';
 import { dot } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
@@ -6,7 +7,8 @@ import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
 import { focusDoor } from '../levels/doors.js';
 
-const text = (key, v) => {
+const text = (key, value) => {
+  const v = translate(value);
   if ($(key).textContent !== v) $(key).textContent = v;
 };
 function label(k, t) {

@@ -1,13 +1,14 @@
+import { translate } from '../ui/language.js';
 const $ = (id) => document.getElementById(id),
   cv = $('screen'),
   gl = cv.getContext('webgl2', { antialias: false, alpha: false });
 function fail(e) {
   $('loading').hidden = false;
-  $('loading').textContent = 'Ошибка загрузки. ' + e;
+  $('loading').textContent = translate('Ошибка загрузки.') + ' ' + e;
   console.error(e);
 }
 window.onerror = (msg) => fail(msg);
-if (!gl) throw Error('Нужен браузер с поддержкой WebGL 2.');
+if (!gl) throw Error(translate('Нужен браузер с поддержкой WebGL 2.'));
 function shader(t, s) {
   const a = gl.createShader(t);
   gl.shaderSource(a, '#version 300 es\nprecision highp float; precision highp int;\n' + s);

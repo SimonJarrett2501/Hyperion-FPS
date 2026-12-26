@@ -1,0 +1,144 @@
+const english = {
+  'Гиперион. Горно-литейный комплекс на Марсе': 'Hyperion. Mars Mining and Foundry Complex',
+  'Марс / Горно-литейный комплекс': 'Mars  /  Mining and Foundry Complex',
+  'Гиперион / БИСТ-1ОГП': 'Hyperion  /  BIST-1OGP',
+  'Загрузка комплекса…': 'Loading complex…',
+  'Ошибка загрузки комплекса.': 'Failed to load the complex.',
+  'Ошибка загрузки.': 'Loading failed.',
+  'Нужен браузер с поддержкой WebGL 2.': 'This game requires a browser with WebGL 2 support.',
+  'Войти в комплекс': 'Enter complex',
+  Пауза: 'Paused',
+  Управление: 'Controls',
+  Язык: 'Language',
+  Движение: 'Move',
+  'РПК в руки / на ранец': 'Draw / stow RPK',
+  Бег: 'Sprint',
+  Огонь: 'Fire',
+  ЛКМ: 'LMB',
+  Приседание: 'Crouch',
+  'Прицел и одиночные': 'Aim / semi-auto',
+  'Удерж. ПКМ': 'Hold RMB',
+  Прыжок: 'Jump',
+  Пробел: 'Space',
+  'Смена магазина': 'Reload',
+  'Открыть / закрыть дверь': 'Open / close door',
+  Забрало: 'Visor',
+  'Смена камеры': 'Switch view',
+  'Сменить мимику': 'Cycle expressions',
+  'Реакция на попадание': 'Hit reaction',
+  Моргание: 'Blink',
+  'С прицелом доступен только шаг. Для осмотра бойца со стороны зажми Alt и двигай мышью. Колесо меняет расстояние до камеры. Повторное нажатие V возвращает вид от первого лица.':
+    'You can only walk while aiming. In third person, hold Alt and move the mouse to orbit the soldier. Scroll to zoom. Press V again to return to first person.',
+  Чувствительность: 'Sensitivity',
+  Звук: 'Sound',
+  Включён: 'On',
+  Выключен: 'Off',
+  Мимика: 'Expression',
+  Авто: 'Auto',
+  Покой: 'Neutral',
+  Хмурится: 'Frown',
+  Речь: 'Talking',
+  Вручную: 'Manual',
+  Экран: 'Display',
+  'На весь экран': 'Full screen',
+  'Левый глаз ↔': 'Left eye ↔',
+  'Левый глаз ↕': 'Left eye ↕',
+  'Правый глаз ↔': 'Right eye ↔',
+  'Правый глаз ↕': 'Right eye ↕',
+  Брови: 'Eyebrows',
+  Челюсть: 'Jaw',
+  Продолжить: 'Resume',
+  'Вернуться на старт': 'Return to start',
+  'Кухня и зона отдыха': 'Kitchen and break room',
+  Щиток: 'Electrical room',
+  'Коридор КД-МО': 'KD-MO corridor',
+  'Коридор КО-МО': 'KO-MO corridor',
+  Проезд: 'Vehicle passage',
+  'Склад запчастей': 'Parts storage',
+  'Бокс 01': 'Bay 01',
+  'Бокс 02': 'Bay 02',
+  'РПК-29': 'RPK-29',
+  'Захват магазина': 'Gripping magazine',
+  'Отделение магазина': 'Releasing magazine',
+  'Выброс магазина': 'Dropping magazine',
+  'Подача из ранца слева': 'Feeding from left pack hatch',
+  'Перенос магазина': 'Bringing up magazine',
+  'Установка магазина': 'Inserting magazine',
+  'Магазин зафиксирован': 'Magazine seated',
+  'Захват РПК': 'Gripping RPK',
+  'Снятие РПК справа': 'Drawing RPK from right side',
+  'Перехват цевья': 'Gripping handguard',
+  'Уборка РПК на ранец': 'Stowing RPK on pack',
+  'РПК на ранце': 'RPK stowed',
+  'РПК на ранце справа': 'RPK stowed on right side',
+  'От бедра': 'Hip fire',
+  'Прицельная стойка': 'Aiming',
+  Вскидка: 'Raising weapon',
+  'Переход к стрельбе от бедра': 'Lowering weapon',
+  'Одиночный выстрел': 'Single shot',
+  'Автоматический огонь': 'Automatic fire',
+  'На ранце': 'Stowed',
+  Перезарядка: 'Reloading',
+  Пусто: 'Empty',
+  Одиночный: 'Semi-auto',
+  Автомат: 'Full auto',
+  'Забрало открыто': 'Visor open',
+  'Забрало закрыто': 'Visor closed',
+  Герметично: 'Sealed',
+  'Дверь заперта': 'Door locked',
+  'Отступи от створки': 'Stand clear of the door',
+  Заперто: 'Locked',
+  'Е   ·   Закрыть': 'E   ·   Close',
+  'Е   ·   Потянуть': 'E   ·   Pull',
+  'Е   ·   Толкнуть': 'E   ·   Push',
+  '1   ·   Снять РПК с ранца': '1   ·   Draw RPK',
+  'R   ·   Сменить магазин': 'R   ·   Reload',
+  Присед: 'Crouched',
+  'Вид со стороны  ·  Alt + мышь — облететь бойца': 'Third person  ·  Alt + mouse to orbit',
+  'Вид от первого лица': 'First person',
+};
+
+const preference = 'hyperion.language';
+let language = 'ru';
+export function translate(value) {
+  return language === 'en' && Object.hasOwn(english, value) ? english[value] : value;
+}
+
+// Cache the original static text nodes so switching languages preserves icons,
+// keyboard hints, focus, form state and all attached event listeners.
+export function initLanguage() {
+  const picker = document.getElementById('language');
+  const canvas = document.getElementById('screen');
+  const description = canvas.getAttribute('aria-label');
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const labels = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest('#language,#sounds,#zone,#seal,#auto,script')) continue;
+    const original = node.data;
+    const key = original.trim().replace(/\s+/g, ' ');
+    if (Object.hasOwn(english, key)) labels.push({ node, original, key });
+  }
+  function apply() {
+    language = picker.value;
+    document.documentElement.lang = language;
+    canvas.setAttribute('aria-label', translate(description));
+    for (const { node, original, key } of labels) {
+      node.data = language === 'ru' ? original : original.replace(original.trim(), translate(key));
+    }
+  }
+  try {
+    if (localStorage.getItem(preference) === 'en') picker.value = 'en';
+  } catch {
+    /* Private browsing may disable storage. */
+  }
+  apply();
+  picker.addEventListener('change', () => {
+    apply();
+    try {
+      localStorage.setItem(preference, language);
+    } catch {
+      /* Keep the selection for this session. */
+    }
+  });
+}

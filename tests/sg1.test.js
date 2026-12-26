@@ -80,3 +80,36 @@ test('both gate surrounds reach the head wall and stop lines clear drains and ce
   assert.equal(corners.size, 4);
   assert.equal(bars, 12);
 });
+
+test('electrical room deck and ceiling have one visible layer each', () => {
+  const bytes = gunzipSync(read('sg1.mesh.bin'));
+  const mesh = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  const { batches } = JSON.parse(read('sg1.json'));
+  const [, , start, count] = batches[0];
+  // Probe inside the clear aisle. Opposite winding is also visible in WebGL.
+  for (const [y, normal] of [
+    [0, 1],
+    [3.5, -1],
+  ]) {
+    const samples = [
+      [9.13, 8.14],
+      [10.19, 8.61],
+      [10.94, 8.17],
+    ];
+    for (const [x, z] of samples) {
+      const hits = [];
+      for (let i = start * 14; i < (start + count) * 14; i += 42) {
+        if ([1, 15, 29].some((k) => Math.abs(mesh[i + k] - y) > 1e-5)) continue;
+        const sides = [0, 14, 28].map((offset) => {
+          const a = i + offset,
+            b = i + ((offset + 14) % 42);
+          return (
+            (mesh[b] - mesh[a]) * (z - mesh[a + 2]) - (mesh[b + 2] - mesh[a + 2]) * (x - mesh[a])
+          );
+        });
+        if (sides.every((v) => v > 0) || sides.every((v) => v < 0)) hits.push(mesh[i + 4]);
+      }
+      assert.deepEqual(hits, [normal], 'surface at ' + [x, y, z]);
+    }
+  }
+});

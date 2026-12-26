@@ -19,3 +19,4 @@
 - Use explicit units in simulation interfaces; do not assume unspecified movement speeds, HP values, or scale.
 - Run the smallest relevant tests, plus a suitable build or launch check when behavior changes.
 - Do not commit credentials, third-party protected assets without authorization, or local/generated output.
+- For geometry sharing a surface, check for overlapping coplanar faces before publishing. Remove hidden duplicates, split intersecting markings or give overlays a deliberate depth offset. Check the result from multiple viewing angles.

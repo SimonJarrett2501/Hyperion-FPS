@@ -119,8 +119,11 @@ export function initLanguage() {
     const key = original.trim().replace(/\s+/g, ' ');
     if (Object.hasOwn(english, key)) labels.push({ node, original, key });
   }
-  function apply() {
-    language = picker.value;
+  function apply(next) {
+    language = next;
+    for (const button of picker.children) {
+      button.setAttribute('aria-pressed', String(button.value === language));
+    }
     document.documentElement.lang = language;
     canvas.setAttribute('aria-label', translate(description));
     for (const { node, original, key } of labels) {
@@ -128,13 +131,15 @@ export function initLanguage() {
     }
   }
   try {
-    if (localStorage.getItem(preference) === 'en') picker.value = 'en';
+    if (localStorage.getItem(preference) === 'en') language = 'en';
   } catch {
     /* Private browsing may disable storage. */
   }
-  apply();
-  picker.addEventListener('change', () => {
-    apply();
+  apply(language);
+  picker.addEventListener('click', ({ target }) => {
+    if (target.value !== 'en' && target.value !== 'ru') return;
+    apply(target.value);
+    picker.dispatchEvent(new Event('change'));
     try {
       localStorage.setItem(preference, language);
     } catch {

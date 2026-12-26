@@ -7,6 +7,8 @@ test('language changes immediately and survives an unavailable storage backend',
   let choose;
   const picker = {
     value: 'ru',
+    children: [],
+    dispatchEvent() {},
     addEventListener: (_, fn) => {
       choose = fn;
     },
@@ -32,7 +34,7 @@ test('language changes immediately and survives an unavailable storage backend',
     initLanguage();
     assert.equal(translate('Заперто'), 'Заперто');
     picker.value = 'en';
-    choose();
+    choose({target: picker});
     assert.equal(translate('Заперто'), 'Locked');
     assert.equal(translate('45'), '45');
     for (const path of ['levels/layout', 'levels/doors', 'player/input', 'ui/hud']) {
@@ -41,7 +43,7 @@ test('language changes immediately and survives an unavailable storage backend',
         assert.doesNotMatch(translate(label), /[а-яё]/i);
     }
     picker.value = 'ru';
-    choose();
+    choose({target: picker});
     assert.equal(translate('Перезарядка'), 'Перезарядка');
   } finally {
     delete globalThis.document;

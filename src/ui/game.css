@@ -314,7 +314,7 @@ canvas,
   text-transform: uppercase;
 }
 .menu-title,
-.menu-title label {
+.languages {
   display: flex;
   align-items: center;
   gap: 0.65em;
@@ -324,9 +324,14 @@ canvas,
   justify-content: space-between;
   margin: 9px 0 16px;
 }
-.menu-title select {
-  max-width: none;
-  color: var(--gold);
+#language {
+  display: flex;
+}
+#language button[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #221f18;
+  font-weight: bold;
 }
 h1 {
   font-size: 28px;

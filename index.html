@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HYPERION: Marthian Recall</title>
-<link rel="stylesheet" href="./src/ui/game.css">
+<link rel="stylesheet" href="./src/ui/game.css?v=lang2">
 </head>
 <body>
 <canvas id="screen" tabindex="0" aria-label="Гиперион. Горно-литейный комплекс на Марсе"></canvas>
@@ -40,7 +40,12 @@
   <header><span>Гиперион &nbsp; / &nbsp; БИСТ-1ОГП</span><span>Пауза</span></header>
   <div class="menu-title">
    <h1>Управление</h1>
-   <label>Язык <select id="language"><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select></label>
+   <div class="languages"><span id="language-title">Язык</span>
+    <div id="language" role="group" aria-labelledby="language-title">
+     <button type="button" lang="ru" value="ru" aria-pressed="true">Русский</button>
+     <button type="button" lang="en" value="en" aria-pressed="false">English</button>
+    </div>
+   </div>
   </div>
   <div class="controls">
    <div>Движение <kbd>W A S D</kbd></div><div>РПК в руки / на ранец <kbd>1</kbd></div>
@@ -68,5 +73,15 @@
 </div>
 <div id="loading">Загрузка комплекса…</div>
 
-<script type="module" src="./src/main.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./src/ui/language.js": "./src/ui/language.js?v=lang2",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=lang2",
+    "./src/player/input.js": "./src/player/input.js?v=lang2",
+    "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=lang2"
+  }
+}
+</script>
+<script type="module" src="./src/main.js?v=lang2"></script>
 </body></html>

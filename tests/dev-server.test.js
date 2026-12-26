@@ -12,7 +12,7 @@ test('dev server serves the entry and ES module, but not project docs', async t 
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /HYPERION: Marthian Recall/);
-  assert.match(html, /src="\.\/src\/main\.js"/);
+  assert.match(html, /src="\.\/src\/main\.js\?v=lang2"/);
   const module = await fetch(base + '/src/main.js');
   assert.equal(module.status, 200);
   assert.match(module.headers.get('content-type'), /javascript/);

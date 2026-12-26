@@ -89,8 +89,8 @@ function ui() {
   $('cross').hidden = stored || game.mode === 'Reload' || game.mode === 'Draw';
   $('cross').classList.toggle('ads', ads);
   $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
-  $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || live.jump > 0);
-  text('badge', live.jump ? 'Прыжок' : live.crouch > 0.25 ? 'Присед' : 'Бег');
+  $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);
+  text('badge', game.airborne ? 'Прыжок' : live.crouch > 0.25 ? 'Присед' : 'Бег');
 }
 
 export { text, msg, ui };

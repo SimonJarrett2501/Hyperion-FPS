@@ -108,7 +108,16 @@ async function decode(src) {
     });
     acts[a.name] = { list, duration: Math.max(...list.map((c) => c.t[c.t.length - 1])) };
   }
+  const lowerJoints = g.skins[0].joints.filter((i) =>
+    /^(Pelvis|Thigh|Tasset|Shin|Toe|Foot)/.test(g.nodes[i].name),
+  );
+  const idleHip = acts.Idle.list.find(
+    (c) => g.nodes[c.node].name === 'Pelvis' && c.path === 'translation',
+  );
   return {
+    lowerJoints,
+    upperJoints: g.skins[0].joints.filter((i) => !lowerJoints.includes(i)),
+    idlePosition: Array.from(idleHip.v.subarray(0, 3)),
     g,
     ib,
     textures,

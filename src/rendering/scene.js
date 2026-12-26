@@ -296,8 +296,13 @@ function renderFrame(w, h) {
     crouch = live.crouch,
     fx = Math.max(flare(game.mode, game.clock), game.flashTimer);
   const eyeY = EYE - 0.318 * crouch + hop(),
+    groundMove = live.move * (1 - live.air),
     bob =
-      live.move * (0.016 + 0.015 * live.run) * (1 - ad * 0.86) * Math.sin(live.phase * 4 * Math.PI);
+      -0.045 * live.compression +
+      groundMove *
+        (0.016 + 0.015 * live.run) *
+        (1 - ad * 0.86) *
+        Math.sin(live.phase * 4 * Math.PI);
   let eye = [game.player.x, eyeY + bob, game.player.z],
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
@@ -433,7 +438,7 @@ function renderFrame(w, h) {
         Reload: 1 - step(0, 0.33, game.clock) + step(2.86, 3.2, game.clock),
       }[game.mode] || 0);
     const eyeOpt = Array.from(av.center('Optic')),
-      sway = 0.012 * live.move * Math.sin(live.phase * 2 * Math.PI);
+      sway = 0.012 * groundMove * Math.sin(live.phase * 2 * Math.PI);
     const optical = av.world[game.model.ix.Optic],
       sight = trans(optical, [-0.00014, 0.12081, 0]),
       front = norm(trans(optical, [0, 0, 1], 0));

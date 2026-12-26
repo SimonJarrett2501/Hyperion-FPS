@@ -1,6 +1,6 @@
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { live } from './animation.js';
+import { live, resetGait } from './animation.js';
 import { noise } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { play, release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
@@ -132,6 +132,9 @@ $('expression').onchange = () => {
 $('reset').onclick = () => {
   game.altitude = game.vertical = 0;
   game.airborne = false;
+  game.recovery = game.impact = 0;
+  game.moving = false;
+  resetGait();
   game.player = { x: 1.25, z: 23.4, vx: 0, vz: 0 };
   game.yaw = -0.43;
   game.pitch = -0.042;
@@ -150,16 +153,11 @@ $('reset').onclick = () => {
   game.locomotion = 'stand';
   game.open = false;
   Object.assign(live, {
-    move: 0,
-    run: 0,
-    crouch: 0,
-    phase: 0,
     visor: 0,
     face: 'auto',
     life: 0,
     blink: 1,
     pain: 0,
-    jump: 0,
     clench: 0,
   });
   $('expression').value = 'auto';

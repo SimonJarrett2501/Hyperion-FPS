@@ -16,6 +16,7 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
+import { advanceGait, restingGait, turnPelvis } from './stride.js';
 import { wantAim } from '../weapons/rpk29.js';
 
 function sample(nodes, clip, t) {
@@ -85,11 +86,11 @@ function demoPose(t) {
     clench: 0,
   };
 }
-let live = {
-  move: 0,
-  run: 0,
-  crouch: 0,
-  phase: 0,
+function resetGait() {
+  Object.assign(live, restingGait());
+}
+const live = {
+  ...restingGait(),
   visor: 0,
   face: 'auto',
   life: 0,
@@ -127,40 +128,58 @@ function compose(m, k, t, s) {
     let layer = clipPose(m, key, t);
     for (let i of m.g.skins[0].joints) blend(legs[i], layer[i], w);
   }
-  if (move > 0) {
-    let walking = clipPose(m, 'Walk', phase * m.acts.Walk.duration),
-      running = clipPose(m, 'Run', phase * m.acts.Run.duration);
-    for (let i of m.g.skins[0].joints) {
-      blend(walking[i], running[i], run);
-      blend(legs[i], walking[i], move);
+  // Directional clips contain only the pelvis and leg tracks. Use the base
+  // stride for arm swing with a stowed rifle, and preserve the weapon layers.
+  const joints = m.g.skins[0].joints;
+  const lower = m.lowerJoints;
+  const mixBones = (a, b, ids, w) => {
+    if (w > 0) for (const i of ids) blend(a[i], b[i], w);
+  };
+  const cycle = (key) => clipPose(m, key, phase * m.acts[key].duration);
+  function stride(key) {
+    const side = Math.abs(s.strafe || 0),
+      back = s.back || 0;
+    const result = cycle(key === 'Crouch' ? 'CrouchForward' : key);
+    if (key !== 'Crouch' && free > 0) {
+      if (back > 0)
+        mixBones(
+          result,
+          clipPose(m, key, ((phase + 0.5) % 1) * m.acts[key].duration),
+          m.upperJoints,
+          back,
+        );
+      mixBones(result, legs, m.upperJoints, side * 0.82);
     }
+    if (back && side < 1) mixBones(result, cycle(key + 'Back'), lower, back);
+    if (side) mixBones(result, cycle(key + (s.strafe > 0 ? 'Left' : 'Right')), lower, side);
+    return result;
   }
-  over('Crouch', m.acts.Crouch.duration, crouch);
-  if (move * crouch > 0)
-    for (let side of ['L', 'R']) {
-      let leg = legs[ix['Thigh.' + side]],
-        legPhase = Math.sin(phase * 2 * Math.PI) * (side === 'L' ? 1 : -1);
-      leg.rotation = qmul(axis(0, legPhase * 14 * move * crouch), leg.rotation || iq);
-    }
-  let j = s.jump || 0,
-    hit = s.pain || 0,
-    jump = step(0, 0.12, j) * (1 - step(0.84, 1, j));
-  let baseHip = legs[ix.Pelvis].translation;
-  over('Jump', m.acts.Jump.duration * j, jump);
+  let jump = s.air || 0,
+    hit = s.pain || 0;
+  if (move > 0 && jump < 1) {
+    const walking = stride(run === 1 ? 'Run' : 'Walk');
+    if (run > 0 && run < 1) mixBones(walking, stride('Run'), joints, run);
+    mixBones(legs, walking, joints, move);
+  }
+  const compression = (s.compression || 0) * 0.15;
+  over('Crouch', m.acts.Crouch.duration, crouch + (1 - crouch) * compression);
+  if (crouch * move > 0) mixBones(legs, stride('Crouch'), lower, crouch * move);
   if (jump > 0) {
-    let h = legs[ix.Pelvis];
-    h.translation = [h.translation[0], baseHip[1], h.translation[2]];
+    // Physics carries the whole character vertically. Strip root lift and
+    // avoid feeding the frozen running stride's hip bounce back into the arc.
+    const flight = clipPose(m, 'Jump', m.acts.Jump.duration * s.jump);
+    flight[ix.Pelvis].translation = m.idlePosition;
+    mixBones(legs, flight, joints, jump);
   }
-  let strength = Math.max(move, crouch, jump);
+  let strength = Math.max(move, crouch, jump, s.compression || 0);
   let hips = bone('Pelvis'),
     old = hips.rotation || iq,
     spine = bone('Spine');
-  for (let i of m.g.skins[0].joints)
-    if (/^(Pelvis|Thigh|Tasset|Shin|Toe|Foot)/.test(n[i].name)) blend(n[i], legs[i], strength);
+  mixBones(n, legs, lower, strength);
   spine.rotation = qmul(invQ(hips.rotation || iq), qmul(old, spine.rotation || iq));
   if (move > 0)
     spine.rotation = qmul(
-      axis(2, move * (1 + run) * Math.sin(phase * 2 * Math.PI)),
+      axis(2, move * (1 - jump) * (1 + run) * Math.sin(phase * 2 * Math.PI)),
       spine.rotation,
     );
   if (crouch > 0) spine.rotation = qmul(axis(0, 1.0 * crouch), spine.rotation);
@@ -276,6 +295,12 @@ function poseAt(model, state, t) {
       spine.rotation || iq,
     );
   }
+  if (state !== 'Cycle')
+    turnPelvis(
+      nodes[model.ix.Pelvis],
+      nodes[model.ix.Spine],
+      live.turn * live.move * (1 - live.air),
+    );
   const world = globals(model, nodes);
   let pose = new Float32Array(16 * 64);
   g.skins[0].joints.forEach((n, i) =>
@@ -316,24 +341,15 @@ function lerp(A, B, z) {
   z = z * z * (3 - 2 * z);
   return A.map((a, i) => a + (B[i] - a) * z);
 }
-// Short procedural transients, no asset downloads.
-const gaitNames = ['stand', 'walk', 'run', 'duck'];
 const panels = ['lx', 'ly', 'rx', 'ry', 'brow', 'jaw'];
 function moveTick(dt) {
   game.aimLock = wantAim() || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   let slide = (v, y, r) => v + Math.sign(y - v) * Math.min(Math.abs(y - v), dt * r);
-  live.move = slide(
-    live.move,
-    +(game.locomotion === 'duck' ? game.moving : ['walk', 'run'].includes(game.locomotion)),
-    3.8,
-  );
-  live.run = slide(live.run, +(game.locomotion === 'run' && !game.aimLock), game.aimLock ? 6.5 : 4);
-  if (['Aimed', 'Single'].includes(game.mode)) live.run = 0;
-  live.crouch = slide(live.crouch, +(game.locomotion === 'duck'), 1.75);
+  advanceGait(live, game, dt);
   live.visor = slide(live.visor, +game.open, 1.18);
   live.life += dt;
   live.blink += dt;
-  live.phase = (live.phase + dt * (0.9375 + 0.5625 * live.run)) % 1;
+
   for (let [key, name] of [['pain', 'Hit']])
     if (live[key] > 0) {
       live[key] += dt / game.model.acts[name].duration;
@@ -343,4 +359,4 @@ function moveTick(dt) {
   live.manual = panels.map((id) => Number($(id).value));
 }
 
-export { clipPose, live, poseAt, flare, moveTick };
+export { clipPose, live, poseAt, flare, moveTick, resetGait };

@@ -7,40 +7,26 @@ import { ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
 import { verticalTick, move } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
+import { steer, speeds } from '../physics/kinematics.js';
+import { live } from '../player/animation.js';
 
 function tick(dt) {
-  let aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode),
-    sprint = (game.keys.ShiftLeft || game.keys.ShiftRight) && !aim,
-    low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
-  let xx = +!!game.keys.KeyD - +!!game.keys.KeyA,
-    zz = +!!game.keys.KeyW - +!!game.keys.KeyS,
-    l = Math.hypot(xx, zz);
-  let top = low ? 1.43 : sprint ? 6.25 : aim ? 2.06 : 2.94;
-  let k = top / Math.max(1, l);
-  let vx = k * (xx * Math.cos(game.yaw) + zz * Math.sin(game.yaw)),
-    vz = k * (xx * Math.sin(game.yaw) - zz * Math.cos(game.yaw));
-  let delta = Math.hypot(vx - game.player.vx, vz - game.player.vz),
-    f = Math.min(1, ((l ? 19 : 15) * dt) / (delta || 0.001));
-  game.player.vx += f * (vx - game.player.vx);
-  game.player.vz += f * (vz - game.player.vz);
-  let speed = Math.hypot(game.player.vx, game.player.vz);
-  if (aim && speed > top) {
-    game.player.vx *= top / speed;
-    game.player.vz *= top / speed;
-    speed = top;
-  }
-  game.moving = speed > 0.23;
-  game.locomotion = low ? 'duck' : game.moving ? (sprint ? 'run' : 'walk') : 'stand';
-  let N = Math.ceil((dt * speed) / 0.04) || 1;
-  for (let i = 0; i < N; i++) move((game.player.vx * dt) / N, (game.player.vz * dt) / N);
+  const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
+  const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
+  steer(game, dt, aim, low);
+  const p = game.player;
+  const N = Math.ceil((dt * Math.hypot(p.vx, p.vz)) / 0.04) || 1;
+  for (let i = 0; i < N; i++) move((p.vx * dt) / N, (p.vz * dt) / N);
   verticalTick(dt);
-  if (game.moving && !game.airborne) {
-    game.stepTime += dt;
-    if (game.stepTime > (low ? 0.62 : sprint ? 0.323 : 0.5)) {
-      noise(game.player.x < -5.5 && game.player.z < 20.45 ? 'deck' : 'step');
-      game.stepTime = 0;
-    }
-  }
+  const speed = Math.hypot(p.vx, p.vz);
+  game.moving = speed > 0.23;
+  game.locomotion = low
+    ? 'duck'
+    : !game.moving
+      ? 'stand'
+      : speed > speeds.walk && !aim
+        ? 'run'
+        : 'walk';
   if (game.keys.ArrowLeft) game.yaw -= dt * 1.72;
   if (game.keys.ArrowRight) game.yaw += dt * 1.72;
   if (game.keys.ArrowUp) game.pitch = Math.min(1.39, game.pitch + dt * 1.18);
@@ -48,7 +34,16 @@ function tick(dt) {
   doorTick(dt);
   game.flashTimer = Math.max(0, game.flashTimer - dt * 20);
   game.kick *= Math.exp(-dt * 21);
+  const phase = live.phase;
   advance(dt);
+  if (
+    game.moving &&
+    !game.airborne &&
+    !live.air &&
+    Math.floor(phase * 2) !== Math.floor(live.phase * 2)
+  ) {
+    noise(p.x < -5.5 && p.z < 20.45 ? 'deck' : 'step');
+  }
   game.remain -= dt;
   for (let s of game.sparks) {
     s.life -= dt;

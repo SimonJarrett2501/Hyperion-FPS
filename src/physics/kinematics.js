@@ -1,0 +1,80 @@
+// Metres and seconds. Turning in flight rotates momentum, never adds to it.
+export const GRAVITY = 3.71;
+export const LIFT = Math.sqrt(2 * GRAVITY * 1.99);
+export const RECOVERY = 0.32;
+const AIR_TURN = Math.PI / 20; // 9°/s at full lateral input
+export const speeds = { duck: 1.43, aim: 2.06, walk: 2.94, run: 6.25 };
+
+export function steer(state, dt, aim, low) {
+  const { player, keys, yaw } = state;
+  const side = +!!keys.KeyD - +!!keys.KeyA;
+  const forward = +!!keys.KeyW - +!!keys.KeyS;
+  const length = Math.hypot(side, forward);
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const x = (side * c + forward * s) / Math.max(1, length);
+  const z = (side * s - forward * c) / Math.max(1, length);
+  const { vx, vz } = player;
+
+  if (state.airborne) {
+    const speed = Math.hypot(vx, vz);
+    if (!length || !speed) return;
+    const correction = (vx * z - vz * x) / speed;
+    const turn = correction * AIR_TURN * dt;
+    player.vx = vx * Math.cos(turn) - vz * Math.sin(turn);
+    player.vz = vz * Math.cos(turn) + vx * Math.sin(turn);
+    return;
+  }
+
+  const sprint = keys.ShiftLeft || keys.ShiftRight;
+  const top = low ? speeds.duck : aim ? speeds.aim : sprint ? speeds.run : speeds.walk;
+  const dx = top * x - vx,
+    dz = top * z - vz;
+  // Boots regain traction over the first planted step.
+  const traction = 1 - (0.45 * state.recovery) / RECOVERY;
+  const f = Math.min(1, ((length ? 19 : 15) * traction * dt) / (Math.hypot(dx, dz) || 1));
+  player.vx += dx * f;
+  player.vz += dz * f;
+  const speed = Math.hypot(player.vx, player.vz);
+  if (aim && speed > top && !state.recovery) {
+    player.vx *= top / speed;
+    player.vz *= top / speed;
+  }
+}
+
+export function launch(state) {
+  if (state.airborne || state.recovery > 0) return;
+  state.airborne = true;
+  state.vertical = LIFT;
+}
+
+// floor and ceiling are the lower and upper limits for the character's feet.
+// Return the impact speed once, on the step at which contact is restored.
+export function integrateHeight(state, dt, floor, ceiling) {
+  state.recovery = Math.max(0, state.recovery - dt);
+  if (!state.airborne && state.altitude - floor > 0.14) {
+    state.airborne = true;
+    state.vertical = 0;
+    state.recovery = 0;
+  }
+  if (!state.airborne) {
+    state.altitude = floor;
+    return 0;
+  }
+  state.altitude += state.vertical * dt - 0.5 * GRAVITY * dt * dt;
+  state.vertical -= GRAVITY * dt;
+  if (state.altitude >= ceiling) {
+    state.altitude = ceiling;
+    state.vertical = Math.min(0, state.vertical);
+  }
+  if (state.altitude <= floor + 0.0001 && state.vertical <= 0) {
+    const impact = -state.vertical;
+    state.airborne = false;
+    state.altitude = floor;
+    state.vertical = 0;
+    state.recovery = RECOVERY;
+    state.impact = Math.min(1, impact / LIFT);
+    return impact;
+  }
+  return 0;
+}

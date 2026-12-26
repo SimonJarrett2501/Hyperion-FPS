@@ -1,14 +1,12 @@
-import { mul, step, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
+import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
 import { noise } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { map } from '../levels/sg1.js';
 import { closestPoint } from '../levels/doors.js';
+import { integrateHeight, launch } from './kinematics.js';
 
-// Coordinates in metres. The rigid body carries the clip, not vice versa.
-const GRAVITY = 3.71,
-  LIFT = Math.sqrt(2 * GRAVITY * 1.99),
-  EYE = 1.89;
+const EYE = 1.89;
 const hop = () => game.altitude;
 const hulls = map.solids.slice(-map.cars.length);
 const fixedSolids = map.solids.slice(0, -map.cars.length);
@@ -44,38 +42,13 @@ function takeOff() {
     map.doors.some((d) => Math.hypot(game.player.x - d.x, game.player.z - d.z) < 0.72)
   )
     return;
-  game.vertical = LIFT;
-  game.airborne = true;
-  live.jump = 0.066;
+  launch(game);
 }
 function verticalTick(dt) {
-  let floor = floorY(game.player.x, game.player.z);
-  if (!game.airborne && game.altitude - floor > 0.14) {
-    game.airborne = true;
-    game.vertical = 0;
-  }
-  if (game.airborne) {
-    let ceiling = ceilingAt(game.player.x, game.player.z) - 2.004;
-    game.altitude += game.vertical * dt - 0.5 * GRAVITY * dt * dt;
-    game.vertical -= GRAVITY * dt;
-    if (game.altitude >= ceiling) {
-      game.altitude = ceiling;
-      game.vertical = Math.min(0, game.vertical);
-    }
-    if (game.altitude <= floor + 0.0001 && game.vertical <= 0) {
-      if (game.vertical < -0.9) noise(floor ? 'deck' : 'floor');
-      game.airborne = false;
-      game.vertical = 0;
-      game.stepTime = 0;
-    }
-  }
-  if (!game.airborne) {
-    game.altitude = floor;
-    live.jump = 0;
-  } else {
-    let closing = game.vertical < 0 ? 1 - step(0.02, 0.55, game.altitude - floor) : 0;
-    live.jump = Math.max(0.065, 0.5 - (0.43 * game.vertical) / LIFT, 0.95 * closing);
-  }
+  const { x, z } = game.player;
+  const floor = floorY(x, z);
+  const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
+  if (impact > 0.9) noise(floor ? 'deck' : 'floor');
 }
 
 function basisCam(y, p) {

@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { spawn, zoneAt, inBay, roofHeight } from '../src/levels/layout.js';
+
+const read = (path) => readFileSync(new URL('../assets/' + path, import.meta.url));
+const level = JSON.parse(read('maps/sg1.json'));
+
+test('spawn, rooms and roof heights match both wings of the SG-1 floor plan', () => {
+  const { player, yaw } = spawn();
+  assert.equal(zoneAt(player.x, player.z), 'Коридор КД-МО');
+  assert.ok(player.z > 22.5 && Math.cos(yaw) > 0.9);
+  for (const [x, z, label, h] of [
+    [-11, 7, 'Коридор КО-МО', 3.5],
+    [-7, 2, 'Коридор КО-МО', 3.5],
+    [-7, 12, 'Бокс 01', 5],
+    [-7, 18, 'Бокс 02', 5],
+    [-8, 25, 'Склад запчастей', 3.5],
+    [0, 10, 'Проезд', 6],
+    [7, 11, 'Коридор КД-МО', 3.5],
+    [9, 8, 'Щиток', 3.5],
+    [9, 2, 'Кухня и зона отдыха', 3.5],
+  ]) {
+    assert.equal(zoneAt(x, z), label);
+    assert.equal(inBay(x, z), h === 5);
+    assert.equal(roofHeight(x, z), h);
+  }
+});
+
+test('only the two new exterior doors are locked', () => {
+  const { doors, batches } = level;
+  assert.equal(doors.length, 10);
+  assert.equal(doors.filter((d) => !d.lock).length, 8);
+  doors.forEach((d, i) => {
+    assert.equal(d.lock, d.z < 0 || d.z > 26.5);
+    for (const id of [2 * i + 1, 2 * i + 2]) assert.ok(batches.some(([group]) => id === group));
+  });
+});
+
+test('shared valley backdrop is beyond the electrical room, with two exit signs near spawn', () => {
+  assert.equal(read('textures/mars.jpg').readUInt16BE(), 0xffd8);
+  const mesh = gunzipSync(read('maps/sg1.mesh.bin'));
+  const layers = new Map([12, 13, 14, 15, 29].map((k) => [k, []]));
+  let facade = false;
+  for (const [group, , offset, count] of level.batches) {
+    if (group) continue;
+    for (let i = offset; i < offset + count; i++) {
+      const v = i * 56;
+      const x = mesh.readFloatLE(v),
+        z = mesh.readFloatLE(v + 8);
+      const kind = mesh.readFloatLE(v + 32);
+      if (kind === 0 && x > 11.7 && Math.abs(z - 10.35) < 0.01 && mesh.readFloatLE(v + 20) > 0.99)
+        facade = true;
+      layers.get(kind)?.push([x, z]);
+    }
+  }
+  assert.ok(facade);
+  assert.equal(layers.get(12).length, 6);
+  assert.ok(layers.get(12).every(([x]) => x > 12.17));
+  for (const k of [13, 14, 15]) assert.equal(layers.get(k).length, 18);
+  assert.ok(
+    layers.get(14)[0][0] < layers.get(13)[0][0] && layers.get(13)[0][0] < layers.get(15)[0][0],
+  );
+  const exits = layers.get(29);
+  assert.equal(exits.length, 12);
+  assert.ok(exits.every(([x, z]) => x > 5 && z > 23));
+  assert.ok(exits.some(([x]) => x < 5.5) && exits.some(([, z]) => z > 26));
+});

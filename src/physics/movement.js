@@ -1,3 +1,4 @@
+import { roofHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
 import { noise } from '../core/audio.js';
@@ -30,7 +31,9 @@ function floorY(x, z) {
   return floor;
 }
 function ceilingAt(x, z) {
-  if (x < -5.54) return z > 20.44 ? 3.04 : 4.21;
+  const h = roofHeight(x, z);
+  if (h === 3.5) return 3.04;
+  if (h === 5) return 4.21;
   if (x < -4.72 && z > 16.22 && z < 20.28) return 4;
   return Math.min(4.84, 8.57 - Math.abs(x));
 }
@@ -128,7 +131,7 @@ function ray(org, v, skip = 0) {
       d,
     );
   }
-  let ceil = org[0] < -5.5 ? (org[2] > 20.45 ? 3.5 : 5) : 6;
+  const ceil = roofHeight(org[0], org[2]);
   if (Math.abs(v[1]) > 0.001) {
     let dist = ((v[1] < 0 ? 0 : ceil) - org[1]) / v[1];
     if (dist > 0 && dist < near) {

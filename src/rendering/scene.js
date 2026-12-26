@@ -37,7 +37,7 @@ void main(){
 }`,
   `
 in vec3 p,n,base;in vec2 tc,st; flat in int kind;
-uniform sampler2D lightmap,detail,labels,mark;
+uniform sampler2D lightmap,detail,labels,mark,martian;
 uniform vec3 eye,flash,player;uniform float power;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -45,6 +45,21 @@ vec2 repeat2(vec2 p){return abs(fract(p+.5)-.5);}
 void main(){
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
+ // Behind the building, sample one east-facing panorama (180 x 135 degrees).
+ if(kind==12){
+   vec3 ray=normalize(-V+(eye-vec3(8.5,1.89,16.95))/3000.);
+   vec2 uv=.5+vec2(atan(ray.z,ray.x),-asin(clamp(ray.y,-1.,1.))/.75)/3.14159265;
+   color=vec4(texture(martian,uv).rgb,1.);return;
+ }
+ if(kind==13){
+   // Stainless wire between the panes. Integrate coverage at grazing angles.
+   vec2 cell=p.zy/.083;
+   vec2 footprint=max(fwidth(cell),vec2(.001));
+   vec2 line=clamp((.010+footprint*.5-repeat2(cell))/footprint,0.,1.);
+   line=min(line,.020/footprint);
+   line=mix(line,vec2(.020),smoothstep(.34,.94,footprint));
+   color=vec4(base,.87*(line.x+line.y-line.x*line.y));return;
+ }
  vec3 an=abs(N);
  vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
  vec4 tex=texture(detail,u*.427);vec4 slow=texture(detail,u*.111+vec2(.13,.29));
@@ -53,6 +68,18 @@ void main(){
  vec3 lit=st.x<0.?vec3(1.):texture(lightmap,st).rgb*2.008;
  float shine=.025,alpha=1.;
  vec3 refl=reflect(-V,N);
+ if(kind==15){color=vec4(base,.018+.15*pow(1.-abs(dot(N,V)),3.));return;}
+ if(kind==14){
+   // Laminated interior glass, warm room reflection, light dust around the seal.
+   vec2 border=min(tc,1.-tc);
+   float rim=1.-smoothstep(.012,.095,min(border.x,border.y)+g*.026);
+   float grazing=pow(1.-abs(dot(N,V)),3.);
+   vec2 hit=p.zy+refl.zy*2.49/max(.1,abs(refl.x));
+   float glint=(1.-smoothstep(.028,.053,abs(hit.y-3.073)))*
+               (1.-smoothstep(.8,.91,abs(mod(hit.x-1.01,4.5)-2.25)));
+   vec3 sheen=mix(vec3(.53,.63,.68),vec3(.76,.602,.454),rim);
+   color=vec4(mix(sheen,vec3(1.,.94,.74),glint),.043+.31*grazing+rim*.31+.044*g+.048*frost+.133*glint);return;
+ }
  if(kind==0||kind==1){
    vec2 grid=kind==0?vec2(2.5,1.):vec2(2.5,2.5);
    vec2 a=repeat2((u+vec2(.5,.492))/grid)*grid;
@@ -107,6 +134,7 @@ void main(){
  }else if(kind>=20){
    float id=float(kind-20);vec2 c=vec2(mod(id,4.),floor(id/4.));
    if(texture(labels,(clamp(tc,0.,1.)+c)/vec2(4.,6.),-.25).r<.49)discard;
+   if(kind==29){color=vec4(base*1.18,1.);return;}
    d*=.99+g*.2;
  }else if(kind==6||kind==11){
    d=mix(d,vec3(.79,.889,.96),.11+.39*pow(1.-abs(dot(N,V)),2.)+.09*sin(refl.y*16.)+.11*g);
@@ -246,12 +274,13 @@ function noiseTexture() {
   return texture(buf, -w, w, true);
 }
 async function loadLevel() {
-  const [m, v, l, txt, logo] = await Promise.all([
+  const [m, v, l, txt, logo, sky] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
     resource('textures/labels.bin'),
     resource('textures/hyperion.bin'),
+    resource('textures/mars.jpg', 'image'),
   ]);
   game.model = m;
   mapVAO = gl.createVertexArray();
@@ -269,7 +298,9 @@ async function loadLevel() {
     noiseTexture(),
     texture(new Uint8Array(txt), 2048, 768),
     texture(new Uint8Array(logo), 1184, 568),
+    texture(sky),
   ];
+  sky.close?.();
   l.close?.();
 }
 function billboard(pv, c, a, b, col, s) {
@@ -342,7 +373,7 @@ function renderFrame(w, h) {
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark'][i]), i);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian'][i]), i);
   });
   let glass = false;
   for (let [g, t, begin, count] of map.batches) {

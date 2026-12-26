@@ -1,3 +1,4 @@
+import { spawn } from '../levels/layout.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { live, resetGait } from './animation.js';
@@ -135,9 +136,7 @@ $('reset').onclick = () => {
   game.recovery = game.impact = 0;
   game.moving = false;
   resetGait();
-  game.player = { x: 1.25, z: 23.4, vx: 0, vz: 0 };
-  game.yaw = -0.43;
-  game.pitch = -0.042;
+  Object.assign(game, spawn());
   game.orbit = 0;
   game.third = false;
   setupDoors();

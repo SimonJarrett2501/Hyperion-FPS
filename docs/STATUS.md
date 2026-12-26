@@ -3,7 +3,9 @@
 The root of main serves the playable SG-1 prototype via GitHub Pages.
 Run locally with `npm start`, check server and runtime resources with `npm test`.
 
-- WebGL 2 Mars interior with baked light, two static SG-1 vehicles, doors and a parts store.
+- WebGL 2 interior with baked light. Проезд connects КО-МО and КД-МО, the kitchen and rest area, two SG-1 bays and the parts store. The electrical room opens onto КД-МО.
+- Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. Eight interior doors work. The two new orange exterior doors remain locked.
+- Three reinforced double windows overlook the Martian valley. The electrical room facade is visible in front of the panorama.
 - First- and third-person movement with lateral, backward and crouching strides. Diagonal movement pivots the pelvis under the upper body.
 - Mars jump with conserved horizontal speed in free flight, limited course correction, ground braking and hood landing. A planted step is required before another jump.
 - Steel lintels and ceiling-mounted lighting in the SG-1 bays, with the same geometry in the editor scene and game.

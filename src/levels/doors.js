@@ -52,20 +52,27 @@ function interact() {
   noise('snap');
 }
 function focusDoor() {
-  let best = 2,
+  let best = 1.76,
     near = null;
-  for (let d of map.doors) {
-    let [x, z] = closestPoint(d, game.player.x, game.player.z),
-      dx = x - game.player.x,
-      dz = z - game.player.z,
-      r = Math.hypot(dx, dz);
-    let dot = dx * Math.sin(game.yaw) - dz * Math.cos(game.yaw);
-    if (
-      r < 1.76 &&
-      (dot > 0.43 * r || r < 0.46) &&
-      r < best &&
-      ray([game.player.x, 1.3, game.player.z], [dx / r, 0, dz / r]).t >= r - 0.21
-    ) {
+  const { x, z } = game.player;
+  const forwardX = Math.sin(game.yaw),
+    forwardZ = -Math.cos(game.yaw);
+  for (const d of map.doors) {
+    const [px, pz] = closestPoint(d, x, z);
+    const r = Math.hypot(px - x, pz - z);
+    if (r >= best) continue;
+    // The jamb can hide the nearest corner even when the middle of the leaf
+    // is in plain view from the narrow passage beside a parked SG-1.
+    const visible = (tx, tz) => {
+      const dx = tx - x,
+        dz = tz - z,
+        length = Math.hypot(dx, dz);
+      if (length < 1e-6) return true;
+      if (dx * forwardX + dz * forwardZ <= 0.43 * length && r >= 0.46) return false;
+      const hit = ray([x, 1.3, z], [dx / length, 0, dz / length]);
+      return hit.obj === d || hit.t >= length - 0.055;
+    };
+    if (visible(px, pz) || visible((d.start[0] + d.end[0]) / 2, (d.start[2] + d.end[2]) / 2)) {
       near = d;
       best = r;
     }

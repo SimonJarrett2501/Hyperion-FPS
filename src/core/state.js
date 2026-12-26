@@ -1,3 +1,4 @@
+import { spawn } from '../levels/layout.js';
 import { I } from './math.js';
 
 const game = {
@@ -26,9 +27,7 @@ const game = {
   aimLock: false,
   selection: 'auto',
   viewSpin: false,
-  player: { x: 1.25, z: 23.4, vx: 0, vz: 0 },
-  yaw: -0.43,
-  pitch: -0.042,
+  ...spawn(),
   third: false,
   orbit: 0,
   distance: 3.45,

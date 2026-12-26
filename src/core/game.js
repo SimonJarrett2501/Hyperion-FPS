@@ -1,3 +1,4 @@
+import { inBay } from '../levels/layout.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { noise, soundOn } from './audio.js';
@@ -42,7 +43,7 @@ function tick(dt) {
     !live.air &&
     Math.floor(phase * 2) !== Math.floor(live.phase * 2)
   ) {
-    noise(p.x < -5.5 && p.z < 20.45 ? 'deck' : 'step');
+    noise(inBay(p.x, p.z) ? 'deck' : 'step');
   }
   game.remain -= dt;
   for (let s of game.sparks) {

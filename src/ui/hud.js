@@ -1,3 +1,4 @@
+import { zoneAt } from '../levels/layout.js';
 import { dot } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { live } from '../player/animation.js';
@@ -43,9 +44,7 @@ function msg(s, d = 1.5) {
 }
 function ui() {
   let { x, z } = game.player;
-  let labelZone =
-    x < -5.5 ? (z >= 20.45 ? 'Склад запчастей' : z < 15.75 ? 'Бокс 01' : 'Бокс 02') : 'Коридор';
-  text('zone', labelZone);
+  text('zone', zoneAt(x, z));
   let stored = game.mode === 'Carry' || game.mode === 'Stow',
     unloaded = game.mode === 'Reload' && game.clock > 0.413 && game.clock < 2.67,
     ads = aimFactor() > 0.86;

@@ -1,13 +1,14 @@
 # Project status
 
 ## Implemented
-- Private Git repository, modular file layout.
+- Public Git repository, modular file layout.
 - Development-only HTML entry point and local static server.
+- GitHub Pages configured to publish the root of main.
 - Node test runner and server smoke tests.
 - Separate resource folders and contributor instructions.
 
 ## Not implemented
-- Gameplay, 3D renderer, collision, player controller, NPCs, weapons, UI, levels, asset import or deployment.
+- Gameplay, 3D renderer, collision, player controller, NPCs, weapons, UI, levels, asset import, or a playable build.
 - No game assets have been imported yet.
 
 ## Next decision

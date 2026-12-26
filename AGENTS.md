@@ -1,4 +1,4 @@
-# Hyperion FPS — repository instructions
+# HYPERION: Marthian Recall — repository instructions
 
 ## Context and cost
 - Start with docs/STATUS.md and use docs/ARCHITECTURE.md as a file map. Read other docs only when relevant.
@@ -15,6 +15,7 @@
 - Ask if a required detail or materially consequential technical choice is unknown.
 - Preserve the original game design and early-2000s / DirectX 8 visual direction; do not copy existing games or their assets.
 - Keep rendering, simulation, input, gameplay, UI, level data and assets separate.
+- Keep runtime asset and module paths relative to their referring document/module so the game works under the GitHub Pages repository subpath and localhost.
 - Use explicit units in simulation interfaces; do not assume unspecified movement speeds, HP values, or scale.
 - Run the smallest relevant tests, plus a suitable build or launch check when behavior changes.
 - Do not commit credentials, third-party protected assets without authorization, or local/generated output.

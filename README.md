@@ -1,6 +1,8 @@
-# Hyperion FPS
+# HYPERION: Marthian Recall
 
 Оригинальный браузерный FPS во вселенной «Гиперион». На данный момент на этапе активной разработки.
+
+[Открыть текущую версию на GitHub Pages](https://simonjarrett2501.github.io/Hyperion-FPS/)
 
 ## Локальный запуск
 

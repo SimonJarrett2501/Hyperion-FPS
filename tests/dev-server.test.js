@@ -16,7 +16,7 @@ test('dev server serves the entry and ES module, but not project docs', async t 
   const module = await fetch(base + '/src/main.js');
   assert.equal(module.status, 200);
   assert.match(module.headers.get('content-type'), /javascript/);
-  assert.match(await module.text(), /Development bootstrap ready/);
+  assert.match(await module.text(), /loadLevel/);
   for (const path of ['/AGENTS.md', '/docs/CANON.md', '/src/%2e%2e%2fAGENTS.md', '/missing.glb']) {
     assert.equal((await fetch(base + path)).status, 404);
   }

@@ -1,0 +1,513 @@
+import {
+  I,
+  mul,
+  local,
+  sat,
+  step,
+  mixv,
+  vadd,
+  dot,
+  diff,
+  norm,
+  cross,
+  tr,
+  trans,
+  project,
+} from '../core/math.js';
+import { $, gl, program, unit, createBuffer } from './webgl.js';
+import { decode } from './model.js';
+import { live, poseAt, flare } from '../player/animation.js';
+import { game } from '../core/state.js';
+import { map, resource } from '../levels/sg1.js';
+import { EYE, hop, basisCam, actorTransform, ray } from '../physics/movement.js';
+
+const scene = program(
+  `
+layout(location=0) in vec3 point;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 uv;
+layout(location=3) in float mat;
+layout(location=4) in vec3 paint;
+layout(location=5) in vec2 lm;
+uniform mat4 pv,world;
+out vec3 p,n,base; out vec2 tc,st; flat out int kind;
+void main(){
+ vec4 pos=world*vec4(point,1.);
+ p=pos.xyz; n=mat3(world)*normal; base=paint; tc=uv;st=lm;kind=int(mat+.5);gl_Position=pv*pos;
+}`,
+  `
+in vec3 p,n,base;in vec2 tc,st; flat in int kind;
+uniform sampler2D lightmap,detail,labels,mark;
+uniform vec3 eye,flash,player;uniform float power;
+out vec4 color;
+float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
+vec2 repeat2(vec2 p){return abs(fract(p+.5)-.5);}
+void main(){
+ vec3 N=normalize(n),V=eye-p;
+ float dist=length(V);V/=max(.001,dist);
+ vec3 an=abs(N);
+ vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
+ vec4 tex=texture(detail,u*.427);vec4 slow=texture(detail,u*.111+vec2(.13,.29));
+ vec3 d=base;
+ float g=tex.r-.5,small=tex.g-.5,frost=slow.r-.5;
+ vec3 lit=st.x<0.?vec3(1.):texture(lightmap,st).rgb*2.008;
+ float shine=.025,alpha=1.;
+ vec3 refl=reflect(-V,N);
+ if(kind==0||kind==1){
+   vec2 grid=kind==0?vec2(2.5,1.):vec2(2.5,2.5);
+   vec2 a=repeat2((u+vec2(.5,.492))/grid)*grid;
+   float seam=min(a.x,a.y);
+   vec2 holes=abs(a-vec2(.138,.135));
+   float stain=texture(detail,u*vec2(.78,.072)).r-.5;
+   float grit=tex.b-.5;
+   float finish=.98+.40*g+.21*frost+.172*small+.09*grit+.14*stain;
+   finish-=.31*aa(seam,.009)+.115*aa(seam,.024);
+   finish+=.085*aa(seam-.023,.008);
+   if(kind==0){
+    finish-=.54*aa(length(holes),.019)+.115*aa(length(holes),.041);
+    finish-=.15*max(0.,1.-p.y*2.3);
+    if(an.y<.32&&p.y<1.28){
+     d=mix(vec3(.26,.30,.30),d,smoothstep(1.195,1.214,p.y+g*.044));
+     if(abs(p.y-1.258)<.026)d=vec3(.76,.52,.19);
+    }
+   }else{
+    float trk=min(abs(abs(p.x)-1.24),abs(abs(p.x)-1.48));
+    finish-=.094*(1.-smoothstep(.07,.24,trk))*(.63+texture(detail,u*vec2(.82,.12)).b);
+    shine=.172;
+   }
+   d*=finish;
+ }else if(kind==2){
+   vec2 a=repeat2(u/1.1);
+   vec2 b=repeat2(vec2(u.x+u.y,u.y-u.x)*8.);
+   float v=min(max(b.x*.42,b.y*2.8),max((.5-b.x)*2.8,(.5-b.y)*.42));
+   float tread=aa(v,.133);
+   d*=.81+.29*tread+.26*g+.17*small-.29*aa(min(a.x,a.y),.005);
+   shine=.3+.15*tread;
+ }else if(kind==4){
+   float q=fract((u.x*(an.y>.72?1.:1.1)+u.y)*2.92);
+   d=mix(d,vec3(.115,.126,.128),smoothstep(.49,.51,q));d*=1.+.29*g+.13*small;
+ }else if(kind==8){
+   vec2 gateUV=tc;
+   if(an.x>.9&&tc.x>.111&&tc.x<.889){
+    if(tc.y>.18&&tc.y<.84){
+      gateUV.y=(tc.y-.511)*1.98+.511;
+      if(gateUV.y<.18||gateUV.y>.84)gateUV.y=.165;
+    }
+   }
+   float k=texture(mark,gateUV,-.35).r;
+   d=mix(base,vec3(.115,.161,.236),k);
+   d*=1.+.243*g+.076*small+.16*frost;
+   float x=abs(tc.x-.5),y=abs(tc.y-.511);
+   d*=1.-.55*aa(x-.255,.0015)-.39*aa(y-.128,.0016)*step(.254,x);
+   d*=1.-.24*exp(-max(0.,1.-tc.y)*18.);
+   shine=.09;
+ }else if(kind==9){
+   float q=fract((an.y>.72?p.z*15.:p.y*13.5));
+   d*=.22+smoothstep(.38,.66,q)*.93+.13*small;
+ }else if(kind>=20){
+   float id=float(kind-20);vec2 c=vec2(mod(id,4.),floor(id/4.));
+   if(texture(labels,(clamp(tc,0.,1.)+c)/vec2(4.,6.),-.25).r<.49)discard;
+   d*=.99+g*.2;
+ }else if(kind==6||kind==11){
+   d=mix(d,vec3(.79,.889,.96),.11+.39*pow(1.-abs(dot(N,V)),2.)+.09*sin(refl.y*16.)+.11*g);
+   shine=.63;alpha=kind==11?.195:1.;
+ }else{
+   d*=1.+.167*g+.097*small+.113*frost;
+   if(kind==7){d*=.81+.33*aa(fract((p.y+u.x)*28.)-.5,.123);shine=.02;}
+   else shine=kind==10?.34:.095;
+ }
+ if(kind==5){color=vec4(d*1.22,1.);return;}
+ float hot=clamp(refl.y,0.,1.);
+ float spec=(.095+.78*pow(hot,11.)+.32*pow(hot,3.)*(.52+sin(refl.x*12.)*.44))*shine;
+ vec3 col=d*lit+spec*lit*vec3(1.,.89,.77);
+ col*=vec3(.975,.924,.872)*(.87+.116*min(lit.r,1.4));
+ if(p.y<.2){
+  vec2 delta=player.xz-p.xz;
+  col*=1.-.61*exp(-dot(delta,delta)*6.);
+ }
+ if(power>0.){vec3 r=flash-p;col+=(d+.18)*vec3(1.,.63,.26)*max(.15,dot(normalize(r),N))*power*3.75/(1.+dot(r,r));}
+ col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
+ color=vec4(max(vec3(0.),(col-.068)*1.074+.046),alpha);
+}`,
+);
+const soldier = program(
+  `
+layout(location=0) in vec3 P;layout(location=1) in vec3 N;
+layout(location=2) in vec2 uv;layout(location=3) in vec4 joints;layout(location=4) in vec4 weights;layout(location=5) in vec3 tinta;
+uniform mat4 pose[64],object,pv; uniform float rigid;
+out vec3 tint,pos,nrm;out vec2 lens; out vec2 tc;
+void main(){
+ mat4 m=pose[int(joints.x)]*weights.x+pose[int(joints.y)]*weights.y+pose[int(joints.z)]*weights.z+pose[int(joints.w)]*weights.w;
+ if(rigid>.5)m=object;
+ lens=P.xy-vec2(-.00014,.12081);tint=tinta;pos=(m*vec4(P,1.)).xyz;gl_Position=pv*vec4(pos,1.);
+ nrm=mat3(m)*N;tc=uv;
+}`,
+  `
+in vec3 nrm;in vec2 tc;uniform sampler2D atlas;uniform float emitting,plain,pulse;uniform vec3 source,exposure;
+in vec3 tint,pos;in vec2 lens; uniform float sight;out vec4 color;
+void main(){
+ if(sight>.5){
+ vec2 q=abs(lens);if(max(max(q.x,q.y),.7071*(q.x+q.y))<.0321)discard;
+ }
+ vec3 n=normalize(nrm);
+ vec3 base=texture(atlas,tc,-.46).rgb;if(plain>.5)base=sqrt(tint);
+ float key=max(0.,dot(n,normalize(vec3(.59,.93,.33))));
+ float rim=max(0.,dot(n,normalize(vec3(-.46,.56,-.81))));
+ vec3 light=vec3(.51,.503,.49)+.126*n.y+key*vec3(.49,.445,.375)+rim*vec3(.292,.284,.285);
+ vec3 diffuse=base*light*exposure+.055*pow(rim,5.);
+ diffuse=mix(diffuse,base*1.23+vec3(.055,.012,0.),emitting);
+ color=vec4(diffuse+pulse*vec3(1.,.56,.211)*.132/(.113+dot(pos-source,pos-source)),1.);
+}`,
+);
+const sprite = program(
+  `
+uniform mat4 pv;uniform vec3 center,ex,ey;out vec2 uv;
+void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=pv*vec4(center+ex*uv.x+ey*uv.y,1.);}
+`,
+  `
+in vec2 uv;uniform vec3 ink;uniform float style;out vec4 color;
+void main(){
+ float d=length(uv);if(d>1.)discard;
+ float intensity=.33*pow(1.-d,3.)+.068*pow(1.-abs(uv.x),3.)*exp(-abs(uv.y)*34.);
+ if(style>0.5){
+  float angle=atan(uv.y,uv.x);
+  float s=sin(angle*7.)*.135+.4+.052*cos(13.*angle);
+  intensity=smoothstep(0.,.43,s-d)+exp(-d*4.);
+ }
+ if(style>1.5){
+  float q=sin(21.*atan(uv.y,uv.x))*.063+.052*cos(5.*atan(uv.y,uv.x));
+  if(d>.85+q)discard;
+  color=vec4(ink*(.15+smoothstep(.4,.62,d+q)*.768),1.-smoothstep(.58,.89,d));return;
+ }
+ color=vec4(ink*intensity,1.);
+}`,
+);
+let mapVAO,
+  texs = [],
+  markTex;
+const mat4 = (p, n, m) => gl.uniformMatrix4fv(unit(p, n), false, m),
+  u3 = (p, n, v) => gl.uniform3fv(unit(p, n), v),
+  u1 = (p, n, v) => gl.uniform1f(unit(p, n), v);
+function texture(data, w, h, wrap = false) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  if (w)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      w > 0 ? gl.R8 : gl.RGBA,
+      Math.abs(w),
+      h,
+      0,
+      w > 0 ? gl.RED : gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      data,
+    );
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  if (w) {
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  if (!wrap)
+    for (let p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function noiseTexture() {
+  let seed = 8173;
+  const rng = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296 - 0.5;
+  let w = 512,
+    buf = new Uint8Array(w * w * 4),
+    layer = new Float32Array(w * w);
+  for (let s = 4; s <= 512; s *= 2) {
+    let cells = Float32Array.from({ length: s * s }, rng);
+    for (let j = 0; j < w; j++)
+      for (let i = 0; i < w; i++) {
+        let x = (i * s) / w,
+          y = (j * s) / w,
+          a = x | 0,
+          b = y | 0,
+          c = (a + 1) % s,
+          d = (b + 1) % s;
+        x = step(0, 1, x - a);
+        y = step(0, 1, y - b);
+        layer[i + j * w] +=
+          ((cells[a + b * s] * (1 - x) + cells[c + b * s] * x) * (1 - y) +
+            (cells[a + d * s] * (1 - x) + cells[c + d * s] * x) * y) *
+          0.315;
+      }
+  }
+  for (let i = 0; i < w * w; i++) {
+    buf[4 * i] = Math.round(255 * sat(0.5 + layer[i]));
+    buf[i * 4 + 1] = 128 + 255 * rng();
+    buf[i * 4 + 2] = 128 + 255 * rng();
+    buf[i * 4 + 3] = 255;
+  }
+  return texture(buf, -w, w, true);
+}
+async function loadLevel() {
+  const [m, v, l, txt, logo] = await Promise.all([
+    resource('models/Legioner-RPK29.glb.bin').then(decode),
+    resource('maps/sg1.mesh.bin'),
+    resource('textures/sg1-light.jpg', 'image'),
+    resource('textures/labels.bin'),
+    resource('textures/hyperion.bin'),
+  ]);
+  game.model = m;
+  mapVAO = gl.createVertexArray();
+  gl.bindVertexArray(mapVAO);
+  createBuffer(new Float32Array(v));
+  let off = 0;
+  [3, 3, 2, 1, 3, 2].forEach((size, id) => {
+    gl.enableVertexAttribArray(id);
+    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 56, off);
+    off += size * 4;
+  });
+  gl.bindVertexArray(null);
+  texs = [
+    texture(l),
+    noiseTexture(),
+    texture(new Uint8Array(txt), 2048, 768),
+    texture(new Uint8Array(logo), 1184, 568),
+  ];
+  l.close?.();
+}
+function billboard(pv, c, a, b, col, s) {
+  gl.useProgram(sprite);
+  gl.bindVertexArray(null);
+  mat4(sprite, 'pv', pv);
+  u3(sprite, 'center', c);
+  u3(sprite, 'ex', a);
+  u3(sprite, 'ey', b);
+  u3(sprite, 'ink', col);
+  u1(sprite, 'style', s);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function aimFactor() {
+  return game.mode === 'Aim'
+    ? step(0, 0.55, game.clock)
+    : game.mode === 'Lower'
+      ? 1 - step(0, 0.55, game.clock)
+      : +(game.mode === 'Single' || game.mode === 'Aimed');
+}
+function renderFrame(w, h) {
+  const av = poseAt(game.model, game.mode, game.clock);
+  const ad = aimFactor(),
+    crouch = live.crouch,
+    fx = Math.max(flare(game.mode, game.clock), game.flashTimer);
+  const eyeY = EYE - 0.318 * crouch + hop(),
+    bob =
+      live.move * (0.016 + 0.015 * live.run) * (1 - ad * 0.86) * Math.sin(live.phase * 4 * Math.PI);
+  let eye = [game.player.x, eyeY + bob, game.player.z],
+    look = game.yaw + (game.third ? game.orbit : 0),
+    tilt = game.pitch + game.kick * 0.016;
+  let [rt, dir] = basisCam(look, tilt);
+  if (game.third) {
+    let start = [game.player.x, 1.35 - 0.28 * crouch + hop(), game.player.z],
+      delta = vadd(
+        rt.map((x) => 0.592 * x),
+        dir,
+        -game.distance,
+      ),
+      n = norm(delta);
+    eye = vadd(
+      start,
+      n,
+      Math.max(0.055, Math.min(Math.hypot(...delta), ray(start, n, 0).t - 0.147)),
+    );
+  }
+  let up = cross(rt, dir),
+    pv = project(eye, dir, rt, game.third ? 66 : 68 - 21 * ad, w / h),
+    body = actorTransform();
+  let muzzle = Array.from(av.center('Muzzle')),
+    hot = trans(body, muzzle);
+  gl.viewport(0, 0, w, h);
+  gl.depthMask(true);
+  gl.clearColor(0.09, 0.105, 0.12, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.useProgram(scene);
+  mat4(scene, 'pv', pv);
+  u3(scene, 'eye', eye);
+  u3(scene, 'flash', hot);
+  u1(scene, 'power', fx);
+  u3(scene, 'player', [game.player.x, 0, game.player.z]);
+  gl.bindVertexArray(mapVAO);
+  texs.forEach((t, i) => {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark'][i]), i);
+  });
+  let glass = false;
+  for (let [g, t, begin, count] of map.batches) {
+    if (t && !glass) {
+      glass = true;
+      gl.depthMask(false);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
+    gl.drawArrays(gl.TRIANGLES, begin, count);
+  }
+  for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  for (let l of map.lights) {
+    const pt = l.slice(0, 3),
+      diff0 = diff(pt, eye);
+    if (dot(dir, diff0) < 0.15 || Math.hypot(...diff0) > 30) continue;
+    billboard(
+      pv,
+      pt,
+      rt.map((t) => t * l[6] * 2.57),
+      up.map((t) => t * l[6] * 1.8),
+      l.slice(3, 6),
+      0,
+    );
+  }
+  if (game.sparks.length)
+    for (let s of game.sparks)
+      billboard(
+        pv,
+        s.p,
+        rt.map((x) => x * s.life * 0.21),
+        up.map((x) => x * s.life * 0.21),
+        [1.6, 0.82, 0.25],
+        1,
+      );
+  gl.activeTexture(gl.TEXTURE0);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.useProgram(soldier);
+  mat4(soldier, 'pose[0]', av.pose);
+  u1(soldier, 'pulse', fx);
+  u3(soldier, 'source', muzzle);
+  let lit = 0.97 + 0.074 * Math.cos(game.player.z * 1.256);
+  u3(
+    soldier,
+    'exposure',
+    game.player.x < -5.5 && game.player.z < 20.25 && game.player.z > 15.6
+      ? [0.974, 1.032, 1.088]
+      : [lit * 1.066, lit * 0.96, lit * 0.852],
+  );
+  function draw(d, vp, m, part = null) {
+    let [idx, count] = part || [d.elements, d.count];
+    if (!count) return;
+    gl.bindVertexArray(d.vao);
+    mat4(soldier, 'pv', vp);
+    u1(soldier, 'sight', d.node === game.model.ix.Optic && !game.third && ad > 0.73 ? 1 : 0);
+    u1(soldier, 'emitting', d.emit);
+    u1(soldier, 'plain', d.tex ? 0 : 1);
+    u1(soldier, 'rigid', d.rigid ? 1 : 0);
+    gl.bindTexture(gl.TEXTURE_2D, d.tex || game.model.textures[0]);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+    mat4(soldier, 'object', m);
+    gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+  }
+  const bodyVP = mul(pv, body);
+  for (let d of game.model.draws) {
+    if (d.node === game.model.ix.Spent) {
+      for (let q of game.drops) draw(d, pv, q);
+      if (game.mode === 'Reload' && game.clock >= 0.78)
+        draw(d, mul(pv, game.castOff), av.world[d.node]);
+    } else if (game.third) draw(d, bodyVP, av.world[d.node]);
+    else if (!d.rigid && game.pitch < -0.5) {
+      let chest = Array.from(av.center('Chest'));
+      let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
+      let [rr, dd] = basisCam(Math.PI, tilt);
+      draw(d, project(chestCam, dd, rr, 68 - 21 * ad, w / h), I, d.lower);
+    }
+  }
+  if (!game.third) {
+    // The weapon layer uses the animated palms, magazine and barrel of the full body.
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    let hstep =
+      crouch *
+      ({
+        Hip: 1,
+        Auto: 1,
+        Draw: step(1.42, 1.8, game.clock),
+        Stow: 1 - step(0, 0.38, game.clock),
+        Aim: 1 - step(0, 0.51, game.clock),
+        Lower: step(0.04, 0.55, game.clock),
+        Reload: 1 - step(0, 0.33, game.clock) + step(2.86, 3.2, game.clock),
+      }[game.mode] || 0);
+    const eyeOpt = Array.from(av.center('Optic')),
+      sway = 0.012 * live.move * Math.sin(live.phase * 2 * Math.PI);
+    const optical = av.world[game.model.ix.Optic],
+      sight = trans(optical, [-0.00014, 0.12081, 0]),
+      front = norm(trans(optical, [0, 0, 1], 0));
+    const track =
+      game.mode === 'Aim'
+        ? step(0.16, 0.54, game.clock)
+        : game.mode === 'Lower'
+          ? 1 - step(0, 0.39, game.clock)
+          : ad;
+    let socket = mixv(
+      [-0.082 + sway, 1.56 - 0.302 * crouch + 0.288 * hstep + bob, -0.071 - 0.097 * crouch],
+      vadd(sight, front, -0.327),
+      track,
+    );
+    let aimdir = norm(mixv([0.028, -0.056, 1], front, track));
+    let wr = norm(cross(aimdir, [0, 1, 0])),
+      wu = cross(wr, aimdir);
+    let vp = project(socket, aimdir, wr, 66 - 21 * ad, w / h, 0.062);
+    // Repose the elbows only for the narrow first-person projection. The rifle,
+    // both wrists and the world skeleton keep the authored animation.
+    for (let side of ['L', 'R']) {
+      const get = (n) => Array.from(av.center(n + '.' + side));
+      let palm = get('Hand'),
+        elbow = get('Forearm'),
+        root = get('UpperArm'),
+        left = side === 'L' ? 1 : -1;
+      function aimSegment(bone, oldStart, oldEnd, newStart, wanted) {
+        const a = norm(diff(oldEnd, oldStart)),
+          b = norm(wanted);
+        const rotation = local({ rotation: norm([...cross(a, b), 1 + dot(a, b)]) });
+        const move = mul(tr(...newStart), mul(rotation, tr(...oldStart.map((x) => -x))));
+        const at = 16 * game.model.g.skins[0].joints.indexOf(game.model.ix[bone + '.' + side]);
+        av.pose.set(mul(move, av.pose.subarray(at, at + 16)), at);
+        return trans(move, oldEnd);
+      }
+      const aimElbow = [left * 0.182 - palm[0] * 0.17, -0.158 - 0.048 * hstep, -0.196];
+      let end = aimSegment('Forearm', palm, elbow, palm, aimElbow);
+      aimSegment('UpperArm', elbow, root, end, [left * 0.123, -0.138, -0.273]);
+    }
+    mat4(soldier, 'pose[0]', av.pose);
+    for (let d of game.model.draws) {
+      if (['Spent', 'Hatch.L', 'Recess.L'].includes(game.model.g.nodes[d.node].name)) continue;
+      if (!d.rigid) draw(d, vp, I, d.fps);
+      else if (game.mode !== 'Carry') draw(d, vp, av.world[d.node]);
+    }
+    if (fx > 0.005) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.depthMask(false);
+      billboard(
+        vp,
+        muzzle,
+        wr.map((x) => x * 0.24),
+        wu.map((x) => x * 0.23),
+        [2.62 * fx, 1.46 * fx, 0.423 * fx],
+        1,
+      );
+    }
+  } else if (fx > 0.005) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.depthMask(false);
+    billboard(
+      pv,
+      hot,
+      rt.map((x) => x * 0.363),
+      up.map((x) => x * 0.334),
+      [2.62 * fx, 1.49 * fx, 0.52 * fx],
+      1,
+    );
+  }
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+}
+
+export { aimFactor, renderFrame, loadLevel };

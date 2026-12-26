@@ -1,0 +1,96 @@
+import { dot } from '../core/math.js';
+import { $ } from '../rendering/webgl.js';
+import { live } from '../player/animation.js';
+import { game } from '../core/state.js';
+import { aimFactor } from '../rendering/scene.js';
+import { focusDoor } from '../levels/doors.js';
+
+const text = (key, v) => {
+  if ($(key).textContent !== v) $(key).textContent = v;
+};
+function label(k, t) {
+  if (k === 'Reload')
+    return t < 0.37
+      ? 'Захват магазина'
+      : t < 0.78
+        ? 'Отделение магазина'
+        : t < 1.16
+          ? 'Выброс магазина'
+          : t < 1.63
+            ? 'Подача из ранца слева'
+            : t < 2.4
+              ? 'Перенос магазина'
+              : t < 2.668
+                ? 'Установка магазина'
+                : 'Магазин зафиксирован';
+  if (k === 'Draw')
+    return t < 0.51 ? 'Захват РПК' : t < 1.5 ? 'Снятие РПК справа' : 'Перехват цевья';
+  if (k === 'Stow') return t < 1.29 ? 'Уборка РПК на ранец' : 'РПК на ранце';
+  return {
+    Carry: 'РПК на ранце справа',
+    Hip: 'От бедра',
+    Aimed: 'Прицельная стойка',
+    Aim: 'Вскидка',
+    Lower: 'Переход к стрельбе от бедра',
+    Single: 'Одиночный выстрел',
+    Auto: 'Автоматический огонь',
+  }[k];
+}
+
+function msg(s, d = 1.5) {
+  game.hint = s;
+  game.remain = d;
+}
+function ui() {
+  let { x, z } = game.player;
+  let labelZone =
+    x < -5.5 ? (z >= 20.45 ? 'Склад запчастей' : z < 15.75 ? 'Бокс 01' : 'Бокс 02') : 'Коридор';
+  text('zone', labelZone);
+  let stored = game.mode === 'Carry' || game.mode === 'Stow',
+    unloaded = game.mode === 'Reload' && game.clock > 0.413 && game.clock < 2.67,
+    ads = aimFactor() > 0.86;
+  text('mag', unloaded ? '––' : String(game.ammo).padStart(2, '0'));
+  $('mag').classList.toggle('low', game.ammo < 9);
+  $('ammoLine').style.transform = 'scaleX(' + (unloaded ? 0 : game.ammo / 45) + ')';
+  text(
+    'auto',
+    stored
+      ? 'На ранце'
+      : game.mode === 'Reload'
+        ? 'Перезарядка'
+        : !game.ammo
+          ? 'Пусто'
+          : game.rightOn || ads
+            ? 'Одиночный'
+            : 'Автомат',
+  );
+  text('seal', game.open ? 'Забрало открыто' : 'Герметично');
+  $('seal').classList.toggle('amber', game.open);
+  let d = focusDoor(),
+    s = '';
+  if (game.remain > 0) s = game.hint;
+  else if (d && !d.busy) {
+    let toward =
+      dot([game.player.x - d.x, 0, game.player.z - d.z], [Math.sin(d.a), 0, Math.cos(d.a)]) *
+        d.sign <
+      0;
+    s = d.lock
+      ? 'Заперто'
+      : d.q > 0.5
+        ? 'Е   ·   Закрыть'
+        : toward
+          ? 'Е   ·   Потянуть'
+          : 'Е   ·   Толкнуть';
+  } else if (['Draw', 'Stow', 'Reload'].includes(game.mode)) s = label(game.mode, game.clock);
+  else if (stored) s = '1   ·   Снять РПК с ранца';
+  else if (game.ammo === 0) s = 'R   ·   Сменить магазин';
+  $('prompt').hidden = !s || !game.active;
+  text('prompt', s);
+  $('cross').hidden = stored || game.mode === 'Reload' || game.mode === 'Draw';
+  $('cross').classList.toggle('ads', ads);
+  $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
+  $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || live.jump > 0);
+  text('badge', live.jump ? 'Прыжок' : live.crouch > 0.25 ? 'Присед' : 'Бег');
+}
+
+export { text, msg, ui };

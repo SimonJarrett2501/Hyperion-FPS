@@ -1,0 +1,122 @@
+import { gl, createBuffer } from './webgl.js';
+
+async function decode(src) {
+  let bytes = new Uint8Array(src),
+    dv = new DataView(bytes.buffer),
+    n = dv.getUint32(12, true);
+  const g = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + n))),
+    base = n + 28;
+  function get(i) {
+    const a = g.accessors[i],
+      v = g.bufferViews[a.bufferView],
+      T = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[
+        a.componentType
+      ];
+    return new T(
+      bytes.buffer,
+      base + (v.byteOffset || 0) + (a.byteOffset || 0),
+      a.count * { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
+    );
+  }
+  const ib = get(g.skins[0].inverseBindMatrices),
+    textures = [];
+  for (const item of g.images) {
+    const v = g.bufferViews[item.bufferView],
+      off = base + (v.byteOffset || 0),
+      image = await createImageBitmap(
+        new Blob([bytes.slice(off, off + v.byteLength)], { type: item.mimeType }),
+      );
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3);
+    textures.push(tex);
+    image.close?.();
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+  }
+  let draws = [],
+    tris = 0;
+  for (const [node, o] of g.nodes.entries())
+    if (o.mesh != null)
+      for (let p of g.meshes[o.mesh].primitives) {
+        let vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0', 'COLOR_0'].forEach(
+          (key, i) => {
+            let attr = p.attributes[key];
+            if (attr == null) return;
+            createBuffer(get(attr));
+            gl.enableVertexAttribArray(i);
+            gl.vertexAttribPointer(
+              i,
+              [3, 3, 2, 4, 4, 3][i],
+              g.accessors[attr].componentType,
+              false,
+              0,
+              0,
+            );
+          },
+        );
+        let indices = get(p.indices),
+          elements = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER),
+          lines = new Uint16Array(indices.length * 2);
+        for (let i = 0; i < indices.length; i += 3) {
+          let [a, b, c] = indices.subarray(i, i + 3);
+          lines.set([a, b, b, c, c, a], i * 2);
+        }
+        let fps = null,
+          lower = null;
+        if (o.skin != null) {
+          let j = get(p.attributes.JOINTS_0),
+            js = g.skins[0].joints;
+          function select(re) {
+            let ids = [];
+            for (let i = 0; i < indices.length; i += 3) {
+              if (re.test(g.nodes[js[j[4 * indices[i]]]].name))
+                ids.push(indices[i], indices[i + 1], indices[i + 2]);
+            }
+            return [createBuffer(new Uint16Array(ids), gl.ELEMENT_ARRAY_BUFFER), ids.length];
+          }
+          fps = select(/^(UpperArm|Tip_|Hand|Forearm|Index|Middle|Thumb|Ring|Little|Grip)/);
+          lower = select(/^(Chest|Spine|Pelvis)/);
+        }
+        let m = g.materials[p.material],
+          tex = m.pbrMetallicRoughness.baseColorTexture;
+        draws.push({
+          fps,
+          lower,
+          node,
+          rigid: o.skin == null,
+          tex: tex ? textures[g.textures[tex.index].source] : null,
+          vao,
+          elements,
+          lines: createBuffer(lines, gl.ELEMENT_ARRAY_BUFFER),
+          count: indices.length,
+          emit: g.materials[p.material].emissiveFactor ? 1 : 0,
+        });
+        tris += indices.length / 3;
+      }
+  gl.bindVertexArray(null);
+  let acts = {};
+  for (let a of g.animations) {
+    let list = a.channels.map((c) => {
+      let s = a.samplers[c.sampler];
+      return { node: c.target.node, path: c.target.path, t: get(s.input), v: get(s.output) };
+    });
+    acts[a.name] = { list, duration: Math.max(...list.map((c) => c.t[c.t.length - 1])) };
+  }
+  return {
+    g,
+    ib,
+    textures,
+    draws,
+    acts,
+    tris,
+    ix: Object.fromEntries(g.nodes.map((o, i) => [o.name, i])),
+  };
+}
+
+export { decode };

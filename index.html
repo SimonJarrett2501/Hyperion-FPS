@@ -1,15 +1,69 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HYPERION: Marthian Recall — development</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HYPERION: Marthian Recall</title>
+<link rel="stylesheet" href="./src/ui/game.css">
 </head>
 <body>
-<main>
-<h1>HYPERION: Marthian Recall</h1>
-<p id="status" role="status">Loading development bootstrap…</p>
-</main>
+<canvas id="screen" tabindex="0" aria-label="Гиперион. Горно-литейный комплекс на Марсе"></canvas>
+<div id="visor">
+ <div id="location">
+  <svg viewBox="0 0 44 39" fill="#ffcc51"><path d="M10 1H24L18 16H4ZM30 1H44L38 16H24ZM6 22H20L14 37H0ZM26 22H40L34 37H20Z"/></svg>
+  <div><small>Марс &nbsp; / &nbsp; Горно-литейный комплекс</small><div id="zone">Коридор</div></div>
+ </div>
+ <div id="meta"><b>P</b> Управление</div>
+ <div id="cross"><i style="--deg:90deg"></i><i style="--deg:180deg"></i><i style="--deg:270deg"></i><i style="--deg:0deg"></i></div>
+ <div id="vitals">
+  <svg viewBox="0 0 46 82" fill="#ffcf6b" stroke="#392a14" stroke-width=".92">
+   <path d="M16 5L19 1H27L30 5V12L26 15H20L16 12ZM12 18L19 15H27L34 18L35 28L29 37H17L11 28ZM8 16L12 17L10 28L5 31L2 27ZM38 16L34 17L36 28L41 31L44 27ZM3 32L10 31L7 46L1 48ZM43 32L36 31L39 46L45 48ZM15 38H31L32 44L25 49H21L14 44ZM14 46L22 50L20 63L12 61ZM32 46L24 50L26 63L34 61ZM12 63L20 65L17 78L11 81H8ZM34 63L26 65L29 78L35 81H38Z"/>
+   <path fill="#293238" d="M17 6H29V10H17ZM18 29H28L30 35H16Z"/><circle cx="23" cy="8" r="2" fill="#ed572b"/>
+  </svg>
+  <div>
+   <div class="line"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 1H11V5H15V11H11V15H5V11H1V5H5Z"/></svg><div class="bar"></div>100</div>
+   <div class="line"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2L8 0L15 2V8L13 12L8 16L3 12L1 8Z"/></svg><div class="bar"></div>100</div>
+   <small id="seal">Герметично</small>
+  </div>
+ </div>
+ <div id="badge" hidden></div>
+ <div id="ammo">
+  <div class="count"><b id="mag">45</b><span>/ 45</span></div>
+  <div id="track"><div id="ammoLine"></div></div>
+  <div><b>РПК-29</b><small id="auto">Автомат</small></div>
+ </div>
+ <div id="prompt" hidden></div>
+</div>
+<div id="start"><button id="begin"><svg viewBox="0 0 18 25" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="16" height="23" rx="8"/><path d="M9 1V11H1"/><path fill="currentColor" d="M3 9V7Q4 3 7 3V9Z"/></svg>Войти в комплекс</button></div>
+<div id="menu" hidden>
+ <section class="panel">
+  <header><span>Гиперион &nbsp; / &nbsp; БИСТ-1ОГП</span><span>Пауза</span></header>
+  <h1>Управление</h1>
+  <div class="controls">
+   <div>Движение <kbd>W A S D</kbd></div><div>РПК в руки / на ранец <kbd>1</kbd></div>
+   <div>Бег <kbd>Shift</kbd></div><div>Огонь <kbd>ЛКМ</kbd></div>
+   <div>Приседание <kbd>C / Ctrl</kbd></div><div>Прицел и одиночные <kbd>Удерж. ПКМ</kbd></div>
+   <div>Прыжок <kbd>Пробел</kbd></div><div>Смена магазина <kbd>R</kbd></div>
+   <div>Открыть / закрыть дверь <kbd>E</kbd></div><div>Забрало <kbd>B</kbd></div>
+   <div>Смена камеры <kbd>V</kbd></div><div>Сменить мимику <kbd>T</kbd></div>
+   <div>Реакция на попадание <kbd>H</kbd></div><div>Моргание <kbd>G</kbd></div>
+  </div>
+  <p>С прицелом доступен только шаг. Для осмотра бойца со стороны зажми Alt и двигай мышью. Колесо меняет расстояние до камеры. Повторное нажатие V возвращает вид от первого лица.</p>
+  <div class="settings">
+   <label>Чувствительность <input id="sens" type="range" min="2" max="24" value="9"></label>
+   <label>Звук <button id="sounds">Включён</button></label>
+   <label>Мимика <select id="expression"><option value="auto">Авто</option><option value="still">Покой</option><option value="frown">Хмурится</option><option value="talk">Речь</option><option value="manual">Вручную</option></select></label>
+   <label>Экран <button id="full">На весь экран</button></label>
+  </div>
+  <div id="manual" hidden>
+   <label>Левый глаз ↔<input id="lx" type="range" min="-25" max="25" value="0"></label><label>Левый глаз ↕<input id="ly" type="range" min="-16" max="16" value="0"></label>
+   <label>Правый глаз ↔<input id="rx" type="range" min="-25" max="25" value="0"></label><label>Правый глаз ↕<input id="ry" type="range" min="-16" max="16" value="0"></label>
+   <label>Брови<input id="brow" type="range" min="0" max="100" value="0"></label><label>Челюсть<input id="jaw" type="range" min="0" max="100" value="0"></label>
+  </div>
+  <footer><button id="go">Продолжить</button><button id="reset">Вернуться на старт</button></footer>
+ </section>
+</div>
+<div id="loading">Загрузка комплекса…</div>
+
 <script type="module" src="./src/main.js"></script>
-</body>
-</html>
+</body></html>

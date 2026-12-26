@@ -1,26 +1,21 @@
 # Architecture
 
-Browser ES modules, small files organized by responsibility. The renderer and physics engine are not selected yet. The current entry point is src/main.js; no runtime dependencies have been installed.
+Static site with native ES modules and relative URLs. No bundler or runtime dependencies.
+The entry point is index.html. src/main.js loads controls and level resources and starts the frame loop.
 
-| Path | Responsibility | State |
-| --- | --- | --- |
-| src/core/ | Game loop, lifecycle, shared interfaces | Planned |
-| src/player/ | Input, movement, BIST status | Planned |
-| src/weapons/ | Weapon state and interactions | Planned |
-| src/ai/ | NPC behavior | Planned |
-| src/physics/ | Collision and movement simulation | Planned |
-| src/levels/ | Level loading and scene data | Planned |
-| src/rendering/ | Renderer and visual effects | Planned |
-| src/ui/ | HUD and menus | Planned |
-| assets/models/ | Original models, separate from code | Empty |
-| assets/textures/ | Texture files | Empty |
-| assets/audio/ | Audio resources | Empty |
-| assets/maps/ | Level geometry/data | Empty |
-| scripts/dev.mjs | Local static development server | Implemented |
-| tests/ | Automated tests | Implemented: server smoke tests |
+| Path | Responsibility |
+| --- | --- |
+| src/core/ | Shared state, math, simulation loop, pause and synthesized sound |
+| src/player/ | Keyboard and mouse bindings, animation and pose blending |
+| src/weapons/ | RPK-29 state, shots, magazine handling |
+| src/physics/ | Movement, collision, height and ray tests in metres |
+| src/levels/ | SG-1 resource loader and door interactions |
+| src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world and character rendering |
+| src/ui/ | HUD, menu styling and labels |
+| assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
+| assets/textures/ | Baked JPEG lightmap, labels and Hyperion stencil |
+| assets/models/ | Legioner-RPK29.glb.bin (animated soldier, weapon and textures), Hyperion-SG1.glb (standalone scene for editors) |
+| scripts/dev.mjs | Local HTTP server |
+| tests/ | Server and resource checks |
 
-## Boundaries
-
-Game state and gameplay logic should not depend on HTML UI or the visual renderer. Level definitions refer to assets by path or identifier. Keep large binary files out of source code, and record only needed asset metadata in small manifests. Consider Git LFS before adding large binaries; do not add an LFS dependency until needed.
-
-Use coherent module APIs and focus development on one feature at a time. The folder placeholders are intended to be replaced as real modules are implemented.
+The .bin files are gzip streams. The browser decodes them with DecompressionStream. Serve them as binary without setting Content-Encoding to gzip for the file's own compression. To extract the character for editing, run `gzip -dc assets/models/Legioner-RPK29.glb.bin > Legioner-RPK29.glb`. The game loads optimized map buffers instead of downloading the editor scene.

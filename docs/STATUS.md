@@ -1,15 +1,11 @@
 # Project status
 
-## Implemented
-- Public Git repository, modular file layout.
-- Development-only HTML entry point and local static server.
-- GitHub Pages configured to publish the root of main.
-- Node test runner and server smoke tests.
-- Separate resource folders and contributor instructions.
+The root of main serves the playable SG-1 prototype via GitHub Pages.
+Run locally with `npm start`, check server and runtime resources with `npm test`.
 
-## Not implemented
-- Gameplay, 3D renderer, collision, player controller, NPCs, weapons, UI, levels, asset import, or a playable build.
-- No game assets have been imported yet.
+- WebGL 2 Mars interior with baked light, two static SG-1 vehicles, doors and a parts store.
+- First- and third-person movement, crouch, Mars jump, collision and hood landing.
+- Animated Legioner with visor and facial controls, RPK-29 draw, stow, automatic hip fire, aimed single shots and reload.
+- HUD, pause menu and procedural Web Audio.
 
-## Next decision
-Choose the 3D rendering/physics stack with the author, then implement a small test scene and controls before building the real Mars level. Exact level geometry and game balance remain author-supplied.
+No combat NPCs, campaign or working damage system yet. Health and armor indicators are placeholders.

@@ -3,7 +3,7 @@ import { inBay } from '../levels/layout.js';
 // Gain, leading silence in seconds, optional per-contact offsets and duration.
 // The original four-second recordings stay intact. Skip incomplete edge hits.
 export const samples = {
-  'rpk-shot': [0.94, 0],
+  'rpk-shot': [1.128, 0],
   'aiming-on': [1.95, 0.175],
   'aiming-off': [1.3, 0.105],
   'helmet-visor': [3.8, 0.11],

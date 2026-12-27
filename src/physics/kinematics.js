@@ -1,3 +1,4 @@
+import { sprintLimit } from '../levels/atmosphere.js';
 import { roof, windshield } from './sg1.js';
 
 // Metres and seconds. Turning in flight rotates momentum, never adds to it.
@@ -49,7 +50,8 @@ export function steer(state, dt, aim, low, cars = []) {
     return;
   }
 
-  const sprint = keys.ShiftLeft || keys.ShiftRight;
+  const fatigue = state.air?.exposure >= sprintLimit;
+  const sprint = !fatigue && (keys.ShiftLeft || keys.ShiftRight);
   const top = low ? speeds.duck : aim ? speeds.aim : sprint ? speeds.run : speeds.walk;
   const dx = top * x - vx,
     dz = top * z - vz;
@@ -59,7 +61,7 @@ export function steer(state, dt, aim, low, cars = []) {
   player.vx += dx * f;
   player.vz += dz * f;
   const speed = Math.hypot(player.vx, player.vz);
-  if (aim && speed > top && !state.recovery) {
+  if ((aim || fatigue) && speed > top && !state.recovery) {
     player.vx *= top / speed;
     player.vz *= top / speed;
   }

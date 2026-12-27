@@ -1,3 +1,6 @@
+import { live } from '../player/animation.js';
+import { initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
+import { inChamber } from './layout.js';
 import { mul, step, rot, tr, trans, clamp } from '../core/math.js';
 import { noise } from '../core/audio.js';
 import { game } from '../core/state.js';
@@ -23,8 +26,10 @@ function handle(d, k) {
   );
 }
 function setupDoors() {
+  game.air = initialAtmosphere();
+  syncLocks(game.air, map.doors);
   map.doors.forEach((d, i) => {
-    Object.assign(d, { sign: i == 5 ? -1 : 1, t: 0, busy: false, goal: 0 });
+    Object.assign(d, { sign: i == 5 ? -1 : 1, tryT: 0, t: 0, busy: false, goal: 0 });
     swing(d, 0);
     handle(d, 0);
   });
@@ -34,12 +39,33 @@ function closestPoint(d, x, z) {
   let k = clamp((x - d.start[0]) * d.side[0] + (z - d.start[2]) * d.side[2], 0, 1);
   return [d.start[0] + k * d.side[0], d.start[2] + k * d.side[2]];
 }
+function focusPanel() {
+  const { x, z } = game.player;
+  if (!inChamber(z)) return false;
+  const dx = -12.136 - x,
+    dz = -2.8 - z,
+    dy = 1.49 - (1.89 - live.crouch * 0.318 + game.altitude);
+  const length = Math.hypot(dx, dy, dz);
+  const along = dx * Math.sin(game.yaw) - dz * Math.cos(game.yaw);
+  return (
+    length < 1.86 &&
+    along > 0 &&
+    along * Math.cos(game.pitch) + dy * Math.sin(game.pitch) > length * 0.68
+  );
+}
 function interact() {
+  if (focusPanel()) {
+    if (!game.air.cycling) {
+      game.remain = 0;
+      beginCycle(game.air, map.doors);
+    }
+    return;
+  }
   let d = focusDoor();
   if (!d) return;
   if (d.lock) {
     noise('tap');
-    msg('Дверь заперта');
+    msg(d.airlock ? 'Выровняй давление на панели' : 'Дверь заперта');
     d.tryT = 0.26;
     return;
   }
@@ -80,6 +106,7 @@ function focusDoor() {
   return near;
 }
 function doorTick(dt) {
+  cycleTick(game.air, map.doors, game.player.z, dt);
   for (let d of map.doors) {
     if (d.tryT > 0) {
       d.tryT = Math.max(0, d.tryT - dt);
@@ -106,4 +133,4 @@ function doorTick(dt) {
   }
 }
 
-export { setupDoors, closestPoint, interact, focusDoor, doorTick };
+export { setupDoors, closestPoint, interact, focusDoor, focusPanel, doorTick };

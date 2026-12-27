@@ -1,14 +1,14 @@
-import { spawn } from '../levels/layout.js';
+import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { live, resetGait } from './animation.js';
+import { live } from './animation.js';
 import { noise } from '../core/audio.js';
 import { game } from '../core/state.js';
-import { play, release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
+import { release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
 import { text, msg } from '../ui/hud.js';
 import { aimFactor } from '../rendering/scene.js';
 import { takeOff } from '../physics/movement.js';
-import { setupDoors, interact } from '../levels/doors.js';
+import { interact } from '../levels/doors.js';
 import { start, pause } from '../core/game.js';
 
 document.addEventListener('pointerlockchange', () => {
@@ -138,35 +138,6 @@ $('expression').onchange = () => {
   $('manual').hidden = live.face !== 'manual';
 };
 $('reset').onclick = () => {
-  game.altitude = game.vertical = 0;
-  game.airborne = false;
-  game.recovery = game.impact = 0;
-  game.moving = false;
-  resetGait();
-  Object.assign(game, spawn());
-  game.orbit = 0;
-  game.third = false;
-  setupDoors();
-  game.ducked = false;
-  game.drops = [];
-  game.marks = [];
-  game.sparks = [];
-  game.ammo = 45;
-  game.cmd = '';
-  game.kick = game.flashTimer = 0;
-  play('Hip');
-  release();
-  game.locomotion = 'stand';
-  game.open = false;
-  Object.assign(live, {
-    visor: 0,
-    face: 'auto',
-    life: 0,
-    blink: 1,
-    pain: 0,
-    clench: 0,
-  });
-  $('expression').value = 'auto';
-  $('manual').hidden = true;
+  resetLevel();
   start();
 };

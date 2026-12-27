@@ -69,7 +69,7 @@ test('both gate surrounds reach the head wall and stop lines clear drains and ce
       (z === 0 || z === 26.5)
     )
       corners.add([x, z].join());
-    if (Math.abs(y - 0.006) > 0.001) continue;
+    if (z < 0 || z > 26.5 || Math.abs(y - 0.006) > 0.001) continue;
     const end = Math.min(z, 26.5 - z);
     if (mat === 4 && Math.abs(end - 1.26) < 0.1) {
       bars++;

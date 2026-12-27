@@ -1,3 +1,5 @@
+import { resetLevel } from './reset.js';
+import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { inBay } from '../levels/layout.js';
 import { vadd } from './math.js';
@@ -5,7 +7,7 @@ import { $, cv } from '../rendering/webgl.js';
 import { noise, soundOn } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
-import { ui } from '../ui/hud.js';
+import { msg, ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
 import { verticalTick, move } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
@@ -34,6 +36,12 @@ function tick(dt) {
   if (game.keys.ArrowUp) game.pitch = Math.min(1.39, game.pitch + dt * 1.18);
   if (game.keys.ArrowDown) game.pitch = Math.max(-1.39, game.pitch - dt * 1.18);
   doorTick(dt);
+  const death = survivalTick(game.air, p.z, game.altitude, game.open, dt);
+  if (death) {
+    resetLevel();
+    msg(death === 'fall' ? 'Падение с моста' : 'Удушье');
+    return;
+  }
   game.flashTimer = Math.max(0, game.flashTimer - dt * 20);
   game.kick *= Math.exp(-dt * 21);
   const phase = live.phase;

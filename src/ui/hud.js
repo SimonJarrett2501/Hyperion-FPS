@@ -1,3 +1,5 @@
+import { map } from '../levels/sg1.js';
+import { sprintLimit, exposed } from '../levels/atmosphere.js';
 import { translate } from './language.js';
 import { zoneAt } from '../levels/layout.js';
 import { dot } from '../core/math.js';
@@ -5,7 +7,7 @@ import { $ } from '../rendering/webgl.js';
 import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
-import { focusDoor } from '../levels/doors.js';
+import { focusDoor, focusPanel } from '../levels/doors.js';
 
 const text = (key, value) => {
   const v = translate(value);
@@ -65,18 +67,35 @@ function ui() {
             ? 'Одиночный'
             : 'Автомат',
   );
-  text('seal', game.open ? 'Забрало открыто' : 'Герметично');
+  const air = game.air;
+  text(
+    'seal',
+    air.exposure >= sprintLimit
+      ? 'Гипоксия · бег недоступен'
+      : game.open && exposed(air, z)
+        ? 'Нет воздуха · закрой забрало'
+        : game.open
+          ? 'Забрало открыто'
+          : 'Герметично',
+  );
   $('seal').classList.toggle('amber', game.open);
   let d = focusDoor(),
     s = '';
   if (game.remain > 0) s = game.hint;
+  else if (air.cycling)
+    s = map.doors.some((d) => d.airlock && d.q > 0)
+      ? 'Закрытие дверей'
+      : translate('Выравнивание давления') + ' · ' + Math.ceil(air.remaining);
+  else if (focusPanel()) s = air.vacuum ? 'Е   ·   Впустить воздух' : 'Е   ·   Откачать воздух';
   else if (d && !d.busy) {
     let toward =
       dot([game.player.x - d.x, 0, game.player.z - d.z], [Math.sin(d.a), 0, Math.cos(d.a)]) *
         d.sign <
       0;
     s = d.lock
-      ? 'Заперто'
+      ? d.airlock
+        ? 'Выровняй давление на панели'
+        : 'Заперто'
       : d.q > 0.5
         ? 'Е   ·   Закрыть'
         : toward

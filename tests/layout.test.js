@@ -28,12 +28,12 @@ test('spawn, rooms and roof heights match both wings of the SG-1 floor plan', ()
   }
 });
 
-test('only the two new exterior doors are locked', () => {
+test('airlock starts pressurized and only its outer leaf is locked', () => {
   const { doors, batches } = level;
-  assert.equal(doors.length, 10);
-  assert.equal(doors.filter((d) => !d.lock).length, 8);
+  assert.equal(doors.length, 12);
+  assert.equal(doors.filter((d) => !d.lock).length, 11);
   doors.forEach((d, i) => {
-    assert.equal(d.lock, d.z < 0 || d.z > 26.5);
+    assert.equal(d.lock, d.airlock === 'outer');
     for (const id of [2 * i + 1, 2 * i + 2]) assert.ok(batches.some(([group]) => id === group));
   });
 });
@@ -56,8 +56,8 @@ test('shared valley backdrop is beyond the electrical room, with two exit signs 
     }
   }
   assert.ok(facade);
-  assert.equal(layers.get(12).length, 6);
-  assert.ok(layers.get(12).every(([x]) => x > 12.17));
+  assert.equal(layers.get(12).length, 36);
+  assert.ok(layers.get(12).every(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) > 92));
   for (const k of [13, 14, 15]) assert.equal(layers.get(k).length, 18);
   assert.ok(
     layers.get(14)[0][0] < layers.get(13)[0][0] && layers.get(13)[0][0] < layers.get(15)[0][0],

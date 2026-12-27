@@ -1,3 +1,4 @@
+import { distort } from './vision.js';
 import {
   I,
   mul,
@@ -11,6 +12,7 @@ import {
   norm,
   cross,
   tr,
+  rot,
   trans,
   project,
 } from '../core/math.js';
@@ -21,6 +23,15 @@ import { game } from '../core/state.js';
 import { map, resource } from '../levels/sg1.js';
 import { EYE, hop, basisCam, actorTransform, ray } from '../physics/movement.js';
 
+const instances = new Map(
+  [
+    [101, map.cargo],
+    [102, map.barriers],
+  ].map(([group, items]) => [
+    group,
+    items.map(([x, y, z, a]) => ({ center: [x, y + 1, z], matrix: mul(tr(x, y, z), rot(1, a)) })),
+  ]),
+);
 const scene = program(
   `
 layout(location=0) in vec3 point;
@@ -38,18 +49,20 @@ void main(){
   `
 in vec3 p,n,base;in vec2 tc,st; flat in int kind;
 uniform sampler2D lightmap,detail,labels,mark,martian;
-uniform vec3 eye,flash,player;uniform float power;
+uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
 vec2 repeat2(vec2 p){return abs(fract(p+.5)-.5);}
 void main(){
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
- // Behind the building, sample one east-facing panorama (180 x 135 degrees).
+ // Mirror the valley across north and south to keep the east window projection.
  if(kind==12){
    vec3 ray=normalize(-V+(eye-vec3(8.5,1.89,16.95))/3000.);
-   vec2 uv=.5+vec2(atan(ray.z,ray.x),-asin(clamp(ray.y,-1.,1.))/.75)/3.14159265;
-   color=vec4(texture(martian,uv).rgb,1.);return;
+   vec2 uv=.5+vec2(atan(ray.z,abs(ray.x)),-asin(clamp(ray.y,-1.,1.))/.75)/3.14159265;
+   vec3 sky=texture(martian,clamp(uv,.001,.999)).rgb;
+   sky=mix(sky,vec3(.596,.383,.275),smoothstep(.05,.52,-ray.y));
+   color=vec4(sky,1.);return;
  }
  if(kind==13){
    // Stainless wire between the panes. Integrate coverage at grazing angles.
@@ -59,6 +72,13 @@ void main(){
    line=min(line,.020/footprint);
    line=mix(line,vec2(.020),smoothstep(.34,.94,footprint));
    color=vec4(base,.87*(line.x+line.y-line.x*line.y));return;
+ }
+ if(kind==17||kind==18){
+   bool outer=p.z< -4.;
+   bool ready=kind==17||(outer==(chamber>0.));
+   vec3 led=ready?vec3(.36,1.,.71):vec3(1.,.193,.049);
+   if(abs(chamber)>1.1) led=vec3(1.,.57,.06)*(.8+.2*cos(chamber*12.));
+   color=vec4(led,1.);return;
  }
  vec3 an=abs(N);
  vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
@@ -80,7 +100,23 @@ void main(){
    vec3 sheen=mix(vec3(.53,.63,.68),vec3(.76,.602,.454),rim);
    color=vec4(mix(sheen,vec3(1.,.94,.74),glint),.043+.31*grazing+rim*.31+.044*g+.048*frost+.133*glint);return;
  }
- if(kind==0||kind==1){
+ float height=p.y+.069926812*clamp(p.z-30.5,0.,26.);
+ if(kind==16){
+   // Slotted open grating. Fade to the mean coverage beyond the pixel limit.
+   vec2 v=(p.x< -10.185?p.xz:p.zx)*vec2(13.5,8.);
+   vec2 grill=repeat2(v);
+   float footprint=max(fwidth(v.x),fwidth(v.y));
+   if(grill.x>.085 && grill.y>.081 && footprint<.86)discard;
+   d*=.83+.35*aa(grill.x,.034)+.26*aa(grill.y,.036)+.17*small;
+   d*=.83+.21*aa(fract((p.x+p.z)*39.)-.5,.24);
+   shine=.47;
+ }else if(kind==19){
+   vec2 rock=p.xz+vec2(.43,.74)*p.y;
+   float grain=texture(detail,rock*.065).r-.5;
+   float band=sin(p.y*2.22+frost*4.+.63*p.x);
+   d*=.81+grain*.46+.22*frost+.22*g+.097*band+.058*small;
+   d*=.89+.25*dot(N,normalize(vec3(.56,.76,-.65)));
+ }else if(kind==0||kind==1){
    vec2 grid=kind==0?vec2(2.5,1.):vec2(2.5,2.5);
    vec2 a=repeat2((u+vec2(.5,.492))/grid)*grid;
    float seam=min(a.x,a.y);
@@ -92,10 +128,10 @@ void main(){
    finish+=.085*aa(seam-.023,.008);
    if(kind==0){
     finish-=.54*aa(length(holes),.019)+.115*aa(length(holes),.041);
-    finish-=.15*max(0.,1.-p.y*2.3);
-    if(an.y<.32&&p.y<1.28){
-     d=mix(vec3(.26,.30,.30),d,smoothstep(1.195,1.214,p.y+g*.044));
-     if(abs(p.y-1.258)<.026)d=vec3(.76,.52,.19);
+    finish-=.15*max(0.,1.-abs(height)*2.3);
+    if(an.y<.32&&height<1.28&&height>=-.003&&p.z> -10.699){
+     d=mix(vec3(.26,.30,.30),d,smoothstep(1.195,1.214,height+g*.044));
+     if(abs(height-1.258)<.026)d=vec3(.76,.52,.19);
     }
    }else{
     float trk=min(abs(abs(p.x)-1.24),abs(abs(p.x)-1.48));
@@ -139,6 +175,11 @@ void main(){
  }else if(kind==6||kind==11){
    d=mix(d,vec3(.79,.889,.96),.11+.39*pow(1.-abs(dot(N,V)),2.)+.09*sin(refl.y*16.)+.11*g);
    shine=.63;alpha=kind==11?.195:1.;
+   if(kind==6&&p.z>84.&&height>6.8) {
+     float glare=.18*aa(mod(refl.x*2.4+refl.y,1.)-.5,.052);
+     d=vec3(.066,.145,.173)+.043*g+.029*sin(11.*refl.y)+glare;
+     lit=vec3(1.12);shine=.27;
+   }
  }else{
    d*=1.+.167*g+.097*small+.113*frost;
    if(kind==7){d*=.81+.33*aa(fract((p.y+u.x)*28.)-.5,.123);shine=.02;}
@@ -148,13 +189,27 @@ void main(){
  float hot=clamp(refl.y,0.,1.);
  float spec=(.095+.78*pow(hot,11.)+.32*pow(hot,3.)*(.52+sin(refl.x*12.)*.44))*shine;
  vec3 col=d*lit+spec*lit*vec3(1.,.89,.77);
+ // Dust-softened shadows cast across the roadway by the west pier line.
+ if(p.z < -10.7 && abs(p.x)<5.91 && height<.14 && height>-.02){
+   vec2 q=p.xz+vec2(7.396,16.87);
+   float footprint=abs(mod(q.y-.32*q.x+6.395,12.79)-6.395);
+   float penumbra=smoothstep(2.05,3.96,footprint);
+   col*=1.-.26*(1.-penumbra)*(1.-smoothstep(3.8,7.65,q.x));
+   col*=.77+.23*smoothstep(.18,2.,5.9-abs(p.x));
+   float barrierZ=-56.04;
+   col*=.64+.36*smoothstep(.28,.96,abs(p.z-barrierZ-(p.x<0.?-.18*(p.x+3.335):.16*(p.x-3.335))));
+ }
+ if(kind==16)col*=.699+.303*smoothstep(.01,.37,min(abs(abs(p.x+11.1875)-.956),1.));
  col*=vec3(.975,.924,.872)*(.87+.116*min(lit.r,1.4));
- if(p.y<.2){
+ if(abs(p.y-player.y)<.2){
   vec2 delta=player.xz-p.xz;
   col*=1.-.61*exp(-dot(delta,delta)*6.);
  }
  if(power>0.){vec3 r=flash-p;col+=(d+.18)*vec3(1.,.63,.26)*max(.15,dot(normalize(r),N))*power*3.75/(1.+dot(r,r));}
- col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
+ if(p.z< -10.69 || kind==19 || (eye.z< -10.6 && p.z> -10.69 && p.z<30.)){
+   float dust=1.-exp(-.0123*dist-.011*max(0.,-p.y-4.));
+   col=mix(col*vec3(1.094,1.,.93),vec3(.766,.543,.401),dust);
+ }else col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
  color=vec4(max(vec3(0.),(col-.068)*1.074+.046),alpha);
 }`,
 );
@@ -322,6 +377,8 @@ function aimFactor() {
       : +(game.mode === 'Single' || game.mode === 'Aimed');
 }
 function renderFrame(w, h) {
+  const fovShift =
+    game.air.vision * (4.69 * Math.sin(1.95 * live.life) + 2.08 * Math.sin(2.72 * live.life));
   const av = poseAt(game.model, game.mode, game.clock);
   const ad = aimFactor(),
     crouch = live.crouch,
@@ -353,7 +410,7 @@ function renderFrame(w, h) {
     );
   }
   let up = cross(rt, dir),
-    pv = project(eye, dir, rt, game.third ? 66 : 68 - 21 * ad, w / h),
+    pv = project(eye, dir, rt, (game.third ? 66 : 68 - 21 * ad) + fovShift, w / h),
     body = actorTransform();
   let muzzle = Array.from(av.center('Muzzle')),
     hot = trans(body, muzzle);
@@ -368,7 +425,12 @@ function renderFrame(w, h) {
   u3(scene, 'eye', eye);
   u3(scene, 'flash', hot);
   u1(scene, 'power', fx);
-  u3(scene, 'player', [game.player.x, 0, game.player.z]);
+  u3(scene, 'player', [game.player.x, game.altitude, game.player.z]);
+  u1(
+    scene,
+    'chamber',
+    (game.air.vacuum ? 1 : -1) * (game.air.cycling ? 2 + game.air.remaining : 1),
+  );
   gl.bindVertexArray(mapVAO);
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
@@ -382,6 +444,15 @@ function renderFrame(w, h) {
       gl.depthMask(false);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    if (g === 101 || g === 102) {
+      if ((g === 101 && eye[2] < 26.4) || (g === 102 && eye[2] > 0)) continue;
+      for (const { center, matrix } of instances.get(g)) {
+        if (dot(dir, diff(center, eye)) < -4.3) continue;
+        mat4(scene, 'world', matrix);
+        gl.drawArrays(gl.TRIANGLES, begin, count);
+      }
+      continue;
     }
     mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
     gl.drawArrays(gl.TRIANGLES, begin, count);
@@ -451,7 +522,7 @@ function renderFrame(w, h) {
       let chest = Array.from(av.center('Chest'));
       let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
       let [rr, dd] = basisCam(Math.PI, tilt);
-      draw(d, project(chestCam, dd, rr, 68 - 21 * ad, w / h), I, d.lower);
+      draw(d, project(chestCam, dd, rr, 68 - 21 * ad + fovShift, w / h), I, d.lower);
     }
   }
   if (!game.third) {
@@ -487,7 +558,7 @@ function renderFrame(w, h) {
     let aimdir = norm(mixv([0.028, -0.056, 1], front, track));
     let wr = norm(cross(aimdir, [0, 1, 0])),
       wu = cross(wr, aimdir);
-    let vp = project(socket, aimdir, wr, 66 - 21 * ad, w / h, 0.062);
+    let vp = project(socket, aimdir, wr, 66 - 21 * ad + fovShift, w / h, 0.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
     for (let side of ['L', 'R']) {
@@ -544,6 +615,7 @@ function renderFrame(w, h) {
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
   gl.depthMask(true);
+  distort(w, h, live.life, game.air.vision);
 }
 
 export { aimFactor, renderFrame, loadLevel };

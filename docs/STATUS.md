@@ -4,7 +4,10 @@ The root of main serves the playable SG-1 prototype via GitHub Pages.
 Run locally with `npm start`, check server and runtime resources with `npm test`.
 
 - WebGL 2 interior with baked light. Проезд connects КО-МО and КД-МО, the kitchen and rest area, two SG-1 bays and the parts store. The electrical room opens onto КД-МО.
-- Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. Eight interior doors work. The two new orange exterior doors remain locked.
+- Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. The rear door leads to the 4° ramp and container warehouse. The ten prior doors are operable, with two additional doors at the ramp and bridge.
+- A 10 m vaulted warehouse contains 18 instances of the supplied cargo crate, two closed vehicle gates and an elevated control booth with a closed side door. The unfinished service truck is excluded.
+- The KO-MO airlock is bidirectional. Aim at the pressure panel and press E, wait for both doors and the five-second cycle, then open the green side. The service walkway has a broken span, a crosswalk to the concrete roadway and two impassable barriers on the road.
+- The visor protects the soldier outside. Double vision, FOV sway, sprint loss at 30 s and death at 120 s are silent. Both hypoxia and falling to foundation height restart the level. No death animation.
 - Electrical room floor and ceiling use a single interior surface each. A mesh test checks for duplicate layers.
 - Three reinforced double windows overlook the Martian valley. The electrical room facade is visible in front of the panorama.
 - First- and third-person movement with lateral, backward and crouching strides. Diagonal movement pivots the pelvis under the upper body.
@@ -13,5 +16,6 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - Animated Legioner with visor and facial controls, RPK-29 draw, stow, automatic hip fire, aimed single shots and reload.
 - HUD, pause menu and procedural Web Audio.
 
-No combat NPCs, campaign or working damage system yet. Health and armor indicators are placeholders.
 - Russian and English UI. The buttons in the Esc / P menu remember the language in local storage when available. In-world signage stays in Russian.
+
+Combat NPCs, campaign and combat damage remain unimplemented. Health and armor indicators are placeholders.

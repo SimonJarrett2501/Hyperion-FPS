@@ -34,16 +34,16 @@ test('language changes immediately and survives an unavailable storage backend',
     initLanguage();
     assert.equal(translate('Заперто'), 'Заперто');
     picker.value = 'en';
-    choose({target: picker});
+    choose({ target: picker });
     assert.equal(translate('Заперто'), 'Locked');
     assert.equal(translate('45'), '45');
-    for (const path of ['levels/layout', 'levels/doors', 'player/input', 'ui/hud']) {
+    for (const path of ['core/game', 'levels/layout', 'levels/doors', 'player/input', 'ui/hud']) {
       const code = readFileSync(new URL('../src/' + path + '.js', import.meta.url), 'utf8');
       for (const [, label] of code.matchAll(/'([^'\n]*[а-яё][^'\n]*)'/gi))
         assert.doesNotMatch(translate(label), /[а-яё]/i);
     }
     picker.value = 'ru';
-    choose({target: picker});
+    choose({ target: picker });
     assert.equal(translate('Перезарядка'), 'Перезарядка');
   } finally {
     delete globalThis.document;

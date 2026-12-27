@@ -79,6 +79,7 @@ const rot = (i, angle) => local({ rotation: axis(i, angle / rad) }),
   trans = (M, a, w = 1) =>
     [0, 1, 2].map((i) => M[i] * a[0] + M[i + 4] * a[1] + M[i + 8] * a[2] + M[i + 12] * w);
 function project(e, d, rt, fov, r, near = 0.025) {
+  const far = 430;
   const up = cross(rt, d),
     s = 1 / Math.tan((fov * rad) / 2),
     m = new Float32Array(16);
@@ -87,7 +88,8 @@ function project(e, d, rt, fov, r, near = 0.025) {
     m[i * 4 + 1] = (i < 3 ? up[i] : -dot(up, e)) * s;
     m[i * 4 + 3] = i < 3 ? d[i] : -dot(d, e);
     m[i * 4 + 2] =
-      (m[i * 4 + 3] * (80 + near)) / (80 - near) - (i === 3 ? (160 * near) / (80 - near) : 0);
+      (m[i * 4 + 3] * (far + near)) / (far - near) -
+      (i === 3 ? (2 * far * near) / (far - near) : 0);
   }
   return m;
 }

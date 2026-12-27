@@ -9,7 +9,7 @@ import {
   support,
   bayClearance,
 } from './sg1.js';
-import { roofHeight } from '../levels/layout.js';
+import { roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
 import { noise } from '../core/audio.js';
@@ -30,15 +30,35 @@ const cabins = map.cars.map(([x, z], i) => [
   roof,
   z + roofWidth,
 ]);
+// Keep oriented instances in model space for both character and weapon tests.
+function toHull([x, y, z, a], width, height, depth) {
+  const c = Math.cos(a),
+    s = Math.sin(a);
+  return {
+    origin: [x, y, z],
+    axes: [
+      [c, 0, -s],
+      [0, 1, 0],
+      [s, 0, c],
+    ],
+    bounds: [-width / 2, 0, -depth / 2, width / 2, height, depth / 2],
+  };
+}
+const cargo = map.cargo.map((p) => toHull(p, 2.9, 2.604, 7.02));
+const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
+const propHulls = [...cargo, ...barriers];
 function floorY(x, z) {
   for (const [cx, cz] of map.cars) {
     const h = support(x - cx, Math.abs(z - cz));
     // A ledge overhead cannot be a landing surface.
     if (h && h <= game.altitude + (game.airborne ? 0.025 : 0.095)) return h;
   }
-  return 0;
+  return groundHeight(x, z, map.deck, game.altitude);
 }
 function ceilingAt(x, z) {
+  if (z < -10.7) return Infinity;
+  if (z >= 58) return rampHeight(z) + 5.332;
+  if (z > 26.9 && x < 5.65) return rampHeight(z) + 5.163;
   const h = roofHeight(x, z);
   if (h === 3.5) return 3.04;
   if (h === 5) return bayClearance;
@@ -59,7 +79,7 @@ function verticalTick(dt) {
   const { x, z } = game.player;
   const floor = floorY(x, z);
   const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
-  if (impact > 0.9) noise(floor ? 'deck' : 'floor');
+  if (impact > 0.9) noise(floor > 0 || (z < -10.7 && x < -5.9) ? 'deck' : 'floor');
 }
 
 function basisCam(y, p) {
@@ -128,6 +148,16 @@ function ray(org, v, skip = 0) {
       obj = b;
     }
   }
+  for (const ob of propHulls) {
+    const delta = diff(org, ob.origin);
+    slab(
+      ob.axes.map((a) => dot(delta, a)),
+      ob.axes.map((a) => dot(v, a)),
+      ob.bounds,
+      ob.axes,
+      ob,
+    );
+  }
   for (let d of map.doors) {
     let a = [d.side, base[1], d.normal],
       w = diff(org, d.start);
@@ -139,14 +169,25 @@ function ray(org, v, skip = 0) {
       d,
     );
   }
-  const ceil = roofHeight(org[0], org[2]);
-  if (Math.abs(v[1]) > 0.001) {
-    let dist = ((v[1] < 0 ? 0 : ceil) - org[1]) / v[1];
-    if (dist > 0 && dist < near) {
-      near = dist;
-      normHit = [0, v[1] > 0 ? -1 : 1, 0];
-      obj = null;
-    }
+  // Intersect each grade separately. The gap in the grating has no floor.
+  function plane(originY, slope, minZ, maxZ, up) {
+    const dy = v[1] - slope * v[2];
+    if (Math.abs(dy) < 1e-7 || dy * up >= 0) return;
+    const d = (originY + slope * org[2] - org[1]) / dy;
+    if (d <= skip || d >= near) return;
+    const z = org[2] + d * v[2],
+      x = org[0] + d * v[0];
+    if (z < minZ || z > maxZ || !Number.isFinite(groundHeight(x, z, map.deck))) return;
+    near = d;
+    normHit = norm([0, up, -slope * up]);
+    obj = null;
+  }
+  plane(0, 0, -Infinity, 30.5, 1);
+  plane(-30.5 * rampGrade, rampGrade, 30.5, 56.5, 1);
+  plane(26 * rampGrade, 0, 56.5, Infinity, 1);
+  if (org[2] > -10.7) {
+    if (org[2] >= 30.5 && org[2] <= 56.5) plane(6 - 30.5 * rampGrade, rampGrade, 30.5, 56.5, -1);
+    else plane(roofHeight(org[0], org[2]), 0, -10.7, Infinity, -1);
   }
   return { t: near, n: normHit, point: vadd(org, v, near), obj };
 }
@@ -163,9 +204,24 @@ function move(dx, dz) {
   let truckContact = false;
   for (let it = 0; it < 3; it++) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
-      if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= 0) continue;
+      if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
       push(clamp(x, a, d), clamp(z, c, f), 0.214);
     }
+    // Rotate into the footprint before resolving a rounded contact.
+    const contacts = z > 54 ? cargo : z < -50 ? barriers : [];
+    for (const {
+      origin: [ox, , oz],
+      axes: [a, , b],
+      bounds: q,
+    } of contacts) {
+      if (Math.abs(x - ox) > 4.5 || Math.abs(z - oz) > 4.5) continue;
+      const u = clamp((x - ox) * a[0] + (z - oz) * a[2], q[0], q[3]);
+      const v = clamp((x - ox) * b[0] + (z - oz) * b[2], q[2], q[5]);
+      push(ox + u * a[0] + v * b[0], oz + u * a[2] + v * b[2], 0.214);
+    }
+    // Invisible stop across the entire span, including the outboard walkway.
+    // It blocks a jump around either end but is never a bullet target.
+    z = Math.max(z, map.barriers[0][2]);
     for (let i = 0; i < hulls.length; i++) {
       let [a, , c, r, , f] = hulls[i],
         cx = map.cars[i][0],

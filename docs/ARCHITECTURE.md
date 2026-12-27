@@ -5,12 +5,12 @@ The entry point is index.html. src/main.js loads controls and level resources an
 
 | Path | Responsibility |
 | --- | --- |
-| src/core/ | Shared state, math, simulation loop, pause and synthesized sound |
+| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause and synthesized sound |
 | src/player/ | Input and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js |
-| src/levels/ | SG-1 resource loader, door interactions and layout.js for spawn, zone names and roof heights |
-| src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world and character rendering |
+| src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
+| src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for the double image |
 | src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, labels, Hyperion stencil and mars.jpg panorama |
@@ -22,4 +22,8 @@ The .bin files are gzip streams. The browser decodes them with DecompressionStre
 
 The map uses metres, +X toward the valley, +Z toward the south gate. The last two solid bounds correspond to the SG-1 vehicles. Door leaf and lever groups start at 1 and 2 and advance by two per door.
 
-KD-MO windows use two glass surfaces (15 and 14) with wire mesh (13) between them. All three face the same 180° × 135° panorama (12), projected from the view direction with a 3 km reference distance. The background is behind the electrical room so its concrete return and steel trim occlude the valley. The editor scene uses a separate UV dome and wire geometry.
+KD-MO windows use two glass surfaces (15 and 14) with wire mesh (13) between them. A sky shell (12) projects the 180° × 135° panorama by view direction at a 3 km reference distance, mirrored for the west half. The background is behind the electrical room so its concrete return and steel trim occlude the valley. The editor scene uses a separate UV dome and wire geometry.
+
+Levels use a descending ramp from Z 30.5 to 56.5 and a flat hall after it. North of Z −10.7, only the rectangles in `deck` support the player. Group 101 holds one local-space cargo mesh, group 102 one barricade. Rendering, character collision and shot tests share the placement arrays in sg1.json. The collision over each barricade extends above jump height. Materials 16–19 mark steel grating, pressure button, door indicators and terrain.
+
+Atmosphere time advances with simulation ticks. The controller waits for closed leaves before timing pressure changes. The exterior and depressurized chamber share one exposure state. The postprocess uses a single framebuffer copy only during exposure and visual recovery. HUD text remains outside this pass.

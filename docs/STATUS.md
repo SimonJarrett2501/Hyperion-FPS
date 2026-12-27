@@ -7,6 +7,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. The rear door leads to the 4° ramp and container warehouse. The ten prior doors are operable, with two additional doors at the ramp and bridge.
 - A 10 m vaulted warehouse contains 18 instances of the supplied cargo crate, two closed vehicle gates and an elevated control booth with a closed side door. The unfinished service truck is excluded.
 - The KO-MO airlock is bidirectional. Aim at the pressure panel and press E, wait for both doors and the five-second cycle, then open the green side. The service walkway has a broken span, a crosswalk to the concrete roadway and two impassable barriers on the road.
+- Beyond the barricades the road, service deck and pier rows continue into the valley haze. The extension uses one instanced draw when visible. The playable area and shot tests are unchanged.
 - The visor protects the soldier outside. Double vision, FOV sway, sprint loss at 30 s and death at 120 s are silent. Both hypoxia and falling to foundation height restart the level. No death animation.
 - Electrical room floor and ceiling use a single interior surface each. A mesh test checks for duplicate layers.
 - Three reinforced double windows overlook the Martian valley. The electrical room facade is visible in front of the panorama.

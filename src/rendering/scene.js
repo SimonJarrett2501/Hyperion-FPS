@@ -1,4 +1,6 @@
 import { distort } from './vision.js';
+import { bridgeMesh, bridgeVisibility, pitch, repeatLength, pairs, fadeEnd } from './bridge.js';
+import { staticRanges, drawVisible, inView } from './visibility.js';
 import {
   I,
   mul,
@@ -32,6 +34,13 @@ const instances = new Map(
     items.map(([x, y, z, a]) => ({ center: [x, y + 1, z], matrix: mul(tr(x, y, z), rot(1, a)) })),
   ]),
 );
+const deckEnd = Math.min(...map.deck.map((rect) => rect[1]));
+const bridgeVisible = bridgeVisibility(
+  deckEnd,
+  map.doors.find((d) => d.airlock === 'outer'),
+);
+// Cover the entire one-metre sweep and the lever on either side of the leaf.
+const doorBounds = map.doors.map(({ x, z }) => [x - 1.7, -0.1, z - 1.7, x + 1.7, 2.4, z + 1.7]);
 const scene = program(
   `
 layout(location=0) in vec3 point;
@@ -44,7 +53,12 @@ uniform mat4 pv,world;
 out vec3 p,n,base; out vec2 tc,st; flat out int kind;
 void main(){
  vec4 pos=world*vec4(point,1.);
+ // All regular draws have instance zero. The distant bays share a single VBO.
+ pos.z-=float(gl_InstanceID)*${repeatLength};
  p=pos.xyz; n=mat3(world)*normal; base=paint; tc=uv;st=lm;kind=int(mat+.5);gl_Position=pv*pos;
+ // Keep the panoramic shell behind the continuation, even beyond the sky mesh.
+ // Leave at least one depth step before the clear value on 16-bit buffers.
+ if(kind==12)gl_Position.z=gl_Position.w*.99998;
 }`,
   `
 in vec3 p,n,base;in vec2 tc,st; flat in int kind;
@@ -53,17 +67,24 @@ uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
 vec2 repeat2(vec2 p){return abs(fract(p+.5)-.5);}
+// Mirror the valley across north and south to keep the east window projection.
+vec3 valley(vec3 V){
+ vec3 ray=normalize(-V+(eye-vec3(8.5,1.89,16.95))/3000.);
+ vec2 uv=.5+vec2(atan(ray.z,abs(ray.x)),-asin(clamp(ray.y,-1.,1.))/.75)/3.14159265;
+ vec3 sky=textureLod(martian,clamp(uv,.001,.999),0.).rgb;
+ return mix(sky,vec3(.596,.383,.275),smoothstep(.05,.52,-ray.y));
+}
+// Filter the dashed lines as their projected pitch drops below one pixel.
+float dash(float z,float halfLength){
+ float f=fwidth(z);
+ float a=clamp(f*.5,.01,1.);
+ float r=abs(mod(z+2.305,4.61)-2.305);
+ return mix(1.-smoothstep(halfLength-a,halfLength+a,r),halfLength/2.305,smoothstep(1.,4.61,f));
+}
 void main(){
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
- // Mirror the valley across north and south to keep the east window projection.
- if(kind==12){
-   vec3 ray=normalize(-V+(eye-vec3(8.5,1.89,16.95))/3000.);
-   vec2 uv=.5+vec2(atan(ray.z,abs(ray.x)),-asin(clamp(ray.y,-1.,1.))/.75)/3.14159265;
-   vec3 sky=texture(martian,clamp(uv,.001,.999)).rgb;
-   sky=mix(sky,vec3(.596,.383,.275),smoothstep(.05,.52,-ray.y));
-   color=vec4(sky,1.);return;
- }
+ if(kind==12){color=vec4(valley(V),1.);return;}
  if(kind==13){
    // Stainless wire between the panes. Integrate coverage at grazing angles.
    vec2 cell=p.zy/.083;
@@ -185,14 +206,21 @@ void main(){
    if(kind==7){d*=.81+.33*aa(fract((p.y+u.x)*28.)-.5,.123);shine=.02;}
    else shine=kind==10?.34:.095;
  }
- if(kind==5){color=vec4(d*1.22,1.);return;}
+ if(kind==5 && p.z>${deckEnd.toFixed(3)}){color=vec4(d*1.22,1.);return;}
  float hot=clamp(refl.y,0.,1.);
  float spec=(.095+.78*pow(hot,11.)+.32*pow(hot,3.)*(.52+sin(refl.x*12.)*.44))*shine;
  vec3 col=d*lit+spec*lit*vec3(1.,.89,.77);
  // Dust-softened shadows cast across the roadway by the west pier line.
  if(p.z < -10.7 && abs(p.x)<5.91 && height<.14 && height>-.02){
+   if(p.z<=${deckEnd.toFixed(3)} && kind==0 && N.y>.99){
+     float x=abs(p.x);
+     float white=aa(p.x,.074)*dash(p.z+12.623,1.05)
+                +aa(x-2.862,.055)*dash(p.z+13.6,1.061)+aa(x-4.98,.0335);
+     col=mix(col,vec3(1.16,.976,.813),white);
+     col=mix(col,vec3(1.156,.826,.332),aa(x-5.351,.076));
+   }
    vec2 q=p.xz+vec2(7.396,16.87);
-   float footprint=abs(mod(q.y-.32*q.x+6.395,12.79)-6.395);
+   float footprint=abs(mod(q.y-.32*q.x+${pitch / 2},${pitch})-${pitch / 2});
    float penumbra=smoothstep(2.05,3.96,footprint);
    col*=1.-.26*(1.-penumbra)*(1.-smoothstep(3.8,7.65,q.x));
    col*=.77+.23*smoothstep(.18,2.,5.9-abs(p.x));
@@ -210,7 +238,9 @@ void main(){
    float dust=1.-exp(-.0123*dist-.011*max(0.,-p.y-4.));
    col=mix(col*vec3(1.094,1.,.93),vec3(.766,.543,.401),dust);
  }else col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
- color=vec4(max(vec3(0.),(col-.068)*1.074+.046),alpha);
+ col=max(vec3(0.),(col-.068)*1.074+.046);
+ if(p.z< -140.)col=mix(col,valley(V),smoothstep(140.,${fadeEnd.toFixed(1)},-p.z));
+ color=vec4(col,alpha);
 }`,
 );
 const soldier = program(
@@ -266,6 +296,9 @@ void main(){
 }`,
 );
 let mapVAO,
+  mapRanges,
+  bridgeVAO,
+  bridgeCount,
   texs = [],
   markTex;
 const mat4 = (p, n, m) => gl.uniformMatrix4fv(unit(p, n), false, m),
@@ -328,6 +361,19 @@ function noiseTexture() {
   }
   return texture(buf, -w, w, true);
 }
+function mapBuffer(vertices) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  createBuffer(vertices);
+  let off = 0;
+  [3, 3, 2, 1, 3, 2].forEach((size, id) => {
+    gl.enableVertexAttribArray(id);
+    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 56, off);
+    off += size * 4;
+  });
+  gl.bindVertexArray(null);
+  return vao;
+}
 async function loadLevel() {
   const [m, v, l, txt, logo, sky] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
@@ -338,16 +384,13 @@ async function loadLevel() {
     resource('textures/mars.jpg', 'image'),
   ]);
   game.model = m;
-  mapVAO = gl.createVertexArray();
-  gl.bindVertexArray(mapVAO);
-  createBuffer(new Float32Array(v));
-  let off = 0;
-  [3, 3, 2, 1, 3, 2].forEach((size, id) => {
-    gl.enableVertexAttribArray(id);
-    gl.vertexAttribPointer(id, size, gl.FLOAT, false, 56, off);
-    off += size * 4;
-  });
-  gl.bindVertexArray(null);
+  const world = new Float32Array(v);
+  mapVAO = mapBuffer(world);
+  const [, , begin, count] = map.batches.find(([g, t]) => !g && !t);
+  mapRanges = staticRanges(world, begin, count);
+  const span = bridgeMesh(deckEnd);
+  bridgeVAO = mapBuffer(span);
+  bridgeCount = span.length / 14;
   texs = [
     texture(l),
     noiseTexture(),
@@ -376,6 +419,7 @@ function aimFactor() {
       ? 1 - step(0, 0.55, game.clock)
       : +(game.mode === 'Single' || game.mode === 'Aimed');
 }
+const drawMap = (begin, count) => gl.drawArrays(gl.TRIANGLES, begin, count);
 function renderFrame(w, h) {
   const fovShift =
     game.air.vision * (4.69 * Math.sin(1.95 * live.life) + 2.08 * Math.sin(2.72 * live.life));
@@ -439,6 +483,16 @@ function renderFrame(w, h) {
   });
   let glass = false;
   for (let [g, t, begin, count] of map.batches) {
+    if (!g && !t) {
+      mat4(scene, 'world', I);
+      drawVisible(pv, mapRanges, drawMap);
+      if (bridgeVisible(pv, eye)) {
+        gl.bindVertexArray(bridgeVAO);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, bridgeCount, pairs);
+        gl.bindVertexArray(mapVAO);
+      }
+      continue;
+    }
     if (t && !glass) {
       glass = true;
       gl.depthMask(false);
@@ -454,8 +508,9 @@ function renderFrame(w, h) {
       }
       continue;
     }
+    if (g && !inView(pv, doorBounds[(g - 1) >> 1])) continue;
     mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
-    gl.drawArrays(gl.TRIANGLES, begin, count);
+    drawMap(begin, count);
   }
   for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
   gl.blendFunc(gl.ONE, gl.ONE);

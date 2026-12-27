@@ -26,4 +26,6 @@ KD-MO windows use two glass surfaces (15 and 14) with wire mesh (13) between the
 
 Levels use a descending ramp from Z 30.5 to 56.5 and a flat hall after it. North of Z −10.7, only the rectangles in `deck` support the player. Group 101 holds one local-space cargo mesh, group 102 one barricade. Rendering, character collision and shot tests share the placement arrays in sg1.json. The collision over each barricade extends above jump height. Materials 16–19 mark steel grating, pressure button, door indicators and terrain.
 
+`rendering/bridge.js` continues the northern deck visually beyond Z −92 m. One small mesh covers two 12.79 m bays with alternating braces. WebGL instances it ten times, then blends the distant spans into the same view-dependent panorama as the sky. Only the renderer uses this geometry. Visibility checks include the sightline through the glazed airlock doors. `rendering/visibility.js` bounds the static opaque mesh in blocks at load time and merges adjacent visible ranges for drawing.
+
 Atmosphere time advances with simulation ticks. The controller waits for closed leaves before timing pressure changes. The exterior and depressurized chamber share one exposure state. The postprocess uses a single framebuffer copy only during exposure and visual recovery. HUD text remains outside this pass.

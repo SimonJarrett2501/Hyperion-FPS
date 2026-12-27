@@ -1,10 +1,7 @@
 export async function resource(path, kind = 'gzip') {
   const url = new URL('../../assets/' + path, import.meta.url);
-  if (
-    path.startsWith('maps/') ||
-    path === 'textures/sg1-light.jpg' ||
-    path === 'textures/labels.bin'
-  )
+  if (path.startsWith('maps/') || path === 'textures/door.jpg') url.search = '?v=roof1';
+  else if (path === 'textures/sg1-light.jpg' || path === 'textures/labels.bin')
     url.search = '?v=bridge5';
   const res = await fetch(url);
   if (!res.ok) throw new Error(path + ' — HTTP ' + res.status);

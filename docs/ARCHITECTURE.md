@@ -13,14 +13,14 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for the double image |
 | src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
-| assets/textures/ | Baked JPEG lightmap, labels, Hyperion stencil and mars.jpg panorama |
+| assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |
 | assets/models/ | Legioner-RPK29.glb.bin (soldier, weapon, textures and directional animation clips), Hyperion-SG1.glb (standalone scene for editors) |
 | scripts/dev.mjs | Local HTTP server |
 | tests/ | Server and resource checks |
 
 The .bin files are gzip streams. The browser decodes them with DecompressionStream. Serve them as binary without setting Content-Encoding to gzip for the file's own compression. To extract the character for editing, run `gzip -dc assets/models/Legioner-RPK29.glb.bin > Legioner-RPK29.glb`. The game loads optimized map buffers instead of downloading the editor scene.
 
-The map uses metres, +X toward the valley, +Z toward the south gate. The last two solid bounds correspond to the SG-1 vehicles. Door leaf and lever groups start at 1 and 2 and advance by two per door.
+The map uses metres, +X toward the valley, +Z toward the south gate. The last two solid bounds correspond to the SG-1 vehicles. Door leaf and lever groups start at 1 and 2 and advance by two per door. Moving groups store local finish UVs in floats 6–7 and a lightmap sentinel of (-1, -2) in floats 12–13, with zero-based offsets. The shader samples door.jpg before lighting so the grain follows each hinge. Static meshes retain world-space detail.
 
 KD-MO windows use two glass surfaces (15 and 14) with wire mesh (13) between them. A sky shell (12) projects the 180° × 135° panorama by view direction at a 3 km reference distance, mirrored for the west half. The background is behind the electrical room so its concrete return and steel trim occlude the valley. The editor scene uses a separate UV dome and wire geometry.
 

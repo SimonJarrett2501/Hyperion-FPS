@@ -62,7 +62,7 @@ void main(){
 }`,
   `
 in vec3 p,n,base;in vec2 tc,st; flat in int kind;
-uniform sampler2D lightmap,detail,labels,mark,martian;
+uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish;
 uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -103,7 +103,10 @@ void main(){
  }
  vec3 an=abs(N);
  vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
- vec4 tex=texture(detail,u*.427);vec4 slow=texture(detail,u*.111+vec2(.13,.29));
+ // Door leaf, glass and handle UVs are baked in their own local frames.
+ bool moving=st.y< -1.5;
+ vec4 tex=moving?vec4(.5):texture(detail,u*.427);
+ vec4 slow=moving?vec4(.5):texture(detail,u*.111+vec2(.13,.29));
  vec3 d=base;
  float g=tex.r-.5,small=tex.g-.5,frost=slow.r-.5;
  vec3 lit=st.x<0.?vec3(1.):texture(lightmap,st).rgb*2.008;
@@ -122,7 +125,13 @@ void main(){
    color=vec4(mix(sheen,vec3(1.,.94,.74),glint),.043+.31*grazing+rim*.31+.044*g+.048*frost+.133*glint);return;
  }
  float height=p.y+.069926812*clamp(p.z-30.5,0.,26.);
- if(kind==16){
+ if(moving){
+   d*=texture(doorFinish,tc).r*(255./128.);
+   if(kind==11){
+     d=mix(d,vec3(.79,.889,.96),.11+.39*pow(1.-abs(dot(N,V)),2.));
+     alpha=.195;shine=.63;
+   }else shine=kind==10?.34:.095;
+ }else if(kind==16){
    // Slotted open grating. Fade to the mean coverage beyond the pixel limit.
    vec2 v=(p.x< -10.185?p.xz:p.zx)*vec2(13.5,8.);
    vec2 grill=repeat2(v);
@@ -215,7 +224,7 @@ void main(){
    if(p.z<=${deckEnd.toFixed(3)} && kind==0 && N.y>.99){
      float x=abs(p.x);
      float white=aa(p.x,.074)*dash(p.z+12.623,1.05)
-                +aa(x-2.862,.055)*dash(p.z+13.6,1.061)+aa(x-4.98,.0335);
+                +aa(x-4.98,.0335);
      col=mix(col,vec3(1.16,.976,.813),white);
      col=mix(col,vec3(1.156,.826,.332),aa(x-5.351,.076));
    }
@@ -304,7 +313,7 @@ let mapVAO,
 const mat4 = (p, n, m) => gl.uniformMatrix4fv(unit(p, n), false, m),
   u3 = (p, n, v) => gl.uniform3fv(unit(p, n), v),
   u1 = (p, n, v) => gl.uniform1f(unit(p, n), v);
-function texture(data, w, h, wrap = false) {
+function texture(data, w, h, wrap = false, mipmaps = false) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   if (w)
@@ -320,7 +329,7 @@ function texture(data, w, h, wrap = false) {
       data,
     );
   else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
-  if (w) {
+  if (w || mipmaps) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -375,13 +384,14 @@ function mapBuffer(vertices) {
   return vao;
 }
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
     resource('textures/labels.bin'),
     resource('textures/hyperion.bin'),
     resource('textures/mars.jpg', 'image'),
+    resource('textures/door.jpg', 'image'),
   ]);
   game.model = m;
   const world = new Float32Array(v);
@@ -397,7 +407,9 @@ async function loadLevel() {
     texture(new Uint8Array(txt), 2048, 768),
     texture(new Uint8Array(logo), 1184, 568),
     texture(sky),
+    texture(finish, 0, 0, false, true),
   ];
+  finish.close?.();
   sky.close?.();
   l.close?.();
 }
@@ -479,7 +491,7 @@ function renderFrame(w, h) {
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian'][i]), i);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish'][i]), i);
   });
   let glass = false;
   for (let [g, t, begin, count] of map.batches) {

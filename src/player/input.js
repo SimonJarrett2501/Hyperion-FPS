@@ -2,7 +2,7 @@ import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { live } from './animation.js';
-import { noise } from '../core/audio.js';
+import { noise, stopEffects } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
 import { text, msg } from '../ui/hud.js';
@@ -70,6 +70,7 @@ function toggleCamera() {
 }
 function toggleSound() {
   game.sound = !game.sound;
+  if (!game.sound) stopEffects();
   if (game.airVolume) game.airVolume.gain.value = game.sound ? 0.91 : 0;
   text('sounds', game.sound ? 'Включён' : 'Выключен');
   if (game.sound) noise('tap');
@@ -101,7 +102,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'KeyV') toggleCamera();
   if (k === 'KeyB') {
     game.open = !game.open;
-    noise('servo');
+    noise('helmet-visor');
     msg(game.open ? 'Забрало открыто' : 'Забрало закрыто');
   }
   if (k === 'KeyC') game.ducked = !game.ducked;
@@ -115,6 +116,7 @@ document.addEventListener('keydown', (e) => {
       live.face
     ];
     $('expression').value = live.face;
+    if (!game.open) noise('helmet-visor');
     game.open = true;
     msg({ auto: 'Авто', talk: 'Речь', frown: 'Хмурится', still: 'Покой' }[live.face]);
   }
@@ -134,6 +136,7 @@ $('sounds').onclick = toggleSound;
 $('full').onclick = full;
 $('expression').onchange = () => {
   live.face = $('expression').value;
+  if (!game.open) noise('helmet-visor');
   game.open = true;
   $('manual').hidden = live.face !== 'manual';
 };

@@ -12,7 +12,7 @@ import {
 import { roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
-import { noise } from '../core/audio.js';
+import { contact } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { map } from '../levels/sg1.js';
 import { closestPoint } from '../levels/doors.js';
@@ -79,7 +79,7 @@ function verticalTick(dt) {
   const { x, z } = game.player;
   const floor = floorY(x, z);
   const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
-  if (impact > 0.9) noise(floor > 0 || (z < -10.7 && x < -5.9) ? 'deck' : 'floor');
+  if (impact > 0.9) contact(true);
 }
 
 function basisCam(y, p) {

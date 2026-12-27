@@ -1,0 +1,42 @@
+import { inBay } from '../levels/layout.js';
+
+// Gain, leading silence in seconds, optional per-contact offsets and duration.
+// The original four-second recordings stay intact. Skip incomplete edge hits.
+export const samples = {
+  'rpk-shot': [0.94, 0],
+  'aiming-on': [1.95, 0.175],
+  'aiming-off': [1.3, 0.105],
+  'helmet-visor': [3.8, 0.11],
+  'magazine-detach': [0.235, 0.215],
+  'magazine-dispensary': [0.92, 0],
+  'magazine-insert': [0.24, 0],
+  'door-handle-open': [0.76, 0.025],
+  'door-handle-close': [0.43, 0.14],
+  'door-handle-blocked': [0.52, 0.025],
+  'door-operated': [0.81, 0],
+  airlock: [0.95, 0],
+  'walk-concrete': [0.68, 0, [0.2, 0.79, 1.33, 1.89, 2.43, 3.01], 0.46],
+  'walk-metal': [0.32, 0, [0.4, 0.9, 1.42, 1.97, 2.45, 2.96, 3.42], 0.4],
+  'run-concrete': [0.83, 0, [0.27, 0.6, 0.92, 1.26, 1.57, 1.91, 2.21, 2.54, 2.86, 3.22, 3.54], 0.26],
+  'run-metal': [0.31, 0, [0.04, 0.37, 0.71, 1.04, 1.34, 1.71, 2.04, 2.38, 2.7, 3.06, 3.39], 0.27],
+};
+
+export function footstep(x, z, running) {
+  const metal = inBay(x, z) || (z < -10.7 && x < -5.9);
+  return (running ? 'run-' : 'walk-') + (metal ? 'metal' : 'concrete');
+}
+
+export async function loadSamples(clips) {
+  if (!globalThis.OfflineAudioContext) return;
+  const decoder = new OfflineAudioContext(2, 1, 44100);
+  await Promise.all(Object.keys(samples).map(async (key) => {
+    try {
+      const url = new URL('../../assets/audio/' + key + '.mp3', import.meta.url);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      clips[key] = await decoder.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      console.warn('Sound unavailable:', key, error);
+    }
+  }));
+}

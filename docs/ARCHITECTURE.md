@@ -5,13 +5,14 @@ The entry point is index.html. src/main.js loads controls and level resources an
 
 | Path | Responsibility |
 | --- | --- |
-| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause and synthesized sound |
+| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
 | src/player/ | Input and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for the double image |
 | src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
+| assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |
 | assets/models/ | Legioner-RPK29.glb.bin (soldier, weapon, textures and directional animation clips), Hyperion-SG1.glb (standalone scene for editors) |

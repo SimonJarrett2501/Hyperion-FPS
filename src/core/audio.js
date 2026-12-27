@@ -1,3 +1,4 @@
+import { samples, footstep } from './samples.js';
 import { game } from './state.js';
 
 const sr = 44100;
@@ -26,14 +27,7 @@ function makeFX(key) {
     c += 0.006 * (n - c);
     let low = sin(2 * pi * (56 * t + 1.8 * (1 - exp(-110 * t))));
     let v = 0;
-    if (key === 'step' || key === 'deck') {
-      const ring = key === 'deck' ? 1 : 0.21;
-      v =
-        0.5 * Math.sin(6.283 * t * (99 - 181 * t)) * exp(-33 * t) +
-        0.19 * (b - a) * exp(-19 * t) +
-        0.78 * a * exp(-19 * t) +
-        ring * 0.133 * Math.sin(6.283 * t * 533) * exp(-35 * t);
-    } else if (gun) {
+    if (gun) {
       v =
         1.02 * low * exp(-t * 28) +
         b * 3.4 * exp(-t * 44) +
@@ -76,21 +70,13 @@ const events = {
     [1.42, 'tap'],
   ],
   Reload: [
-    [0.3, 'tap'],
-    [0.415, 'snap'],
-    [0.76, 'tap'],
-    [0.901, 'servo'],
-    [1.21, 'servo'],
-    [1.52, 'snap'],
+    [0.415, 'magazine-detach'],
+    [1.21, 'magazine-dispensary'],
     [1.645, 'floor'],
-    [1.918, 'servo'],
-    [2.48, 'tap'],
-    [2.66, 'snap'],
-    [2.767, 'tap'],
-    [3.08, 'tap'],
+    [2.66, 'magazine-insert'],
   ],
-  Aim: [[0.15, 'servo']],
-  Lower: [[0.15, 'servo']],
+  Aim: [[0.01, 'aiming-on']],
+  Lower: [[0.01, 'aiming-off']],
 };
 const cues = [
   [0.7, 'Draw'],
@@ -101,15 +87,36 @@ const cues = [
 ]
   .flatMap(([t, n]) => events[n].map(([dt, k]) => [t + dt, k]))
   .concat([
-    ...Array.from({ length: 8 }, (_, i) => [3.1 + i / 10, 'bang']),
-    ...Array.from({ length: 8 }, (_, i) => [11.12 + i / 10, 'bang']),
-    [5.16, 'bang'],
-    [5.64, 'bang'],
+    ...Array.from({ length: 8 }, (_, i) => [3.1 + i / 10, 'rpk-shot']),
+    ...Array.from({ length: 8 }, (_, i) => [11.12 + i / 10, 'rpk-shot']),
+    [5.16, 'rpk-shot'],
+    [5.64, 'rpk-shot'],
   ])
   .sort((a, b) => a[0] - b[0]);
-const press = (el, val) => el.setAttribute('aria-pressed', String(!!val));
-function noise(k) {
+const active = new Set();
+const cursor = {};
+export function stopEffects(key) {
+  for (const node of active) {
+    if (!key || node.key === key) {
+      node.stop();
+      active.delete(node);
+    }
+  }
+}
+
+export function contact(landing = false) {
+  const { x, z } = game.player;
+  const running = landing || game.locomotion === 'run';
+  noise(footstep(x, z, running), landing ? 1.4 : game.locomotion === 'duck' ? 0.52 : 1);
+}
+
+function noise(k, volume = 1) {
   if (!game.sound || !game.audio) return;
+  const sample = samples[k];
+  if (sample && !game.clips[k]) {
+    if (k !== 'rpk-shot') return;
+    k = 'bang';
+  }
   if (!game.clips[k]) {
     let wave = makeFX(k),
       buffer = game.audio.createBuffer(1, wave.length, sr);
@@ -118,12 +125,28 @@ function noise(k) {
   }
   let node = game.audio.createBufferSource(),
     gain = game.audio.createGain();
-  gain.gain.value = 0.48;
+  const [level, offset, hits, length] = samples[k] || [0.48, 0];
+  if (k === 'helmet-visor') stopEffects(k);
+  node.key = k;
+  active.add(node);
+  node.onended = () => active.delete(node);
+  const amplitude = level * volume;
+  gain.gain.value = amplitude;
   node.buffer = game.clips[k];
   node.playbackRate.value = Math.sqrt(game.speed);
   node.connect(gain);
   gain.connect(game.audio.destination);
-  node.start();
+  if (hits) {
+    const index = cursor[k] || 0;
+    cursor[k] = (index + 1) % hits.length;
+    const now = game.audio.currentTime;
+    const end = now + length / node.playbackRate.value;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(amplitude, now + 0.002);
+    gain.gain.setValueAtTime(amplitude, end - 0.026);
+    gain.gain.linearRampToValueAtTime(0, end);
+    node.start(now, hits[index], length);
+  } else node.start(0, offset);
 }
 function cue(list, a, b) {
   for (let [t, name] of list || []) if (a < t && t <= b) noise(name);

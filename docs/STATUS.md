@@ -18,7 +18,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - Mars jump with conserved horizontal speed in free flight, limited course correction, ground braking and a two-jump climb from the bumper to the hood and then the roof. A planted step is required before another jump.
 - Continuous concrete above both end gates, road markings clear of the drains, and recessed lighting in the SG-1 bays, with the same geometry in the editor scene and game.
 - Animated Legioner with visor and facial controls, RPK-29 draw, stow, automatic hip fire, aimed single shots and reload.
-- HUD, pause menu and procedural Web Audio.
+- HUD, pause menu and Web Audio. The RPK, aiming, reload, visor, doors, pressure cycle and footsteps use supplied recordings. Both visor directions use helmet-visor.mp3. Dirt steps are stored for future use only.
 
 - Russian and English UI. The buttons in the Esc / P menu remember the language in local storage when available. In-world signage stays in Russian.
 

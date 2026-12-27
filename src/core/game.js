@@ -1,10 +1,9 @@
 import { resetLevel } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
-import { inBay } from '../levels/layout.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { noise, soundOn } from './audio.js';
+import { contact, soundOn } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { msg, ui } from '../ui/hud.js';
@@ -52,7 +51,7 @@ function tick(dt) {
     !live.air &&
     Math.floor(phase * 2) !== Math.floor(live.phase * 2)
   ) {
-    noise(inBay(p.x, p.z) ? 'deck' : 'step');
+    contact();
   }
   game.remain -= dt;
   for (let s of game.sparks) {

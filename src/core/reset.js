@@ -1,3 +1,4 @@
+import { stopEffects } from './audio.js';
 import { game } from './state.js';
 import { $ } from '../rendering/webgl.js';
 import { live, resetGait } from '../player/animation.js';
@@ -6,6 +7,7 @@ import { spawn } from '../levels/layout.js';
 import { setupDoors } from '../levels/doors.js';
 
 export function resetLevel() {
+  stopEffects();
   game.keys = {};
   game.remain = 0;
   game.shotCount = 0;

@@ -88,7 +88,7 @@ function decide() {
     game.shotCount++;
     game.request = false;
     play(game.mode === 'Hip' ? 'Auto' : 'Single');
-    noise('bang');
+    noise('rpk-shot');
     shoot();
     if (game.ammo === 0) game.down = false;
   }

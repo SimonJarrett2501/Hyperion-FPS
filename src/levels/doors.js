@@ -1,5 +1,5 @@
 import { live } from '../player/animation.js';
-import { initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
+import { cycleSeconds, initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
 import { inChamber } from './layout.js';
 import { mul, step, rot, tr, trans, clamp } from '../core/math.js';
 import { noise } from '../core/audio.js';
@@ -64,7 +64,7 @@ function interact() {
   let d = focusDoor();
   if (!d) return;
   if (d.lock) {
-    noise('tap');
+    noise('door-handle-blocked');
     msg(d.airlock ? 'Выровняй давление на панели' : 'Дверь заперта');
     d.tryT = 0.26;
     return;
@@ -75,7 +75,6 @@ function interact() {
   d.goal = d.q < 0.5 ? 1 : 0;
   d.t = 0;
   d.begin = d.q;
-  noise('snap');
 }
 function focusDoor() {
   let best = 1.76,
@@ -106,7 +105,9 @@ function focusDoor() {
   return near;
 }
 function doorTick(dt) {
+  const before = game.air.remaining;
   cycleTick(game.air, map.doors, game.player.z, dt);
+  if (before === cycleSeconds && game.air.cycling && game.air.remaining < before) noise('airlock');
   for (let d of map.doors) {
     if (d.tryT > 0) {
       d.tryT = Math.max(0, d.tryT - dt);
@@ -114,7 +115,7 @@ function doorTick(dt) {
     }
     if (!d.busy) continue;
     let t = d.t + dt;
-    if (d.t < 0.22 && t >= 0.22) noise('servo');
+    if (d.t === 0 && t > 0) noise('door-handle-open');
     let old = d.q;
     swing(d, d.begin + (d.goal - d.begin) * step(0.232, 1.02, t));
     let [x, z] = closestPoint(d, game.player.x, game.player.z);
@@ -124,12 +125,11 @@ function doorTick(dt) {
       msg('Отступи от створки', 0.28);
       continue;
     }
+    if (d.t < 0.232 && t >= 0.232) noise('door-operated');
+    if (d.t < 0.978 && t >= 0.978) noise('door-handle-close');
     d.t = t;
     handle(d, step(0, 0.215, t) * (1 - step(0.978, 1.225, t)));
-    if (t >= 1.23) {
-      d.busy = false;
-      noise('snap');
-    }
+    if (t >= 1.23) d.busy = false;
   }
 }
 

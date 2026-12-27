@@ -41,7 +41,7 @@ function closestPoint(d, x, z) {
 }
 function focusPanel() {
   const { x, z } = game.player;
-  if (!inChamber(z)) return false;
+  if (!inChamber(x, z)) return false;
   const dx = -12.136 - x,
     dz = -2.8 - z,
     dy = 1.49 - (1.89 - live.crouch * 0.318 + game.altitude);
@@ -106,7 +106,7 @@ function focusDoor() {
 }
 function doorTick(dt) {
   const before = game.air.remaining;
-  cycleTick(game.air, map.doors, game.player.z, dt);
+  cycleTick(game.air, map.doors, game.player.x, game.player.z, dt);
   if (before === cycleSeconds && game.air.cycling && game.air.remaining < before) noise('airlock');
   for (let d of map.doors) {
     if (d.tryT > 0) {

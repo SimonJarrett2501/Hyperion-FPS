@@ -1,4 +1,4 @@
-import { inChamber } from './layout.js';
+import { inChamber, hasFloorPlan } from './layout.js';
 
 export const cycleSeconds = 5;
 export const sprintLimit = 30;
@@ -23,9 +23,9 @@ export function beginCycle(air, doors) {
     Object.assign(d, { busy: true, begin: d.q, goal: 0, t: 0, tryT: 0 });
   }
 }
-export function cycleTick(air, doors, z, dt) {
+export function cycleTick(air, doors, x, z, dt) {
   if (!air.cycling) return;
-  if (inChamber(z)) {
+  if (inChamber(x, z)) {
     if (doors.some((d) => d.airlock && (d.q > 0 || d.goal))) return;
     air.remaining -= dt;
     if (air.remaining > 1e-8) return;
@@ -37,13 +37,13 @@ export function cycleTick(air, doors, z, dt) {
   syncLocks(air, doors);
 }
 
-export function exposed(air, z) {
-  return z < -5.4 || (inChamber(z) && air.vacuum);
+export function exposed(air, x, z) {
+  return !hasFloorPlan(x, z) || z < -5.4 || (inChamber(x, z) && air.vacuum);
 }
 
-export function survivalTick(air, z, altitude, open, dt) {
+export function survivalTick(air, x, z, altitude, open, dt) {
   if (altitude <= foundationY) return 'fall';
-  if (open && exposed(air, z)) {
+  if (open && exposed(air, x, z)) {
     air.exposure += dt;
     air.vision = Math.max(air.vision, Math.sqrt(air.exposure / survivalLimit));
   } else {

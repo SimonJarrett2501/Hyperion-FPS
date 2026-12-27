@@ -35,7 +35,7 @@ function tick(dt) {
   if (game.keys.ArrowUp) game.pitch = Math.min(1.39, game.pitch + dt * 1.18);
   if (game.keys.ArrowDown) game.pitch = Math.max(-1.39, game.pitch - dt * 1.18);
   doorTick(dt);
-  const death = survivalTick(game.air, p.z, game.altitude, game.open, dt);
+  const death = survivalTick(game.air, p.x, p.z, game.altitude, game.open, dt);
   if (death) {
     resetLevel();
     msg(death === 'fall' ? 'Падение с моста' : 'Удушье');

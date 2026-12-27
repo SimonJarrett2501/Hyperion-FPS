@@ -6,9 +6,11 @@ export const spawn = () => ({
 });
 
 export function zoneAt(x, z) {
+  if (z >= -10.7 && !hasFloorPlan(x, z)) return 'Марсианская долина';
   if (z < -10.7) return Math.abs(x) <= 5.9 ? 'Мост' : 'Секция обслуживания';
+  if (z < 0 && !inTube(x)) return 'Проезд';
   if (z < -5.4) return 'Секция обслуживания';
-  if (inChamber(z)) return 'Шлюз';
+  if (inChamber(x, z)) return 'Шлюз';
   if (z >= 58) return 'Склад контейнеров';
   if (z > 26.7 && x < 5.65) return 'Подъём к проезду';
   if (x >= 5.68) {
@@ -24,7 +26,7 @@ export function zoneAt(x, z) {
 
 export const inBay = (x, z) => x < -5.5 && z >= 11.05 && z < 20.45;
 export function roofHeight(x, z) {
-  if (z < -10.7) return Infinity;
+  if (z < -10.7 || !hasFloorPlan(x, z)) return Infinity;
   if (z >= 58) return rampHeight(z) + 6.25 + 3.75 * Math.sqrt(Math.max(0, 1 - (x / 25) ** 2));
   if (z > 26.9 && x < 5.65) return 6 + rampHeight(z);
   if (Math.abs(x) < 5.5) return 6;
@@ -33,13 +35,40 @@ export function roofHeight(x, z) {
 
 export const rampGrade = -Math.tan((4 * Math.PI) / 180);
 export const rampHeight = (z) => (z <= 30.5 ? 0 : Math.min(z - 30.5, 26) * rampGrade);
-export const inChamber = (z) => z <= -0.2 && z >= -5.4;
+const inTube = (x) => x >= -12.4375 && x <= -9.9375;
+export const inChamber = (x, z) => inTube(x) && z <= -0.2 && z >= -5.4;
+
+// Footprints include door thresholds. The two projecting portals have
+// separate slabs, with open space between them and on both flanks.
+export function hasFloorPlan(x, z) {
+  if (z < -10.7 || z > 88) return false;
+  if (z < 0) return inTube(x) || Math.abs(x) <= 6.08;
+  if (z < 26.9) {
+    if (x < -5.85 && z < 11.25) {
+      return inTube(x) || (x >= -9.9375 && z >= 1.25 && z <= 2.75);
+    }
+    const west = z <= 20.25 ? -16.85 : z <= 26.525 ? -14.85 : -5.5;
+    const east = z <= 6 ? 11.85 : z >= 7 && z <= 10 ? 11.8 : 8.35;
+    // Include boundary vertices stored as Float32 in the mesh.
+    return x >= Math.fround(west) && x <= Math.fround(east);
+  }
+  if (z < 56.5) return x >= -5 && x <= Math.fround(z <= 30.55 ? 8.35 : 5.45);
+  if (z < 58) return Math.abs(x) <= 6.5;
+  return Math.abs(x) <= Math.min(25, 22.5 + Math.min(z - 58, 88 - z));
+}
 
 // Road, two halves of the maintenance deck and the crosswalk are separate
 // surfaces. A foot already below the edge cannot snap back onto the deck.
 export function groundHeight(x, z, deck, feet = 0) {
-  if (z < 26.5 && feet < -0.12) return -Infinity;
-  if (z >= -10.7) return z <= 30.55 && x >= 5.45 ? 0 : rampHeight(z);
-  if (feet >= -0.12 && deck.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d)) return 0;
-  return -Infinity;
+  if (z < -10.7) {
+    // Allow for Float32 rounding where the crosswalk meets the road.
+    const eps = 0.00001;
+    const onDeck = deck.some(([a, b, c, d]) =>
+      x >= a - eps && x <= c + eps && z >= b - eps && z <= d + eps);
+
+    return onDeck && feet >= -0.12 ? 0 : -Infinity;
+  }
+  if (!hasFloorPlan(x, z)) return -Infinity;
+  const floor = z <= 30.55 && x >= 5.45 ? 0 : rampHeight(z);
+  return feet >= floor - 0.12 ? floor : -Infinity;
 }

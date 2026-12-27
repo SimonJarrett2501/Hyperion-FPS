@@ -72,7 +72,7 @@ function ui() {
     'seal',
     air.exposure >= sprintLimit
       ? 'Гипоксия · бег недоступен'
-      : game.open && exposed(air, z)
+      : game.open && exposed(air, x, z)
         ? 'Нет воздуха · закрой забрало'
         : game.open
           ? 'Забрало открыто'

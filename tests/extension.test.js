@@ -32,27 +32,27 @@ test('airlock waits for closed leaves, then takes five seconds in either directi
     inside.q = inside.goal = 1;
     beginCycle(air, doors);
     assert.ok(inside.lock && outside.lock && inside.busy && !inside.goal);
-    cycleTick(air, doors, -2.8, 8);
+    cycleTick(air, doors, -11, -2.8, 8);
     assert.equal(air.remaining, 5);
     inside.q = 0;
-    cycleTick(air, doors, -2.8, 4.99);
+    cycleTick(air, doors, -11, -2.8, 4.99);
     assert.ok(inside.lock && outside.lock);
     beginCycle(air, doors);
-    cycleTick(air, doors, -2.8, 0.01);
+    cycleTick(air, doors, -11, -2.8, 0.01);
     assert.ok(inside.lock && !outside.lock && !air.cycling);
   }
   assert.ok(!air.vacuum);
   beginCycle(air, doors);
-  cycleTick(air, doors, 0, 0.01);
+  cycleTick(air, doors, -11, 0, 0.01);
   assert.ok(!air.cycling && !inner.lock && outer.lock);
 });
 
 test('open visor in vacuum, sprint cut-off, recovery and timeout', () => {
   const air = initialAtmosphere();
-  survivalTick(air, -2.6, 0, true, 150);
+  survivalTick(air, -11, -2.6, 0, true, 150);
   assert.equal(air.exposure, 0);
   air.vacuum = true;
-  survivalTick(air, -2.6, 0, true, 29.99);
+  survivalTick(air, -11, -2.6, 0, true, 29.99);
   const s = {
     player: { vx: 0, vz: -6.25 },
     keys: { KeyW: true, ShiftLeft: true },
@@ -62,20 +62,20 @@ test('open visor in vacuum, sprint cut-off, recovery and timeout', () => {
   };
   steer(s, 0.01, false, false);
   assert.equal(s.player.vz, -speeds.run);
-  survivalTick(air, -11, 0, true, 0.01);
+  survivalTick(air, -11, -11, 0, true, 0.01);
   steer(s, 0.01, false, false);
   assert.equal(s.player.vz, -speeds.walk);
   const peak = air.vision;
-  survivalTick(air, -11, 0, false, 0.1);
+  survivalTick(air, -11, -11, 0, false, 0.1);
   assert.ok(!air.exposure && air.vision > 0 && air.vision < peak);
-  survivalTick(air, -11, 0, false, 180);
+  survivalTick(air, -11, -11, 0, false, 180);
   assert.equal(air.vision, 0);
-  survivalTick(air, -11, 0, true, 31);
+  survivalTick(air, -11, -11, 0, true, 31);
   air.vacuum = false;
-  survivalTick(air, -2.7, 0, true, 0.001);
+  survivalTick(air, -11, -2.7, 0, true, 0.001);
   assert.equal(air.exposure, 0);
-  for (let i = 0; i < 7199; i++) assert.equal(survivalTick(air, -33, 0, true, 1 / 60), undefined);
-  assert.equal(survivalTick(air, -33, 0, true, 1 / 60), 'hypoxia');
+  for (let i = 0; i < 7199; i++) assert.equal(survivalTick(air, -11, -33, 0, true, 1 / 60), undefined);
+  assert.equal(survivalTick(air, -11, -33, 0, true, 1 / 60), 'hypoxia');
 });
 
 test('bridge has a route onto the road, a broken grating and no landing below the lip', () => {
@@ -100,7 +100,7 @@ test('bridge has a route onto the road, a broken grating and no landing below th
       groundHeight(-11, i < 60 ? -37 : -40, map.deck, state.altitude),
       Infinity,
     );
-  assert.equal(survivalTick(initialAtmosphere(), -39, state.altitude, false, 0.01), 'fall');
+  assert.equal(survivalTick(initialAtmosphere(), -11, -39, state.altitude, false, 0.01), 'fall');
 });
 
 test('cargo hall, continuous four degree slope and collision surfaces match the rendered floor', () => {
@@ -124,4 +124,29 @@ test('cargo hall, continuous four degree slope and collision surfaces match the 
     if (mesh[i + 8] === 19 && z >= 29 && z < 58 && Math.abs(x) < 5.85) assert.ok(y > 6 || y < -10);
   }
   assert.ok(verts >= 24);
+});
+
+test('the valley has no floor or indoor air along either side of the building', () => {
+  const air = initialAtmosphere();
+  for (const x of [-24, 15, 35]) {
+    for (let z = -10.7; z < 56; z += 0.25) {
+      assert.equal(groundHeight(x, z, map.deck), -Infinity);
+      assert.equal(roofHeight(x, z), Infinity);
+      assert.equal(zoneAt(x, z), 'Марсианская долина');
+      survivalTick(air, x, z, 0, true, 0.01);
+      assert.ok(air.exposure > 0);
+    }
+  }
+  for (const [x, z] of [[-8, -8], [-8, -2], [10, 6.5], [10, 15], [10, 24], [8, 32], [-8, 7]]) {
+    assert.equal(groundHeight(x, z, map.deck), -Infinity);
+  }
+  for (const [x, z] of [[-11, -9], [-11, -2], [10, 3], [10, 8], [7, 15], [7, 29]]) {
+    assert.equal(groundHeight(x, z, map.deck), 0);
+  }
+  assert.equal(groundHeight(7, 15, map.deck, -1), -Infinity);
+  assert.equal(groundHeight(0, 35, map.deck, -1), -Infinity);
+  assert.equal(zoneAt(0, -2), 'Проезд');
+  beginCycle(air, []);
+  cycleTick(air, [], 35, -2, 5);
+  assert.ok(!air.vacuum && !air.cycling);
 });

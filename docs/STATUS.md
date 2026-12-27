@@ -10,6 +10,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - All twelve swinging doors and their levers carry a shared baked finish in local UV space, including the editor scene.
 - Longitudinal ties continue from the first four piers through the tower into the continuous hillside. The roadway and service deck stop at the original entrances. Only the centreline is dashed.
 - The stepped roof has unequal slopes and two ribs. The switch room projection extends from the foundation up to the roof.
+- Floor support ends at the building footprint, including the recessed window wall. Falling outside cannot trigger indoor labels or airlock pressure.
 - Beyond the barricades the road, service deck and pier rows continue into the valley haze. The extension uses one instanced draw when visible. The playable area and shot tests are unchanged.
 - The visor protects the soldier outside. Double vision, FOV sway, sprint loss at 30 s and death at 120 s are silent. Both hypoxia and falling to foundation height restart the level. No death animation.
 - Electrical room floor and ceiling use a single interior surface each. A mesh test checks for duplicate layers.

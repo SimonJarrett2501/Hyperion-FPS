@@ -9,7 +9,7 @@ import {
   support,
   bayClearance,
 } from './sg1.js';
-import { roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
+import { hasFloorPlan, roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
 import { contact } from '../core/audio.js';
@@ -56,7 +56,7 @@ function floorY(x, z) {
   return groundHeight(x, z, map.deck, game.altitude);
 }
 function ceilingAt(x, z) {
-  if (z < -10.7) return Infinity;
+  if (!hasFloorPlan(x, z)) return Infinity;
   if (z >= 58) return rampHeight(z) + 5.332;
   if (z > 26.9 && x < 5.65) return rampHeight(z) + 5.163;
   const h = roofHeight(x, z);

@@ -1,6 +1,7 @@
 const english = {
   'Склад контейнеров': 'Container warehouse',
   'Подъём к проезду': 'Vehicle ramp',
+  'Марсианская долина': 'Martian valley',
   Мост: 'Bridge',
   'Секция обслуживания': 'Maintenance walkway',
   Шлюз: 'Airlock',

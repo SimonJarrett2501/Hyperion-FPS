@@ -1,18 +1,20 @@
+import { battleTick } from '../combat/battle.js';
+import { playerZones } from '../combat/damage.js';
 import { resetZoom, sampleZoom } from '../player/optics.js';
 import { resetLevel } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { contact, soundOn, stopEffects } from './audio.js';
+import { contact, soundOn, stopEffects, noise } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { msg, ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
-import { verticalTick, move } from '../physics/movement.js';
+import { verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
-import { live } from '../player/animation.js';
+import { live, poseAt } from '../player/animation.js';
 
 function tick(dt) {
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
@@ -46,6 +48,20 @@ function tick(dt) {
   game.kick *= Math.exp(-dt * 21);
   const phase = live.phase;
   advance(dt);
+  let zones;
+  battleTick(game, dt, {
+    eyeY: game.altitude + EYE - .318 * live.crouch,
+    visorOpen: live.visor > .5,
+    ray, sound: noise,
+    hurt: () => { live.pain = .00001; },
+    player: () => zones ??= playerZones(poseAt(game.model,game.mode,game.clock),actorTransform()),
+  });
+  if (!game.vitals.health) {
+    const face = game.vitals.exposedFace;
+    resetLevel();
+    msg(face ? 'Попадание в открытое лицо' : 'Боец погиб', 2);
+    return;
+  }
   if (
     game.moving &&
     !game.airborne &&

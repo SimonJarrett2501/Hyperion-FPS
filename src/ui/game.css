@@ -384,3 +384,22 @@ footer {
     flex-wrap: wrap;
   }
 }
+#damage {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  background:radial-gradient(ellipse,transparent 43%,#ff21132e 68%,#d50908ac 100%);
+}
+#confirmHit {
+  position:absolute;
+  inset:50% auto auto 50%;
+  width:30px;
+  height:30px;
+  transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(white,white) center / 100% 2px no-repeat,
+             linear-gradient(white,white) center / 2px 100% no-repeat;
+  mask:radial-gradient(transparent 7px, black 8px);
+  filter:drop-shadow(0 0 2px #000);
+}
+#helios g[id] { transition:color .13s linear; }
+.bar i { transition:transform .13s ease-out; }

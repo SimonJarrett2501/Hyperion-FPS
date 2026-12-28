@@ -1,4 +1,6 @@
 const english = {
+  'Попадание в открытое лицо': 'Fatal hit to unprotected face',
+  'Боец погиб': 'Killed in action',
   'Склад контейнеров': 'Container warehouse',
   'Подъём к проезду': 'Vehicle ramp',
   'Марсианская долина': 'Martian valley',

@@ -5,7 +5,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 
 - WebGL 2 interior with baked light. Проезд connects КО-МО and КД-МО, the kitchen and rest area, two SG-1 bays and the parts store. The electrical room opens onto КД-МО.
 - Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. The rear door leads to the 4° ramp and container warehouse. The ten prior doors are operable, with two additional doors at the ramp and bridge.
-- A 10 m vaulted warehouse contains 18 instances of the supplied cargo crate, two closed vehicle gates and an elevated control booth with a closed side door. Single crates have a sloping boot catch at the rim. Stacked crates expose only the highest lid. The unfinished service truck is excluded.
+- A 10 m vaulted warehouse contains 18 instances of the supplied cargo crate, two closed vehicle gates and an elevated control booth with a sliding side door. Single crates have a sloping boot catch at the rim. Stacked crates expose only the highest lid. The unfinished service truck is excluded.
 - The KO-MO airlock is bidirectional. Aim at the pressure panel and press E, wait for both doors and the five-second cycle, then open the green side. The service walkway has a broken span, a crosswalk to the concrete roadway and two impassable barriers on the road.
 - All twelve swinging doors and their levers carry a shared baked finish in local UV space, including the editor scene.
 - Longitudinal ties continue from the first four piers through the tower into the continuous hillside. The roadway and service deck stop at the original entrances. Only the centreline is dashed.
@@ -25,4 +25,5 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 
 - Russian and English UI. The buttons in the Esc / P menu remember the language in local storage when available. In-world signage stays in Russian.
 
-A depth-tested IR highlight is available for enemy models. The map has no enemies yet. Combat AI, campaign and combat damage remain unimplemented. Health and armor indicators are placeholders.
+- Entering the container warehouse triggers six Delta soldiers once per level. They emerge from the control booth, vault the railing, roll on landing, roam, take cover, peek and fire bursts from the supplied AKM. They stay in the hall. Live soldiers show white in hybrid IR. A lethal hit releases the rifle and switches the skeleton to a ragdoll.
+- Player and Delta shots test animated body regions against the nearest obstacle. Delta soldiers have 25 health and no armour. Player health and armour start at 100. A protected chest absorbs the entire hit, including the one that breaks the armour. An exposed face hit kills instantly. Other protected regions take half damage. The Helios figure tracks successive hits separately for each region. Player death restarts the level.

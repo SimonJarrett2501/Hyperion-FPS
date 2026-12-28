@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ground, warehouse } from '../src/combat/arena.js';
+import { initBattle, restartBattle, battleTick, rpkHit } from '../src/combat/battle.js';
+import { freshVitals, takeHit, trace } from '../src/combat/damage.js';
+import { collapse, simulate } from '../src/combat/ragdoll.js';
+import { diff, norm } from '../src/core/math.js';
+
+const { cargo } = JSON.parse(readFileSync(new URL('../assets/maps/sg1.json', import.meta.url)));
+function scene() {
+  const g = { player: { x: 0, z: 57 }, altitude: ground, sparks: [] };
+  initBattle(g, cargo);
+  return g;
+}
+function advance(g, t) {
+  const io = {
+    eyeY: ground + 1.8,
+    ray: () => ({ t: 0.01 }),
+    sound() {
+      assert.fail('shot through wall');
+    },
+  };
+  for (let i = 0; i < Math.round(t * 60); i++) battleTick(g, 1 / 60, io);
+}
+
+test('localized damage stages, last point of chest protection and exposed face', () => {
+  const v = freshVitals();
+  for (let i = 1; i <= 4; i++) {
+    takeHit(v, 'left-thigh', false);
+    assert.equal(v.zones['left-thigh'], i);
+    assert.equal(v.zones['right-thigh'], undefined);
+  }
+  const before = v.health;
+  v.armour = 1;
+  takeHit(v, 'left-chest', false);
+  assert.equal(v.health, before);
+  assert.equal(v.armour, 0);
+  takeHit(v, 'right-chest', false);
+  assert.ok(v.health < before);
+  const fresh = freshVitals();
+  takeHit(fresh, 'face', false);
+  assert.ok(fresh.health > 0);
+  takeHit(fresh, 'head', true);
+  assert.ok(fresh.health > 0);
+  takeHit(fresh, 'face', true);
+  assert.equal(fresh.health, 0);
+});
+
+test('nearest capsule wins up to the scenery distance', () => {
+  const zones = [
+    ['head', 'skull', [0, 1, 8], [0, 1.2, 8], 0.1],
+    ['left-hand', 'elbow', [0, 0.8, 5], [0, 1.2, 5], 0.08],
+  ];
+  assert.equal(trace(zones, [0, 1, 0], [0, 0, 1], 6).zone, 'left-hand');
+  assert.equal(trace(zones, [0, 1, 0], [0, 0, 1], 4), null);
+});
+
+test('deployment starts at booth on entry, clears rail, rolls and stays in warehouse until reset', () => {
+  const g = scene();
+  advance(g, 1);
+  assert.equal(g.enemies.length, 0);
+  g.player.z = 59;
+  advance(g, 0.5);
+  const first = g.enemies[0];
+  assert.equal(first.hp, 25);
+  assert.ok(first.z > 87.3 && first.y >= 4.22);
+  advance(g, 0.61);
+  assert.ok(first.y > 5.3 && first.z < 86.7);
+  advance(g, 2.32);
+  assert.ok(first.rollProgress > 0 && first.rollProgress < 1);
+  g.player.z = 57;
+  advance(g, 8);
+  assert.equal(g.enemies.length, 6);
+  assert.ok(
+    g.enemies.every((e) => e.y === ground && e.z > 58 && e.z < 88 && e.pose.every(Number.isFinite)),
+  );
+  g.player.z = 63;
+  advance(g, 1);
+  assert.equal(g.enemies.length, 6);
+  restartBattle(g);
+  assert.equal(g.enemies.length, 0);
+  assert.equal(g.vitals.health, 100);
+});
+
+test('ambush route has concealed endpoint and connected peek position', () => {
+  const a = warehouse(cargo),
+    target = { x: 0, z: 60 };
+  const hidden = (p) => a.concealed(p, target, ground + 1.88);
+  const { path, hide, peek } = a.cover({ x: 0, z: 76 }, target, hidden);
+  assert.ok(path.length && hidden(hide) && !hidden(peek) && a.clear(hide, peek));
+  assert.ok(path.every((p) => a.free(p)));
+});
+
+test('RPK stops at cover and kills on an unobstructed helmet hit', () => {
+  const g = scene();
+  g.player.z = 61;
+  advance(g, 0.51);
+  const e = g.enemies[0],
+    o = [0, 0, 62],
+    d = norm(diff(e.points.skull, o));
+  assert.equal(rpkHit(g, o, d, 1), false);
+  assert.equal(e.hp, 25);
+  assert.ok(rpkHit(g, o, d, 60) && e.dead);
+  assert.equal(rpkHit(g, o, d, 60), false);
+});
+
+test('midair ragdoll and released rifle settle on the actual floor', () => {
+  const g = scene();
+  g.player.z = 60;
+  advance(g, 2.33);
+  const e = g.enemies[0];
+  collapse(e, [0, 0, 1], 'neck');
+  for (let i = 0; i < 360; i++) simulate(e, g.arena, 1 / 60);
+  for (const key of ['skull', 'pelvis', 'gun'])
+    assert.ok(e.points[key][1] >= ground && e.points[key][1] < ground + 0.5);
+  assert.ok(e.physics.asleep);
+  assert.ok(e.pose.every(Number.isFinite));
+});

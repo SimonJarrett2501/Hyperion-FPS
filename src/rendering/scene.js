@@ -1,3 +1,6 @@
+import { ground } from '../combat/arena.js';
+import { loadDelta } from './delta.js';
+import { initBattle } from '../combat/battle.js';
 import { lensFov } from '../player/optics.js';
 import { distort } from './vision.js';
 import { bridgeMesh, bridgeVisibility, pitch, repeatLength, pairs, fadeEnd } from './bridge.js';
@@ -50,19 +53,21 @@ layout(location=2) in vec2 uv;
 layout(location=3) in float mat;
 layout(location=4) in vec3 paint;
 layout(location=5) in vec2 lm;
-uniform mat4 pv,world;
+uniform mat4 pv,world; uniform float slideDoor; flat out int leaf;
 out vec3 p,n,base; out vec2 tc,st; flat out int kind;
 void main(){
  vec4 pos=world*vec4(point,1.);
+ leaf=mat>=1000.?1:0;
+ if(leaf==1) pos.x-=slideDoor*1.02;
  // All regular draws have instance zero. The distant bays share a single VBO.
  pos.z-=float(gl_InstanceID)*${repeatLength};
- p=pos.xyz; n=mat3(world)*normal; base=paint; tc=uv;st=lm;kind=int(mat+.5);gl_Position=pv*pos;
+ p=pos.xyz; n=mat3(world)*normal; base=paint; tc=uv;st=lm;kind=int(mat+.5)-1000*leaf;gl_Position=pv*pos;
  // Keep the panoramic shell behind the continuation, even beyond the sky mesh.
  // Leave at least one depth step before the clear value on 16-bit buffers.
  if(kind==12)gl_Position.z=gl_Position.w*.99998;
 }`,
   `
-in vec3 p,n,base;in vec2 tc,st; flat in int kind;
+flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
 uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish;
 uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
@@ -83,6 +88,7 @@ float dash(float z,float halfLength){
  return mix(1.-smoothstep(halfLength-a,halfLength+a,r),halfLength/2.305,smoothstep(1.,4.61,f));
 }
 void main(){
+ if(leaf==1 && p.x< -7.531)discard;
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
  if(kind==12){color=vec4(valley(V),1.);return;}
@@ -295,6 +301,7 @@ void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=pv*
 in vec2 uv;uniform vec3 ink;uniform float style;out vec4 color;
 void main(){
  float d=length(uv);if(d>1.)discard;
+ if(style>2.5){color=vec4(ink,.57*(1.-smoothstep(.0,1.,d)));return;}
  float intensity=.33*pow(1.-d,3.)+.068*pow(1.-abs(uv.x),3.)*exp(-abs(uv.y)*34.);
  if(style>0.5){
   float angle=atan(uv.y,uv.x);
@@ -389,7 +396,7 @@ function mapBuffer(vertices) {
   return vao;
 }
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -397,9 +404,22 @@ async function loadLevel() {
     resource('textures/hyperion.bin'),
     resource('textures/mars.jpg', 'image'),
     resource('textures/door.jpg', 'image'),
+    loadDelta(),
   ]);
   game.model = m;
   const world = new Float32Array(v);
+  game.deltaModel = delta;
+  initBattle(game,map.cargo);
+  // Identify complete triangles of the control-room leaf within its frame.
+  // Keep the jamb, dark recess and balcony in the static wall.
+  for (let i=0;i<world.length;i+=42) {
+    let leaf=true;
+    for(let j=i;j<i+42;j+=14){
+      const x=world[j], y=world[j+1], z=world[j+2];
+      if(x< -7.531||x> -6.541||y<4.224||y>6.474||z<87.725||z>87.872) leaf=false;
+    }
+    if(leaf) for(let j=i;j<i+42;j+=14) world[j+8]+=1000;
+  }
   mapVAO = mapBuffer(world);
   const [, , begin, count] = map.batches.find(([g, t]) => !g && !t);
   mapRanges = staticRanges(world, begin, count);
@@ -489,6 +509,7 @@ function renderFrame(w, h) {
   u3(scene, 'eye', eye);
   u3(scene, 'flash', hot);
   u1(scene, 'power', fx);
+  u1(scene,'slideDoor',game.deployment.slide);
   u3(scene, 'player', [game.player.x, game.altitude, game.player.z]);
   u1(
     scene,
@@ -532,6 +553,15 @@ function renderFrame(w, h) {
     mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
     drawMap(begin, count);
   }
+  if (game.player.z>0) for (const e of game.enemies) {
+    const p=e.points;
+    if(p.pelvis[1]>ground+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;
+    const shade=(v,w,d)=>billboard(pv,[v[0],ground+.012,v[2]],[w,0,0],[0,0,d],[.035,.024,.017],3);
+    shade(p.pelvis,.52,.48);
+    if(e.dead) shade(p.neck,.4,.4);
+    for (const foot of [p.leftFoot,p.rightFoot])
+      if(foot[1]<ground+.26) shade(foot,.235,.24);
+  }
   for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
   gl.blendFunc(gl.ONE, gl.ONE);
   for (let l of map.lights) {
@@ -546,6 +576,10 @@ function renderFrame(w, h) {
       l.slice(3, 6),
       0,
     );
+  }
+  for(const enemy of game.enemies) {
+    if(enemy.flash>0)
+      billboard(pv, enemy.muzzle, rt.map(x=>x*.28), up.map(x=>x*.21), [2.3,1.16,.32], 1);
   }
   if (game.sparks.length)
     for (let s of game.sparks)
@@ -588,15 +622,14 @@ function renderFrame(w, h) {
   }
   // Use the ordinary depth-tested draw for heat returns. A wall hides the
   // same parts in both channels, and the local weapon is never a heat source.
-  if (game.enemies.length) {
+  if (game.enemies.length && game.player.z>0) {
+    const model=game.deltaModel;
     u1(soldier, 'pulse', 0);
-    u1(soldier, 'heat', hybrid ? 1 - step(0, .32, lift) : 0);
-    for (const { model, transform, pose, world } of game.enemies) {
-      const vp = mul(pv, transform);
-      mat4(soldier, 'pose[0]', pose);
-      for (const d of model.draws) {
-        if (d.node !== model.ix.Spent) draw(d, vp, world[d.node], null, model);
-      }
+    for (const enemy of game.enemies) {
+      if(dot(dir,diff(enemy.points.pelvis,eye)) < -2.5) continue;
+      u1(soldier,'heat', !enemy.dead && hybrid ? 1-step(0,.32,lift) : 0);
+      mat4(soldier,'pose[0]',enemy.pose);
+      for (const d of model.draws) draw(d,pv,I,null,model);
     }
     u1(soldier, 'heat', 0);
     u1(soldier, 'pulse', fx);

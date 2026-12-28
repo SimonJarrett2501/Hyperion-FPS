@@ -1,3 +1,4 @@
+import { restartBattle } from '../combat/battle.js';
 import { resetZoom } from '../player/optics.js';
 import { stopEffects } from './audio.js';
 import { game } from './state.js';
@@ -9,6 +10,7 @@ import { setupDoors } from '../levels/doors.js';
 
 export function resetLevel() {
   stopEffects();
+  restartBattle(game);
   game.keys = {};
   game.remain = 0;
   game.shotCount = 0;

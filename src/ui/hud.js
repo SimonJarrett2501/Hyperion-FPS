@@ -1,3 +1,5 @@
+import { balance } from '../combat/balance.js';
+import { damageColors } from '../combat/damage.js';
 import { map } from '../levels/sg1.js';
 import { sprintLimit, exposed } from '../levels/atmosphere.js';
 import { translate } from './language.js';
@@ -48,6 +50,14 @@ function msg(s, d = 1.5) {
 }
 function ui() {
   let { x, z } = game.player;
+  const v=game.vitals;
+  $('health').style.transform='scaleX('+v.health/balance.health+')';
+  $('armour').style.transform='scaleX('+v.armour/balance.armour+')';
+  $('confirmHit').hidden=v.hit<=0;
+  $('damage').style.opacity=String(v.flash/.32);
+  for(const node of $('helios').querySelectorAll('g[id]:not(#left-side)')) {
+    node.style.color=damageColors[v.zones[node.id]||0];
+  }
   text('zone', zoneAt(x, z));
   $('optics').hidden = game.third || live.visor >= .28;
   $('optics').style.opacity = Math.max(0, 1 - live.visor / .28);

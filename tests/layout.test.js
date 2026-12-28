@@ -67,3 +67,35 @@ test('shared valley backdrop is beyond the electrical room, with two exit signs 
   assert.ok(exits.every(([x, z]) => x > 5 && z > 23));
   assert.ok(exits.some(([x]) => x < 5.5) && exits.some(([, z]) => z > 26));
 });
+
+test('kitchen worktop reaches the backsplash and the tap has a continuous metal finish', () => {
+  const bytes = gunzipSync(read('maps/sg1.mesh.bin'));
+  const mesh = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  const top = [];
+  let bend = 0;
+  for (let i = 0; i < level.batches[0][3] * 14; i += 42) {
+    if (mesh[i] < 7.86 || mesh[i] > 11.8 || mesh[i + 2] > 0.81) continue;
+    const triangle = [i, i + 14, i + 28].map((j) => mesh.subarray(j, j + 14));
+    if (triangle.every((v) => Math.abs(v[1] - 0.93225) < 0.0004)) top.push(triangle);
+    if (triangle.every(([x, y, z]) => Math.abs(x - 8.864) < 0.025 && y > 1.22 && y < 1.33 && z > 0.13 && z < 0.24)) {
+      for (const v of triangle) {
+        assert.equal(v[8], 10);
+        assert.ok(v[9] > 0.25);
+      }
+      bend++;
+    }
+  }
+  assert.ok(bend > 0);
+  for (let x = 7.88; x < 11.78; x += 0.027) {
+    for (const z of [0.093, 0.123, 0.154]) {
+      const hits = top.filter((tri) => {
+        const edges = tri.map(([a, , b], i) => {
+          const [c, , d] = tri[(i + 1) % 3];
+          return (c - a) * (z - b) - (d - b) * (x - a);
+        });
+        return edges.every((v) => v >= 0) || edges.every((v) => v <= 0);
+      });
+      assert.equal(hits.length, 1, 'worktop at ' + [x, z]);
+    }
+  }
+});

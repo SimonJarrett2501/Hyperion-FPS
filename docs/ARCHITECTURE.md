@@ -19,7 +19,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Delta SFX is encoded in delta/ as mono MP3s. core/audio.js tracks the source position, listener orientation and individual rate. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |
-| assets/models/ | Legioner-RPK29.glb.bin (soldier, weapon, textures and directional animation clips), Hyperion-SG1.glb (standalone scene for editors) |
+| assets/models/ | Legioner-RPK29.glb.bin (soldier, weapon, textures and directional animation clips), Hyperion-SG1.glb (editable scene with embedded textures, including the kitchen finish) |
 | scripts/dev.mjs | Local HTTP server |
 | tests/ | Server and resource checks |
 

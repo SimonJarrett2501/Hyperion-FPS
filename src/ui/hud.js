@@ -49,12 +49,21 @@ function msg(s, d = 1.5) {
 function ui() {
   let { x, z } = game.player;
   text('zone', zoneAt(x, z));
+  $('optics').hidden = game.third || live.visor >= .28;
+  $('optics').style.opacity = Math.max(0, 1 - live.visor / .28);
+  $('readout').classList.toggle('hybrid', game.hybrid);
+  text('ir', game.hybrid ? 'Вкл' : 'Выкл');
+  text('power', Number(game.magnification.toFixed(1)) + '×');
   let stored = game.mode === 'Carry' || game.mode === 'Stow',
     unloaded = game.mode === 'Reload' && game.clock > 0.413 && game.clock < 2.67,
     ads = aimFactor() > 0.86;
   text('mag', unloaded ? '––' : String(game.ammo).padStart(2, '0'));
   $('mag').classList.toggle('low', game.ammo < 9);
   $('ammoLine').style.transform = 'scaleX(' + (unloaded ? 0 : game.ammo / 45) + ')';
+  const burst = !stored && game.mode !== 'Reload' && game.ammo && !game.rightOn && !ads;
+  $('ammo').classList.toggle('burst', !!burst);
+  $('ammo').classList.toggle('single', !stored && game.mode !== 'Reload' && !!game.ammo && !burst);
+  $('ammo').classList.toggle('stowed', stored);
   text(
     'auto',
     stored
@@ -64,8 +73,8 @@ function ui() {
         : !game.ammo
           ? 'Пусто'
           : game.rightOn || ads
-            ? 'Одиночный'
-            : 'Автомат',
+            ? 'S'
+            : 'A',
   );
   const air = game.air;
   text(
@@ -78,7 +87,8 @@ function ui() {
           ? 'Забрало открыто'
           : 'Герметично',
   );
-  $('seal').classList.toggle('amber', game.open);
+  $('seal').hidden = !game.open;
+  $('seal').classList.toggle('danger', game.open && exposed(air, x, z));
   let d = focusDoor(),
     s = '';
   if (game.remain > 0) s = game.hint;
@@ -106,7 +116,7 @@ function ui() {
   else if (game.ammo === 0) s = 'R   ·   Сменить магазин';
   $('prompt').hidden = !s || !game.active;
   text('prompt', s);
-  $('cross').hidden = stored || game.mode === 'Reload' || game.mode === 'Draw';
+  $('cross').hidden = (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
   $('cross').classList.toggle('ads', ads);
   $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
   $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);

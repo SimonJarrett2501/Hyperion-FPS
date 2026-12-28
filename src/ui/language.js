@@ -18,7 +18,16 @@ const english = {
   'Гиперион. Горно-литейный комплекс на Марсе': 'Hyperion. Mars Mining and Foundry Complex',
   'Марс / Горно-литейный комплекс': 'Mars  /  Mining and Foundry Complex',
   'Гиперион / БИСТ-1ОГП': 'Hyperion  /  BIST-1OGP',
-  'Загрузка комплекса…': 'Loading complex…',
+  Загрузка: 'Loading',
+  'Гибридный ИК': 'Hybrid IR',
+  'Гибридный режим': 'Hybrid mode',
+  Приближение: 'Zoom',
+  'Приближение ×4': '4× zoom',
+  'Удерж. Z': 'Hold Z',
+  Вкл: 'On',
+  Выкл: 'Off',
+  'Для ИК и приближения опусти забрало. Приближение работает только от первого лица.':
+    'Lower the visor for IR and zoom. Zoom is only available in first person.',
   'Ошибка загрузки комплекса.': 'Failed to load the complex.',
   'Ошибка загрузки.': 'Loading failed.',
   'Нужен браузер с поддержкой WebGL 2.': 'This game requires a browser with WebGL 2 support.',
@@ -130,7 +139,7 @@ export function initLanguage() {
   const labels = [];
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest('#language,#sounds,#zone,#seal,#auto,script')) continue;
+    if (node.parentElement.closest('#language,#sounds,#zone,#seal,#auto,#ir,#power,script')) continue;
     const original = node.data;
     const key = original.trim().replace(/\s+/g, ' ');
     if (Object.hasOwn(english, key)) labels.push({ node, original, key });

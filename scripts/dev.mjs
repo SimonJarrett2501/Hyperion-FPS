@@ -12,6 +12,7 @@ const types = {
   '.json': 'application/json',
   '.gltf': 'model/gltf+json',
   '.glb': 'model/gltf-binary',
+  '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',

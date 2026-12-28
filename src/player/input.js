@@ -9,10 +9,12 @@ import { text, msg } from '../ui/hud.js';
 import { aimFactor } from '../rendering/scene.js';
 import { takeOff } from '../physics/movement.js';
 import { interact } from '../levels/doors.js';
-import { start, pause } from '../core/game.js';
+import { resetZoom, setZoom } from './optics.js';
+import { start, pause, capture } from '../core/game.js';
 
 document.addEventListener('pointerlockchange', () => {
   game.lock = document.pointerLockElement === cv;
+  if (game.lock) game.freeMouse = false;
   if (!game.lock && !game.freeMouse && game.active) pause();
 });
 document.addEventListener('pointerlockerror', () => {
@@ -27,7 +29,7 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('mousemove', (e) => {
   if (!game.active || (!game.lock && !game.freeMouse)) return;
-  const k = Number($('sens').value) * 0.00022 * (1 - 0.398 * aimFactor());
+  const k = Number($('sens').value) * 0.00022 * (1 - 0.398 * aimFactor()) / game.magnification;
   if (game.third && (game.keys.AltLeft || game.keys.AltRight)) game.orbit += e.movementX * k;
   else game.yaw += e.movementX * k;
   game.pitch = clamp(game.pitch - e.movementY * k, -1.444, 1.415);
@@ -35,7 +37,7 @@ document.addEventListener('mousemove', (e) => {
 cv.addEventListener(
   'wheel',
   (e) => {
-    if (game.third) {
+    if (game.active && game.third) {
       game.distance = clamp(game.distance + e.deltaY * 0.0024, 0.87, 5.4);
       e.preventDefault();
     }
@@ -44,11 +46,8 @@ cv.addEventListener(
 );
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
-  if (!game.model) return;
-  if (!game.active) {
-    if (game.first) start();
-    return;
-  }
+  if (!game.active) return;
+  if (!game.lock || !game.audio) capture();
   if (e.button === 0) {
     trigger();
     decide();
@@ -62,7 +61,20 @@ document.addEventListener('mouseup', (e) => {
   if (e.button === 0) stopHold();
   if (e.button === 2) game.rightOn = false;
 });
+function zoom(down, now) {
+  if (down && live.visor > 0) return;
+  if (!setZoom(game, down, now)) return;
+  stopEffects('zoom-in');
+  stopEffects('zoom-out');
+  noise(down ? 'zoom-in' : 'zoom-out');
+}
+function disengage() {
+  resetZoom(game);
+  stopEffects('zoom-in');
+  stopEffects('zoom-out');
+}
 function toggleCamera() {
+  disengage();
   game.third = !game.third;
   game.orbit = 0;
   game.distance = 3.45;
@@ -80,6 +92,7 @@ function full() {
   else document.documentElement.requestFullscreen?.()?.catch(() => {});
 }
 document.addEventListener('keydown', (e) => {
+  if (game.first) return;
   let k = e.code;
   if (!game.active && e.target.closest?.('button, select, input') && k !== 'KeyP') return;
   if (k === 'Escape' || k === 'KeyP') {
@@ -96,21 +109,31 @@ document.addEventListener('keydown', (e) => {
   if (!e.metaKey) e.preventDefault();
   game.keys[k] = true;
   if (e.repeat) return;
+  if (!game.audio) capture();
+  if (k === 'KeyZ') zoom(true, e.timeStamp);
+  if (k === 'KeyT' && !game.open && live.visor === 0) {
+    game.hybrid = !game.hybrid;
+    stopEffects('hud-switch');
+    noise('hud-switch');
+  }
   if (k === 'Digit1' || k === 'Numpad1') toggleDraw();
   if (k === 'KeyR') reload();
   if (k === 'KeyE') interact();
   if (k === 'KeyV') toggleCamera();
   if (k === 'KeyB') {
+    disengage();
     game.open = !game.open;
     noise('helmet-visor');
-    msg(game.open ? 'Забрало открыто' : 'Забрало закрыто');
+    if (!game.open) msg('Забрало закрыто', .8);
+    else game.remain = 0;
   }
   if (k === 'KeyC') game.ducked = !game.ducked;
   if (k === 'Space') takeOff();
   if (k === 'KeyH') live.pain = 0.00001;
   if (k === 'KeyM') toggleSound();
   if (k === 'KeyG') live.blink = 0;
-  if (k === 'KeyT') {
+  if (k === 'KeyY') {
+    disengage();
     $('manual').hidden = true;
     live.face = { auto: 'talk', talk: 'frown', frown: 'still', still: 'auto', manual: 'auto' }[
       live.face
@@ -122,6 +145,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('keyup', (e) => {
+  if (game.active && e.code === 'KeyZ') zoom(false, e.timeStamp);
   delete game.keys[e.code];
 });
 function refreshLanguage() {
@@ -131,10 +155,10 @@ function refreshLanguage() {
 $('language').addEventListener('change', refreshLanguage);
 refreshLanguage();
 $('go').onclick = start;
-$('begin').onclick = start;
 $('sounds').onclick = toggleSound;
 $('full').onclick = full;
 $('expression').onchange = () => {
+  disengage();
   live.face = $('expression').value;
   if (!game.open) noise('helmet-visor');
   game.open = true;

@@ -1,3 +1,4 @@
+import { lensFov } from '../player/optics.js';
 import { distort } from './vision.js';
 import { bridgeMesh, bridgeVisibility, pitch, repeatLength, pairs, fadeEnd } from './bridge.js';
 import { staticRanges, drawVisible, inView } from './visibility.js';
@@ -266,7 +267,7 @@ void main(){
 }`,
   `
 in vec3 nrm;in vec2 tc;uniform sampler2D atlas;uniform float emitting,plain,pulse;uniform vec3 source,exposure;
-in vec3 tint,pos;in vec2 lens; uniform float sight;out vec4 color;
+in vec3 tint,pos;in vec2 lens; uniform float sight,heat;out vec4 color;
 void main(){
  if(sight>.5){
  vec2 q=abs(lens);if(max(max(q.x,q.y),.7071*(q.x+q.y))<.0321)discard;
@@ -278,6 +279,10 @@ void main(){
  vec3 light=vec3(.51,.503,.49)+.126*n.y+key*vec3(.49,.445,.375)+rim*vec3(.292,.284,.285);
  vec3 diffuse=base*light*exposure+.055*pow(rim,5.);
  diffuse=mix(diffuse,base*1.23+vec3(.055,.012,0.),emitting);
+ if(heat>.0){
+   vec3 hot=vec3(1.,.984,.92) * (.916+.06*key+.024*rim) + .045*base;
+   diffuse=mix(diffuse,hot,heat);
+ }
  color=vec4(diffuse+pulse*vec3(1.,.56,.211)*.132/(.113+dot(pos-source,pos-source)),1.);
 }`,
 );
@@ -465,8 +470,11 @@ function renderFrame(w, h) {
       Math.max(0.055, Math.min(Math.hypot(...delta), ray(start, n, 0).t - 0.147)),
     );
   }
+  const lift = game.third ? 1 : live.visor;
+  const hybrid = game.hybrid && lift < 1;
+  const fov = lensFov((game.third ? 66 : 68 - 21 * ad) + fovShift, game.magnification);
   let up = cross(rt, dir),
-    pv = project(eye, dir, rt, (game.third ? 66 : 68 - 21 * ad) + fovShift, w / h),
+    pv = project(eye, dir, rt, fov, w / h),
     body = actorTransform();
   let muzzle = Array.from(av.center('Muzzle')),
     hot = trans(body, muzzle);
@@ -564,19 +572,35 @@ function renderFrame(w, h) {
       ? [0.974, 1.032, 1.088]
       : [lit * 1.066, lit * 0.96, lit * 0.852],
   );
-  function draw(d, vp, m, part = null) {
+  function draw(d, vp, m, part = null, actor = null) {
     let [idx, count] = part || [d.elements, d.count];
     if (!count) return;
     gl.bindVertexArray(d.vao);
     mat4(soldier, 'pv', vp);
-    u1(soldier, 'sight', d.node === game.model.ix.Optic && !game.third && ad > 0.73 ? 1 : 0);
+    u1(soldier, 'sight', !actor && d.node === game.model.ix.Optic && !game.third && ad > 0.73 ? 1 : 0);
     u1(soldier, 'emitting', d.emit);
     u1(soldier, 'plain', d.tex ? 0 : 1);
     u1(soldier, 'rigid', d.rigid ? 1 : 0);
-    gl.bindTexture(gl.TEXTURE_2D, d.tex || game.model.textures[0]);
+    gl.bindTexture(gl.TEXTURE_2D, d.tex || (actor || game.model).textures[0]);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
     mat4(soldier, 'object', m);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+  }
+  // Use the ordinary depth-tested draw for heat returns. A wall hides the
+  // same parts in both channels, and the local weapon is never a heat source.
+  if (game.enemies.length) {
+    u1(soldier, 'pulse', 0);
+    u1(soldier, 'heat', hybrid ? 1 - step(0, .32, lift) : 0);
+    for (const { model, transform, pose, world } of game.enemies) {
+      const vp = mul(pv, transform);
+      mat4(soldier, 'pose[0]', pose);
+      for (const d of model.draws) {
+        if (d.node !== model.ix.Spent) draw(d, vp, world[d.node], null, model);
+      }
+    }
+    u1(soldier, 'heat', 0);
+    u1(soldier, 'pulse', fx);
+    mat4(soldier, 'pose[0]', av.pose);
   }
   const bodyVP = mul(pv, body);
   for (let d of game.model.draws) {
@@ -589,7 +613,7 @@ function renderFrame(w, h) {
       let chest = Array.from(av.center('Chest'));
       let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
       let [rr, dd] = basisCam(Math.PI, tilt);
-      draw(d, project(chestCam, dd, rr, 68 - 21 * ad + fovShift, w / h), I, d.lower);
+      draw(d, project(chestCam, dd, rr, fov, w / h), I, d.lower);
     }
   }
   if (!game.third) {
@@ -625,7 +649,7 @@ function renderFrame(w, h) {
     let aimdir = norm(mixv([0.028, -0.056, 1], front, track));
     let wr = norm(cross(aimdir, [0, 1, 0])),
       wu = cross(wr, aimdir);
-    let vp = project(socket, aimdir, wr, 66 - 21 * ad + fovShift, w / h, 0.062);
+    let vp = project(socket, aimdir, wr, lensFov(66 - 21 * ad + fovShift, game.magnification), w / h, 0.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
     for (let side of ['L', 'R']) {
@@ -682,7 +706,7 @@ function renderFrame(w, h) {
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
   gl.depthMask(true);
-  distort(w, h, live.life, game.air.vision);
+  distort(w, h, live.life, game.air.vision, lift, hybrid);
 }
 
 export { aimFactor, renderFrame, loadLevel };

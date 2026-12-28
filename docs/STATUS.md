@@ -19,8 +19,10 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - Mars jump with conserved horizontal speed in free flight, limited course correction, ground braking and a two-jump climb from the bumper to the hood and then the roof. A planted step is required before another jump.
 - Continuous concrete above both end gates, road markings clear of the drains, and recessed lighting in the SG-1 bays, with the same geometry in the editor scene and game.
 - Animated Legioner with visor and facial controls, RPK-29 draw, stow, automatic hip fire, aimed single shots and reload. The left elbow stays bent and out to the side during magazine pickup.
-- HUD, pause menu and Web Audio. The RPK draw, stow, firing, aiming, reload (including the discarded magazine impact), visor, doors, pressure cycle and footsteps use supplied recordings. Both visor directions use helmet-visor.mp3. Dirt steps are stored for future use only.
+- The Helios emblem cycles during loading and moves into the HUD after the first frame is ready. Both gauges fill before the 500 ms reveal. Play begins automatically. The first gesture enables audio and pointer capture.
+- B raises or lowers the visor. T switches between visible light and hybrid IR with the visor down. Hold Z to zoom from 1× to 4× in 1.2 s. In third person Z plays sound only. Y cycles facial expressions. The zone name is in the pause menu.
+- Web Audio. The visor mode switch and both zoom directions use supplied MP3s. The RPK draw, stow, firing, aiming, reload (including the discarded magazine impact), visor, doors, pressure cycle and footsteps use supplied recordings. Both visor directions use helmet-visor.mp3. Dirt steps are stored for future use only.
 
 - Russian and English UI. The buttons in the Esc / P menu remember the language in local storage when available. In-world signage stays in Russian.
 
-Combat NPCs, campaign and combat damage remain unimplemented. Health and armor indicators are placeholders.
+A depth-tested IR highlight is available for enemy models. The map has no enemies yet. Combat AI, campaign and combat damage remain unimplemented. Health and armor indicators are placeholders.

@@ -1,3 +1,4 @@
+import { resetZoom } from '../player/optics.js';
 import { stopEffects } from './audio.js';
 import { game } from './state.js';
 import { $ } from '../rendering/webgl.js';
@@ -31,7 +32,8 @@ export function resetLevel() {
   play('Hip');
   release();
   game.locomotion = 'stand';
-  game.open = false;
+  game.open = game.hybrid = false;
+  resetZoom(game);
   Object.assign(live, {
     visor: 0,
     face: 'auto',

@@ -4,40 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HYPERION: Marthian Recall</title>
-<link rel="stylesheet" href="./src/ui/game.css?v=lang2">
+<link rel="preload" href="./assets/ui/helios.svg" as="fetch" crossorigin>
+<link rel="stylesheet" href="./src/ui/game.css?v=optic1">
 </head>
 <body>
 <canvas id="screen" tabindex="0" aria-label="Гиперион. Горно-литейный комплекс на Марсе"></canvas>
+<div id="loading"><div id="caption" role="status">Загрузка<span>...</span></div></div>
+<div id="helios" aria-hidden="true"></div>
 <div id="visor">
- <div id="location">
-  <svg viewBox="0 0 44 39" fill="#ffcc51"><path d="M10 1H24L18 16H4ZM30 1H44L38 16H24ZM6 22H20L14 37H0ZM26 22H40L34 37H20Z"/></svg>
-  <div><small>Марс &nbsp; / &nbsp; Горно-литейный комплекс</small><div id="zone">Коридор КД-МО</div></div>
- </div>
- <div id="meta"><b>Esc / P</b> Управление</div>
- <div id="cross"><i style="--deg:90deg"></i><i style="--deg:180deg"></i><i style="--deg:270deg"></i><i style="--deg:0deg"></i></div>
- <div id="vitals">
-  <svg viewBox="0 0 46 82" fill="#ffcf6b" stroke="#392a14" stroke-width=".92">
-   <path d="M16 5L19 1H27L30 5V12L26 15H20L16 12ZM12 18L19 15H27L34 18L35 28L29 37H17L11 28ZM8 16L12 17L10 28L5 31L2 27ZM38 16L34 17L36 28L41 31L44 27ZM3 32L10 31L7 46L1 48ZM43 32L36 31L39 46L45 48ZM15 38H31L32 44L25 49H21L14 44ZM14 46L22 50L20 63L12 61ZM32 46L24 50L26 63L34 61ZM12 63L20 65L17 78L11 81H8ZM34 63L26 65L29 78L35 81H38Z"/>
-   <path fill="#293238" d="M17 6H29V10H17ZM18 29H28L30 35H16Z"/><circle cx="23" cy="8" r="2" fill="#ed572b"/>
+ <div id="optics">
+  <svg id="reticle" viewBox="-600 -500 1200 1000" preserveAspectRatio="none" aria-hidden="true">
+   <defs>
+    <linearGradient id="arcFade" x1="0" y1="0" x2="0" y2="1">
+     <stop stop-color="#ff303c" stop-opacity="0"/><stop offset=".12" stop-color="#f82533"/>
+     <stop offset=".88" stop-color="#f82533"/><stop offset="1" stop-color="#ff303c" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pointerGold">
+     <stop stop-color="#ffb51c"/><stop offset=".72" stop-color="#fff347"/><stop offset="1" stop-color="#fff8ae"/>
+    </linearGradient>
+    <g id="arc">
+     <path d="M-358-403 A539 539 0 0 0-358 403" stroke="url(#arcFade)" stroke-width="2" fill="none"/>
+     <path d="M-386-394l16 16M-414-361l8 7M-534-137l12 3M-544-92l7 1M-549-46l7 .5M-549 46l7-.5M-544 92l7-1M-534 137l12-3M-414 361l8-7M-386 394l16-16"
+       stroke="#ff4b48" stroke-width="2" opacity=".87"/>
+     <path d="M-576-15Q-578-15-578-12V12Q-578 15-576 15L-496 1Q-492 0-496-1Z" fill="url(#pointerGold)"/>
+     <path d="M-585-13V13" stroke="#ffcd36" stroke-width="3"/>
+    </g>
+   </defs>
+   <use href="#arc"/><use href="#arc" transform="scale(-1 1)"/>
   </svg>
-  <div>
-   <div class="line"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 1H11V5H15V11H11V15H5V11H1V5H5Z"/></svg><div class="bar"></div>100</div>
-   <div class="line"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2L8 0L15 2V8L13 12L8 16L3 12L1 8Z"/></svg><div class="bar"></div>100</div>
-   <small id="seal">Герметично</small>
+  <div id="readout">
+   <div><span>Гибридный режим</span> <b id="ir"></b></div>
+   <div><span>Приближение</span> <b id="power">1×</b></div>
   </div>
  </div>
- <div id="badge" hidden></div>
+ <div id="cross"><i style="--deg:90deg"></i><i style="--deg:180deg"></i><i style="--deg:270deg"></i><i style="--deg:0deg"></i></div>
+ <div id="vitals">
+  <div class="line">
+   <svg viewBox="0 0 30 30" fill="currentColor"><path d="M10 1H20V10H29V20H20V29H10V20H1V10H10Z"/></svg>
+   <div class="bar"><i></i></div>
+  </div>
+  <div class="line">
+   <svg viewBox="0 0 30 30" fill="currentColor"><path d="M1 2H29Q28 21 15 29Q2 21 1 2Z"/><path fill="#dbf3ff" d="M4 4Q6 20 15 26Q8 17 7 4Z"/></svg>
+   <div class="bar"><i></i></div>
+  </div>
+  <small id="seal" hidden></small><small id="badge" hidden></small>
+ </div>
  <div id="ammo">
-  <div class="count"><b id="mag">45</b><span>/ 45</span></div>
-  <div id="track"><div id="ammoLine"></div></div>
-  <div><b>РПК-29</b><small id="auto">Автомат</small></div>
+  <div class="count"><b id="mag">45</b><b>45</b></div>
+  <svg class="rifle" viewBox="0 0 170 50" fill="currentColor" aria-label="РПК-29">
+   <path fill-rule="evenodd" d="M2 14h12v1h13v-6h3v6h23v-3h23v-2h5v-2h-5V3h22v5h-5v2h4v2h14v3h13l5 3h36v23h-9l-27-10-15-2 6 17h-8l-6-14H92l-2-6H77Q74 36 64 48L52 40Q60 32 60 26H36v-2H22v-2h8v-3H14v1H2ZM95 25l1 5h9l-2-5ZM41 16h3v2h-3Zm6 0h3v2h-3Zm6 0h3v2h-3Z"/>
+  </svg>
+  <div class="selection">
+   <svg viewBox="0 0 35 26" fill="currentColor"><path id="round" d="M1 25V10l2-3 1-6h1l1 6 2 3v15ZM1 22H8" /><use href="#round" x="12"/><use href="#round" x="24"/></svg>
+   <span id="auto"></span>
+   <div id="track"><div id="ammoLine"></div></div>
+  </div>
  </div>
  <div id="prompt" hidden></div>
 </div>
-<div id="start"><button id="begin"><svg viewBox="0 0 18 25" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="16" height="23" rx="8"/><path d="M9 1V11H1"/><path fill="currentColor" d="M3 9V7Q4 3 7 3V9Z"/></svg>Войти в комплекс</button></div>
 <div id="menu" hidden>
  <section class="panel">
-  <header><span>Гиперион &nbsp; / &nbsp; БИСТ-1ОГП</span><span>Пауза</span></header>
+  <header><span>Гиперион &nbsp; / &nbsp; БИСТ-1ОГП</span><span id="zone"></span><span>Пауза</span></header>
   <div class="menu-title">
    <h1>Управление</h1>
    <div class="languages"><span id="language-title">Язык</span>
@@ -53,10 +80,11 @@
    <div>Приседание <kbd>C / Ctrl</kbd></div><div>Прицел и одиночные <kbd>Удерж. ПКМ</kbd></div>
    <div>Прыжок <kbd>Пробел</kbd></div><div>Смена магазина <kbd>R</kbd></div>
    <div>Дверь / панель шлюза <kbd>E</kbd></div><div>Забрало <kbd>B</kbd></div>
-   <div>Смена камеры <kbd>V</kbd></div><div>Сменить мимику <kbd>T</kbd></div>
+   <div>Гибридный ИК <kbd>T</kbd></div><div>Приближение ×4 <kbd>Удерж. Z</kbd></div>
+   <div>Смена камеры <kbd>V</kbd></div><div>Сменить мимику <kbd>Y</kbd></div>
    <div>Реакция на попадание <kbd>H</kbd></div><div>Моргание <kbd>G</kbd></div>
   </div>
-  <p>С прицелом доступен только шаг. Для осмотра бойца со стороны зажми Alt и двигай мышью. Колесо меняет расстояние до камеры. Повторное нажатие V возвращает вид от первого лица.</p>
+  <p><span>Для ИК и приближения опусти забрало. Приближение работает только от первого лица.</span> <span>С прицелом доступен только шаг. Для осмотра бойца со стороны зажми Alt и двигай мышью. Колесо меняет расстояние до камеры. Повторное нажатие V возвращает вид от первого лица.</span></p>
   <div class="settings">
    <label>Чувствительность <input id="sens" type="range" min="2" max="24" value="9"></label>
    <label>Звук <button id="sounds">Включён</button></label>
@@ -71,33 +99,37 @@
   <footer><button id="go">Продолжить</button><button id="reset">Вернуться на старт</button></footer>
  </section>
 </div>
-<div id="loading">Загрузка комплекса…</div>
+
 
 <script type="importmap">
 {
   "imports": {
-    "./src/core/samples.js": "./src/core/samples.js?v=reload1",
+    "./src/player/optics.js": "./src/player/optics.js?v=optic1",
+    "./src/ui/boot.js": "./src/ui/boot.js?v=optic1",
+    "./src/core/state.js": "./src/core/state.js?v=optic1",
+    "./src/rendering/vision.js": "./src/rendering/vision.js?v=optic1",
+    "./src/core/samples.js": "./src/core/samples.js?v=optic1",
     "./src/levels/atmosphere.js": "./src/levels/atmosphere.js?v=slab1",
     "./src/weapons/rpk29.js": "./src/weapons/rpk29.js?v=sound1",
-    "./src/core/reset.js": "./src/core/reset.js?v=sound1",
+    "./src/core/reset.js": "./src/core/reset.js?v=optic1",
     "./src/core/audio.js": "./src/core/audio.js?v=reload1",
     "./src/core/math.js": "./src/core/math.js?v=bridge5",
     "./src/levels/layout.js": "./src/levels/layout.js?v=slab1",
     "./src/levels/doors.js": "./src/levels/doors.js?v=slab1",
-    "./src/rendering/scene.js": "./src/rendering/scene.js?v=roof1",
+    "./src/rendering/scene.js": "./src/rendering/scene.js?v=optic1",
     "./src/rendering/bridge.js": "./src/rendering/bridge.js?v=span1",
     "./src/rendering/visibility.js": "./src/rendering/visibility.js?v=span1",
-    "./src/core/game.js": "./src/core/game.js?v=slab1",
+    "./src/core/game.js": "./src/core/game.js?v=optic1",
     "./src/levels/sg1.js": "./src/levels/sg1.js?v=reload1",
     "./src/physics/kinematics.js": "./src/physics/kinematics.js?v=bridge5",
     "./src/physics/movement.js": "./src/physics/movement.js?v=slab1",
 
-    "./src/ui/language.js": "./src/ui/language.js?v=slab1",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=slab1",
-    "./src/player/input.js": "./src/player/input.js?v=sound1",
+    "./src/ui/language.js": "./src/ui/language.js?v=optic1",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=optic1",
+    "./src/player/input.js": "./src/player/input.js?v=optic1",
     "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=bridge5"
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=sound1"></script>
+<script type="module" src="./src/main.js?v=optic1"></script>
 </body></html>

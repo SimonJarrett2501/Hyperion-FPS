@@ -6,12 +6,13 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | Path | Responsibility |
 | --- | --- |
 | src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
-| src/player/ | Input and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
+| src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
-| src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for the double image |
-| src/ui/ | HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
+| src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for visor optics and hypoxia |
+| src/ui/ | boot.js for loading and reveal, HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
+| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure |
 | assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |
@@ -30,3 +31,6 @@ Levels use a descending ramp from Z 30.5 to 56.5 and a flat hall after it. The t
 `rendering/bridge.js` continues the northern deck visually beyond Z −92 m. One small mesh covers two 12.79 m bays with alternating braces. WebGL instances it ten times, then blends the distant spans into the same view-dependent panorama as the sky. Only the renderer uses this geometry. Visibility checks include the sightline through the glazed airlock doors. `rendering/visibility.js` bounds the static opaque mesh in blocks at load time and merges adjacent visible ranges for drawing.
 
 Atmosphere time advances with simulation ticks. The controller waits for closed leaves before timing pressure changes. The exterior and depressurized chamber share one exposure state. The postprocess uses a single framebuffer copy only during exposure and visual recovery. HUD text remains outside this pass.
+
+
+The first-person lens pass reads the animated visor position from `live.visor`. It blurs the periphery with mip levels from the current frame. Hybrid IR adds scan interference and a thermal palette. Each entry in `game.enemies` supplies a decoded model, a world transform and the pose and world arrays from `poseAt`. The character shader raises the visible surface temperature before the palette pass. Normal depth testing keeps walls opaque.

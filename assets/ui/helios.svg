@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1374 1480" width="687" height="740" role="img" aria-labelledby="title desc" color="#78b9fa" fill="currentColor">
+<title id="title">Гелиос — развёртка эмблемы</title>
+<desc id="desc">Эмблема разворачивается в антропоморфный силуэт посредством параллельных переносов и поворотов отдельных жёстких деталей, затем складывается обратно.</desc>
+<g id="right-upper-arm" transform="translate(958 488)">
+<animateTransform attributeName="transform" type="translate" values="958 488;958 488;956 301;956 301;958 488;958 488" keyTimes="0;0.10476;0.37619;0.59524;0.86667;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-55;-55;0;0" keyTimes="0;0.10476;0.37619;0.59524;0.86667;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-33" y="-54" width="66" height="293"/></g></g>
+<g id="right-hand" transform="translate(854 488)">
+<animateTransform attributeName="transform" type="translate" values="854 488;854 488;1215 471;1215 471;854 488;854 488" keyTimes="0;0.14286;0.39524;0.57619;0.82857;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-70;-70;0;0" keyTimes="0;0.14286;0.39524;0.57619;0.82857;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-40" y="-54" width="80" height="107"/></g></g>
+<g id="right-chest" transform="translate(854 878)">
+<animateTransform attributeName="transform" type="translate" values="854 878;854 878;807.6 504.3;807.6 504.3;854 878;854 878" keyTimes="0;0.15714;0.37619;0.59524;0.81429;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;9;9;0;0" keyTimes="0;0.15714;0.37619;0.59524;0.81429;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-40" y="-303" width="80" height="341"/></g></g>
+<g id="right-abdomen" transform="translate(958 933)">
+<animateTransform attributeName="transform" type="translate" values="958 933;958 933;732 537;732 537;958 933;958 933" keyTimes="0;0.19524;0.38095;0.59048;0.77619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><rect x="-33" y="-174" width="66" height="347"/></g></g>
+<g id="right-thigh" transform="translate(854 980)">
+<animateTransform attributeName="transform" type="translate" values="854 980;854 980;778.3 776.8;778.3 776.8;854 980;854 980" keyTimes="0;0.10952;0.34286;0.62857;0.8619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-16;-16;0;0" keyTimes="0;0.10952;0.34286;0.62857;0.8619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><path d="M -40,-30 H 38 V 311 H -4 V 33 Z"/></g></g>
+<g id="right-shin" transform="translate(958 1159)">
+<animateTransform attributeName="transform" type="translate" values="958 1159;958 1159;880 1098;880 1098;958 1159;958 1159" keyTimes="0;0.12857;0.34762;0.62381;0.84286;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-6;-6;0;0" keyTimes="0;0.12857;0.34762;0.62381;0.84286;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-33" y="-18" width="66" height="293"/></g></g>
+<g id="right-foot" transform="translate(869 1378.5)">
+<animateTransform attributeName="transform" type="translate" values="869 1378.5;869 1378.5;950 1407;950 1407;869 1378.5;869 1378.5" keyTimes="0;0.15238;0.36667;0.60476;0.81905;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-84;-84;0;0" keyTimes="0;0.15238;0.36667;0.60476;0.81905;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-21" y="-53.5" width="42" height="107"/></g></g>
+<g transform="translate(1374 0) scale(-1 1)" id="left-side">
+<g id="left-upper-arm" transform="translate(958 488)">
+<animateTransform attributeName="transform" type="translate" values="958 488;958 488;956 301;956 301;958 488;958 488" keyTimes="0;0.10476;0.37619;0.59524;0.86667;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-55;-55;0;0" keyTimes="0;0.10476;0.37619;0.59524;0.86667;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-33" y="-54" width="66" height="293"/></g></g>
+<g id="left-hand" transform="translate(854 488)">
+<animateTransform attributeName="transform" type="translate" values="854 488;854 488;1215 471;1215 471;854 488;854 488" keyTimes="0;0.14286;0.39524;0.57619;0.82857;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-70;-70;0;0" keyTimes="0;0.14286;0.39524;0.57619;0.82857;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-40" y="-54" width="80" height="107"/></g></g>
+<g id="left-chest" transform="translate(854 878)">
+<animateTransform attributeName="transform" type="translate" values="854 878;854 878;807.6 504.3;807.6 504.3;854 878;854 878" keyTimes="0;0.15714;0.37619;0.59524;0.81429;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;9;9;0;0" keyTimes="0;0.15714;0.37619;0.59524;0.81429;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-40" y="-303" width="80" height="341"/></g></g>
+<g id="left-abdomen" transform="translate(958 933)">
+<animateTransform attributeName="transform" type="translate" values="958 933;958 933;732 537;732 537;958 933;958 933" keyTimes="0;0.19524;0.38095;0.59048;0.77619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><rect x="-33" y="-174" width="66" height="347"/></g></g>
+<g id="left-thigh" transform="translate(854 980)">
+<animateTransform attributeName="transform" type="translate" values="854 980;854 980;778.3 776.8;778.3 776.8;854 980;854 980" keyTimes="0;0.10952;0.34286;0.62857;0.8619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-16;-16;0;0" keyTimes="0;0.10952;0.34286;0.62857;0.8619;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><path d="M -40,-30 H 38 V 311 H -4 V 33 Z"/></g></g>
+<g id="left-shin" transform="translate(958 1159)">
+<animateTransform attributeName="transform" type="translate" values="958 1159;958 1159;880 1098;880 1098;958 1159;958 1159" keyTimes="0;0.12857;0.34762;0.62381;0.84286;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-6;-6;0;0" keyTimes="0;0.12857;0.34762;0.62381;0.84286;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-33" y="-18" width="66" height="293"/></g></g>
+<g id="left-foot" transform="translate(869 1378.5)">
+<animateTransform attributeName="transform" type="translate" values="869 1378.5;869 1378.5;950 1407;950 1407;869 1378.5;869 1378.5" keyTimes="0;0.15238;0.36667;0.60476;0.81905;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><animateTransform attributeName="transform" type="rotate" values="0;0;-84;-84;0;0" keyTimes="0;0.15238;0.36667;0.60476;0.81905;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/><rect x="-21" y="-53.5" width="42" height="107"/></g></g>
+</g>
+<g id="head" transform="translate(687 1060)">
+<animateTransform attributeName="transform" type="translate" values="687 1060;687 1060;687 155;687 155;687 1060;687 1060" keyTimes="0;0.07143;0.24286;0.72857;0.9;1" keySplines="0 0 1 1;.35 0 .2 1;0 0 1 1;.35 0 .2 1;0 0 1 1" calcMode="spline" dur="10.5s" repeatCount="indefinite"/>
+<g transform="rotate(0)"><circle r="93" fill="none" stroke="currentColor" stroke-width="26"/><circle r="46"/></g></g>
+</svg>

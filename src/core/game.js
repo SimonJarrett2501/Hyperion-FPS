@@ -1,9 +1,10 @@
+import { resetZoom, sampleZoom } from '../player/optics.js';
 import { resetLevel } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { contact, soundOn } from './audio.js';
+import { contact, soundOn, stopEffects } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { msg, ui } from '../ui/hud.js';
@@ -65,6 +66,7 @@ function loop(t) {
   let dt = Math.max(0, Math.min(0.16, (t - game.last) * 0.001));
   game.last = t;
   if (game.active) {
+    game.magnification = sampleZoom(game, t);
     while (dt > 0.0167) {
       tick(0.0167);
       dt -= 0.0167;
@@ -89,17 +91,22 @@ function loop(t) {
   }
   requestAnimationFrame(loop);
 }
-function start() {
+function start(automatic = false) {
   if (!game.model) return;
   game.first = false;
   game.active = true;
   game.paused = false;
   game.redraw = true;
-  game.freeMouse = false;
+  game.last = performance.now();
+  game.freeMouse = !game.lock;
   $('menu').hidden = true;
-  $('start').hidden = true;
   cv.focus();
+  if (automatic !== true) capture();
+}
+function capture() {
   soundOn();
+  if (game.lock) return;
+  game.freeMouse = false;
   try {
     if (cv.requestPointerLock)
       cv.requestPointerLock()?.catch(() => {
@@ -116,10 +123,13 @@ function pause() {
   game.paused = true;
   game.redraw = true;
   game.keys = {};
+  stopEffects('zoom-in');
+  stopEffects('zoom-out');
+  resetZoom(game);
   release();
   $('menu').hidden = false;
   if (game.audio) game.audio.suspend();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
-export { loop, start, pause };
+export { loop, start, pause, capture };

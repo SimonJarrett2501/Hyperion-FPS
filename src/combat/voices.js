@@ -22,6 +22,7 @@ export function newVoices(count) {
       previous: '',
     })),
     phase: 'idle',
+    ambushCalled: false,
     next: 0,
     pair: false,
     previous: '',
@@ -63,16 +64,21 @@ export function updateVoices(g, io) {
   if (!audible) return;
   if (phase !== v.phase) {
     // Switch banks without cutting a sentence or queuing stale replies.
+    const wasWaiting = v.phase === 'ambush';
     v.phase = phase;
     v.next = now + 0.18;
     v.pair = false;
-    for (const a of v.actors) a.due = now;
+    for (const a of v.actors) {
+      // Skip missed patrol lines after a silent ambush, retaining active cooldowns.
+      if (wasWaiting && now - a.last >= 10) a.last = -Infinity;
+      a.due = now;
+    }
   }
   if (v.speech) {
     v.next = Math.max(v.next, v.speech.end + 0.12);
     return;
   }
-  if (now < v.next) return;
+  if (now < v.next || (phase === 'ambush' && v.ambushCalled)) return;
   const team = g.enemies.filter((e) => !e.dead && e.mode !== 'drop');
   if (!team.length) return;
   const actor = (e) => v.actors[e.id];
@@ -86,6 +92,18 @@ export function updateVoices(g, io) {
     .sort((a, b) => g.clips[a].duration - g.clips[b].duration);
   if (!keys.length) return;
   if (now < a.last + 10) return;
+  // A single order for the whole squad, chosen uniformly. Never let the
+  // periodic chatter scheduler favour short clips or send a second reply.
+  if (phase === 'ambush') {
+    const line = pick(keys);
+    v.speech = io.voice(e, line, a.rate);
+    if (v.speech) {
+      v.ambushCalled = true;
+      a.last = now;
+      a.previous = v.previous = line;
+    }
+    return;
+  }
   const duration = (k) => g.clips[k].duration / a.rate;
   // After this line the shortest two recordings can alternate without
   // repetition. Budget for those starts, including a small frame margin.

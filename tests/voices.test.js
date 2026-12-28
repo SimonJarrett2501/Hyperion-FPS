@@ -43,10 +43,10 @@ function squad() {
   };
   return { g, log, at };
 }
-test('alternating lines, personal pitches and 10–25 s intervals through patrol, concealment and attack', () => {
+test('alternating lines, personal pitches and 10–25 s intervals during patrol and combat', () => {
   const { g, log, at } = squad();
-  for (let i = 0; i < 10800; i++) {
-    g.deployment.phase = ['idle', 'ambush', 'attack'][Math.floor(i / 3600)];
+  for (let i = 0; i < 7200; i++) {
+    g.deployment.phase = ['idle', 'attack'][Math.floor(i / 3600)];
     at(i / 30);
   }
   const last = new Map();
@@ -67,8 +67,7 @@ test('alternating lines, personal pitches and 10–25 s intervals through patrol
     last.set(a, call);
   }
   assert.equal(new Set([...last.values()].map((c) => c.rate)).size, 6);
-  for (const phase of ['idle', 'ambush', 'attack'])
-    assert.ok(log.some((c) => lines[phase].includes(c.key)));
+  for (const phase of ['idle', 'attack']) assert.ok(log.some((c) => lines[phase].includes(c.key)));
 });
 test('a death can interrupt the fallen speaker and overlap only one other voice', () => {
   const { g, log, at } = squad();
@@ -90,4 +89,32 @@ test('a death can interrupt the fallen speaker and overlap only one other voice'
   g.player.z = 24;
   at(5.04);
   assert.ok(log.every((c) => c.stopped));
+});
+
+test('one ambush call for the whole squad, silence until attack, rearmed by a new level', () => {
+  const { g, log, at } = squad();
+  at(5);
+  g.deployment.phase = 'ambush';
+  at(5.1);
+  assert.equal(log.length, 1); // idle line still playing
+  for (let i = 6; i < 132; i++) at(i);
+  assert.equal(log.length, 2);
+  assert.ok(lines.ambush.includes(log[1].key));
+  assert.ok(log[1].t > log[0].end);
+  g.player.z = 24;
+  at(132);
+  g.player.z = 60;
+  at(133);
+  assert.equal(log.length, 2);
+  g.deployment.phase = 'attack';
+  at(134);
+  at(135);
+  assert.ok(lines.attack.includes(log[2].key));
+  g.voices = newVoices(6);
+  g.deployment.phase = 'ambush';
+  at(145);
+  at(146);
+  at(180);
+  assert.equal(log.length, 4);
+  assert.ok(lines.ambush.includes(log[3].key));
 });

@@ -1,3 +1,4 @@
+import { animate } from '../src/combat/rig.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -176,4 +177,33 @@ test('patrol checks view, cover and stance, then holds six posts until the 8 m s
   tick(1);
   assert.equal(g.deployment.phase, 'attack');
   assert.ok(g.enemies.every((e) => e.mode === 'rush'));
+});
+
+test('a rifle against the wall and a rolling casualty do not launch on short frame remainders', () => {
+  const g = scene();
+  advance(g, 0.55);
+  for (const pose of [
+    { z: 87.3, pitch: 0.4, rollProgress: 0 },
+    { z: 70, pitch: 0, rollProgress: 0.55 },
+  ]) {
+    const e = structuredClone(g.enemies[0]);
+    Object.assign(e, { x: 0, y: ground, yaw: 0, vx: 0, vy: 0, vz: 0, duck: 0.35, ...pose });
+    animate(e);
+    const top = e.points.pelvis[1];
+    collapse(e, [0, 0.1, -0.995], 'neck');
+    for (let i = 0; i < 300 && !e.physics.asleep; i++) {
+      for (const dt of [0.00012, 0.0167, 0.0167]) {
+        simulate(e, g.arena, dt);
+        assert.ok(e.points.pelvis[1] < top + 0.2);
+        for (const velocity of Object.values(e.physics.velocity)) {
+          assert.ok(velocity[1] < 0.7 && Math.hypot(...velocity) < 5);
+        }
+      }
+    }
+    assert.ok(e.physics.asleep);
+    assert.ok(e.points.gun[1] < ground + 0.25);
+    const settled = structuredClone(e.points);
+    simulate(e, g.arena, 1 / 60);
+    assert.deepEqual(e.points, settled);
+  }
 });

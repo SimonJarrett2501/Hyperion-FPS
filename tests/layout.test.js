@@ -99,3 +99,22 @@ test('kitchen worktop reaches the backsplash and the tap has a continuous metal 
     }
   }
 });
+
+test('both trucks have complete headlamp support tubes on each side', () => {
+  const bytes = gunzipSync(read('maps/sg1.mesh.bin'));
+  const mesh = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  for (const [x, z] of level.cars) {
+    for (const sign of [-1, 1]) {
+      const sides = new Map();
+      for (let i = 0; i < level.batches[0][3] * 14; i += 42) {
+        if (Math.abs(mesh[i] - x - 3.766) > 0.04 || Math.abs(mesh[i + 1] - 1.326) > 0.04) continue;
+        const ends = [0, 14, 28].map((j) => (mesh[i + j + 2] - z) * sign);
+        if (Math.min(...ends) < 0.5 || Math.max(...ends) > 0.95 || Math.abs(Math.max(...ends) - Math.min(...ends) - 0.425) > 0.001) continue;
+        const face = Math.round(Math.atan2(mesh[i + 4], mesh[i + 3]) * 8 / Math.PI - 0.5);
+        sides.set(face, (sides.get(face) || 0) + 1);
+      }
+      assert.equal(sides.size, 16);
+      for (const count of sides.values()) assert.equal(count, 2);
+    }
+  }
+});

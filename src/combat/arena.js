@@ -2,6 +2,9 @@ import { clamp } from '../core/math.js';
 import { rampHeight } from '../levels/layout.js';
 
 export const ground = rampHeight(58);
+// The road continues behind a closed gate. Only the ramp and the hall have
+// a sight line into the warehouse. Detailed visibility still uses scene rays.
+export const onApproach = (p) => p.z >= 26.9 && (p.z > 30.55 || p.x < 5.45);
 const clearance = 0.43;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function local(b, p) {
@@ -135,6 +138,54 @@ export function warehouse(cargo) {
       if (path.length) return { ...choice, path };
     }
   }
+  // Pick distinct positions on both flanks, close to the aisle, wide and deep.
+  // Evaluate concealment from the sighting and a firing lane toward the entrance.
+  function ambush(target, eyeY, count) {
+    const approach = target.z < 58 ? { x: clamp(target.x, -4, 4), z: 58.6 } : target;
+    const covered = new Set(nodes.filter((p) => concealed(p, target, eyeY)));
+    const sight = new Set(nodes.filter((p) => !concealed(p, approach, ground + 1.6)));
+    const options = nodes
+      .map((hide, i) => {
+        const peek = graph[i]
+          .filter((q) => sight.has(q))
+          .sort((a, b) => distance(hide, a) - distance(hide, b))[0];
+        return { hide, peek };
+      })
+      .filter((p) => covered.has(p.hide));
+    const posts = [];
+    for (let i = 0; i < count && options.length; i++) {
+      const wing = i % 2 ? 1 : -1;
+      const anchor = { x: wing * [7, 18, 8][(i >> 1) % 3], z: [65, 71, 81][(i >> 1) % 3] };
+      const score = ({ hide, peek }) =>
+        distance(hide, anchor) +
+        (peek ? Math.min(9, distance(hide, peek) * 0.65) : 10) +
+        (sight.has(hide) ? 6 : 0) +
+        (posts.some((p) => distance(hide, p.hide) < 5) ? 30 : 0);
+      options.sort((a, b) => score(a) - score(b));
+      const post = options.shift();
+      // Keep the nearest hiding place. Reuse its firing lane only if no
+      // alternative corner on the same side of the crate is reachable.
+      if (post.peek && posts.some((p) => p.peek === post.peek)) {
+        const choices = graph[nodes.indexOf(post.hide)].filter(
+          (q) => sight.has(q) && posts.every((p) => !p.peek || distance(p.peek, q) > 0.8),
+        );
+        choices.sort((a, b) => distance(a, post.hide) - distance(b, post.hide));
+        if (choices.length) post.peek = choices[0];
+      }
+      posts.push(post);
+    }
+    return posts;
+  }
+  function byWall(p) {
+    if (p.z < 58) return p.x < -3.95 || p.x > 4.35;
+    const side = Math.min(25, 22.5 + Math.min(p.z - 58, 88 - p.z));
+    return (
+      side - Math.abs(p.x) < 1.1 ||
+      p.z > 86.9 ||
+      (p.z < 59.1 && Math.abs(p.x) > 6.5) ||
+      !clear(p, p, 1.05)
+    );
+  }
   // Keep feet, ragdoll particles and rifles on the accessible side of walls.
   function confine(p, r) {
     p.z = clamp(p.z, 58.12 + r, 87.8 - r);
@@ -162,5 +213,5 @@ export function warehouse(cargo) {
     }
     return ground;
   }
-  return { free, clear, route, wander, cover, confine, concealed, surface, nodes };
+  return { free, clear, route, wander, cover, ambush, byWall, confine, concealed, surface, nodes };
 }

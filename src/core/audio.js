@@ -132,6 +132,44 @@ function noise(k, volume = 1) {
     node.start(now, hits[index], length);
   } else node.start(0, offset);
 }
+// Mono dialogue follows the actor and the camera independently of gunfire.
+export function voice(actor, key, rate) {
+  const ctx = game.audio;
+  const node = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  const pan = ctx.createStereoPanner();
+  node.buffer = game.clips[key];
+  node.playbackRate.value = rate;
+  node.key = key;
+  node.connect(gain).connect(pan).connect(ctx.destination);
+  const playback = {
+    actor,
+    end: ctx.currentTime + node.buffer.duration / rate,
+    get stopped() {
+      return !active.has(node);
+    },
+    stop() {
+      if (active.delete(node)) node.stop();
+    },
+    follow() {
+      const origin = actor.points.skull;
+      const dx = origin[0] - game.player.x,
+        dz = origin[2] - game.player.z;
+      const distance = Math.max(1, Math.hypot(dx, dz, origin[1] - game.altitude - 1.6));
+      const yaw = game.yaw + (game.third ? game.orbit : 0);
+      const side = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / distance;
+      const level = Math.min(1, 13 / distance) * Math.min(1, (game.player.z - 26.9) / 5);
+      gain.gain.setTargetAtTime(Math.max(0, level), ctx.currentTime, 0.035);
+      pan.pan.setTargetAtTime(0.86 * side, ctx.currentTime, 0.035);
+    },
+  };
+  node.onended = () => active.delete(node);
+  active.add(node);
+  gain.gain.value = 0;
+  playback.follow();
+  node.start();
+  return playback;
+}
 function cue(list, a, b) {
   for (let [t, name] of list || []) if (a < t && t <= b) noise(name);
 }

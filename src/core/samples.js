@@ -1,3 +1,4 @@
+import { lines } from '../combat/voices.js';
 import { inBay } from '../levels/layout.js';
 
 // Gain, leading silence in seconds, optional per-contact offsets and duration.
@@ -6,6 +7,7 @@ export const samples = {
   'rifle-taking-on': [0.26, 0],
   'rifle-putting-back': [0.34, 0],
   'magazine-drop': [0.24, 0.2],
+  ...Object.fromEntries(Object.values(lines).flat().map(key=>[key,[1,0]])),
   'delta-shot': [3.1, 0],
   'rpk-shot': [1.128, 0],
   'aiming-on': [1.95, 0.175],

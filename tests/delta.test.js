@@ -56,11 +56,9 @@ test('nearest capsule wins up to the scenery distance', () => {
   assert.equal(trace(zones, [0, 1, 0], [0, 0, 1], 4), null);
 });
 
-test('deployment starts at booth on entry, clears rail, rolls and stays in warehouse until reset', () => {
+test('deployment starts at level reset, clears rail, rolls and patrols without player entry', () => {
   const g = scene();
-  advance(g, 1);
-  assert.equal(g.enemies.length, 0);
-  g.player.z = 59;
+  g.player.z = 24.75;
   advance(g, 0.5);
   const first = g.enemies[0];
   assert.equal(first.hp, 25);
@@ -69,8 +67,8 @@ test('deployment starts at booth on entry, clears rail, rolls and stays in wareh
   assert.ok(first.y > 5.3 && first.z < 86.7);
   advance(g, 2.32);
   assert.ok(first.rollProgress > 0 && first.rollProgress < 1);
-  g.player.z = 57;
   advance(g, 8);
+  assert.equal(g.deployment.phase, 'idle');
   assert.equal(g.enemies.length, 6);
   assert.ok(
     g.enemies.every((e) => e.y === ground && e.z > 58 && e.z < 88 && e.pose.every(Number.isFinite)),
@@ -81,6 +79,9 @@ test('deployment starts at booth on entry, clears rail, rolls and stays in wareh
   restartBattle(g);
   assert.equal(g.enemies.length, 0);
   assert.equal(g.vitals.health, 100);
+  g.player.z = 24.75;
+  advance(g, 0.52);
+  assert.equal(g.enemies[0].mode, 'drop');
 });
 
 test('ambush route has concealed endpoint and connected peek position', () => {
@@ -103,6 +104,8 @@ test('RPK stops at cover and kills on an unobstructed helmet hit', () => {
   assert.equal(e.hp, 25);
   assert.ok(rpkHit(g, o, d, 60) && e.dead);
   assert.equal(rpkHit(g, o, d, 60), false);
+  advance(g, 0.05);
+  assert.equal(g.deployment.phase, 'attack');
 });
 
 test('midair ragdoll and released rifle settle on the actual floor', () => {
@@ -116,4 +119,61 @@ test('midair ragdoll and released rifle settle on the actual floor', () => {
     assert.ok(e.points[key][1] >= ground && e.points[key][1] < ground + 0.5);
   assert.ok(e.physics.asleep);
   assert.ok(e.pose.every(Number.isFinite));
+});
+
+test('patrol checks view, cover and stance, then holds six posts until the 8 m signal', () => {
+  const g = scene();
+  g.player.z = 24.75;
+  advance(g, 12);
+  const io = {
+    eyeY: ground + 1.86,
+    ray: () => ({ t: 60 }),
+    sound() {
+      assert.fail('premature shot');
+    },
+  };
+  const tick = (n) => {
+    for (let i = 0; i < n; i++) battleTick(g, 1 / 60, io);
+  };
+  const first = g.enemies[0];
+  // Hold the patrol course steady for a repeatable view-cone check.
+  const patrol = () => {
+    for (const [i, e] of g.enemies.entries()) {
+      Object.assign(e, {
+        x: i - 3,
+        z: 72,
+        yaw: 0,
+        scan: 0,
+        rollProgress: 0,
+        travel: 0,
+        mode: 'run',
+        path: [{ x: i - 3, z: 84 }],
+      });
+    }
+  };
+  patrol();
+  Object.assign(g.player, { x: 0, z: 42 });
+  tick(30);
+  assert.equal(g.deployment.phase, 'idle');
+  patrol();
+  Object.assign(g.player, { x: -4.25, z: 55 });
+  g.locomotion = 'duck';
+  Object.assign(first, { yaw: Math.PI, path: [{ x: -3, z: 59 }] });
+  tick(44);
+  assert.equal(g.deployment.phase, 'idle');
+  g.locomotion = 'stand';
+  Object.assign(g.player, { x: 0, z: 41 });
+  tick(14);
+  assert.equal(g.deployment.phase, 'ambush');
+  tick(480);
+  assert.ok(g.enemies.every((e) => e.mode === 'hide' && e.duck > 0.95));
+  assert.equal(new Set(g.enemies.map((e) => e.post.hide)).size, 6);
+  const front = g.enemies.reduce((a, b) => (a.z < b.z ? a : b));
+  Object.assign(g.player, { x: front.x, z: front.z - 8.1 });
+  tick(3);
+  assert.equal(g.deployment.phase, 'ambush');
+  g.player.z += 0.2;
+  tick(1);
+  assert.equal(g.deployment.phase, 'attack');
+  assert.ok(g.enemies.every((e) => e.mode === 'rush'));
 });

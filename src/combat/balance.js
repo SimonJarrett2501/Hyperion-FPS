@@ -7,6 +7,9 @@ export const balance = {
   height: 1.88,
   speed: 5.75,
   spacing: 1.15,
+  // Metres down the ramp, in a low stance, and low alongside cover.
+  sight: { upright: 52, crouched: 23, concealed: 7, halfAngle: (58 * Math.PI) / 180 },
+  attackRange: 8,
   burstInterval: 0.115,
   reaction: 0.75,
   spread: 0.033,

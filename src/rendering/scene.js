@@ -553,7 +553,14 @@ function renderFrame(w, h) {
     mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
     drawMap(begin, count);
   }
-  if (game.player.z>0) for (const e of game.enemies) {
+  // The squad now patrols from level start. Skip the entire group behind
+  // the passage gate, then cull individuals outside the camera frustum.
+  const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : game.enemies.filter(e=>{
+    if (e.dead) return true; // the dropped rifle can lie beyond the body
+    const [x,y,z]=e.points.pelvis;
+    return inView(pv,[x-2,y-2,z-2,x+2,y+2,z+2]);
+  });
+  for (const e of visibleDelta) {
     const p=e.points;
     if(p.pelvis[1]>ground+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;
     const shade=(v,w,d)=>billboard(pv,[v[0],ground+.012,v[2]],[w,0,0],[0,0,d],[.035,.024,.017],3);
@@ -577,7 +584,7 @@ function renderFrame(w, h) {
       0,
     );
   }
-  for(const enemy of game.enemies) {
+  for(const enemy of visibleDelta) {
     if(enemy.flash>0)
       billboard(pv, enemy.muzzle, rt.map(x=>x*.28), up.map(x=>x*.21), [2.3,1.16,.32], 1);
   }
@@ -622,10 +629,10 @@ function renderFrame(w, h) {
   }
   // Use the ordinary depth-tested draw for heat returns. A wall hides the
   // same parts in both channels, and the local weapon is never a heat source.
-  if (game.enemies.length && game.player.z>0) {
+  if (visibleDelta.length) {
     const model=game.deltaModel;
     u1(soldier, 'pulse', 0);
-    for (const enemy of game.enemies) {
+    for (const enemy of visibleDelta) {
       if(dot(dir,diff(enemy.points.pelvis,eye)) < -2.5) continue;
       u1(soldier,'heat', !enemy.dead && hybrid ? 1-step(0,.32,lift) : 0);
       mat4(soldier,'pose[0]',enemy.pose);

@@ -6,7 +6,7 @@ import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { contact, soundOn, stopEffects, noise } from './audio.js';
+import { contact, soundOn, stopEffects, noise, voice } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { msg, ui } from '../ui/hud.js';
@@ -52,7 +52,7 @@ function tick(dt) {
   battleTick(game, dt, {
     eyeY: game.altitude + EYE - .318 * live.crouch,
     visorOpen: live.visor > .5,
-    ray, sound: noise,
+    ray, sound: noise, voice,
     hurt: () => { live.pain = .00001; },
     player: () => zones ??= playerZones(poseAt(game.model,game.mode,game.clock),actorTransform()),
   });

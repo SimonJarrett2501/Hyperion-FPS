@@ -1,9 +1,10 @@
 import { clamp, diff, mixv, norm, step, vadd } from '../core/math.js';
 import { GRAVITY } from '../physics/kinematics.js';
-import { warehouse, ground } from './arena.js';
+import { warehouse, ground, onApproach } from './arena.js';
 import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
 import { category, trace, deltaZones, takeHit, freshVitals } from './damage.js';
+import { newVoices, updateVoices } from './voices.js';
 import { balance } from './balance.js';
 
 const rand = (a, b) => a + (b - a) * Math.random();
@@ -19,10 +20,13 @@ export function initBattle(g, cargo) {
 export function restartBattle(g) {
   g.enemies = [];
   g.vitals = freshVitals();
-  g.deployment = { started: false, clock: 0, sent: 0, slide: 0 };
+  g.deployment = { phase: 'idle', clock: 0, sent: 0, slide: 0, posts: [] };
+  g.voices = newVoices(balance.count);
 }
 function arrive(g, i) {
   const e = {
+    id: i,
+    notice: 0,
     forward: 1,
     lateral: 0,
     x: door.x,
@@ -101,7 +105,110 @@ function deploy(e, dt, arena) {
   e.vz = (e.z - before[1]) / dt;
 }
 
+// Do not acquire a target through a wall, from a map-zone trigger or behind the
+// patrol. A short exposure is sufficient in the open, longer when crouching.
+function spot(e, g, io, eye) {
+  const s = balance.sight;
+  const crouched = g.locomotion === 'duck' && !g.airborne;
+  const range = crouched ? (g.arena.byWall(g.player) ? s.concealed : s.crouched) : s.upright;
+  const d = distance(e, g.player);
+  const inCone = Math.abs(turn(e.yaw, bearing(e, g.player))) < s.halfAngle;
+  if (d > range || !inCone || e.rollProgress || !lineClear(io.ray, e.points.skull, eye)) {
+    e.notice = 0;
+    return false;
+  }
+  e.notice += 0.12;
+  return d < 3 || e.notice >= (crouched ? 0.6 : 0.24);
+}
+function takePost(e, g) {
+  const posts = g.deployment.posts;
+  if (!e.post) {
+    posts.sort((a, b) => distance(a.hide, e) - distance(b.hide, e));
+    e.post = posts.shift();
+  }
+  if (!e.post) return;
+  const path = g.arena.route(e, e.post.hide);
+  if (path.length) run(e, path, 'cover');
+}
+function signalAttack(g) {
+  const dep = g.deployment;
+  dep.phase = 'attack';
+  for (const e of g.enemies) {
+    if (e.dead || e.mode === 'drop') continue;
+    e.seen = 6;
+    e.scan = 0;
+    e.reload = balance.reaction;
+    // Everyone breaks cover on the same tick. No firing until the muzzle
+    // and eye have a clear lane. Off-axis posts move into the aisle.
+    const firing = e.post?.peek;
+    const path = firing ? g.arena.route(e, firing) : [];
+    run(e, path, 'rush');
+  }
+}
+function orders(g, dt, io, eye) {
+  const dep = g.deployment;
+
+  if (dep.phase === 'attack') return;
+  if (dep.hit) {
+    signalAttack(g);
+    return;
+  }
+  if (!onApproach(g.player)) return;
+  const team = g.enemies.filter((e) => !e.dead && e.mode !== 'drop');
+  if (dep.phase === 'idle') {
+    let spotter;
+    for (const e of team) {
+      e.scan -= dt;
+      if (e.scan > 0) continue;
+      e.scan = 0.12;
+      if (spot(e, g, io, eye)) {
+        spotter = e;
+        break;
+      }
+    }
+    if (!spotter) return;
+    dep.phase = 'ambush';
+    dep.sighting = { x: g.player.x, z: g.player.z };
+    dep.posts = g.arena.ambush(g.player, io.eyeY, balance.count);
+    for (const e of team) takePost(e, g);
+  }
+  if (
+    team.some(
+      (e) =>
+        distance(e, g.player) <= balance.attackRange &&
+        (e.mode === 'hide' || lineClear(io.ray, e.points.skull, eye)),
+    )
+  )
+    signalAttack(g);
+}
+
 function plan(e, g, hidden) {
+  if (g.deployment.phase === 'idle') {
+    run(e, g.arena.wander(e), 'run');
+    return;
+  }
+  if (g.deployment.phase === 'ambush') {
+    if (!e.post && !g.deployment.posts.length) {
+      run(e, g.arena.wander(e), 'run');
+      return;
+    }
+    if (e.mode === 'cover' && e.post && distance(e, e.post.hide) < 0.2) e.mode = 'hide';
+    else if (e.mode !== 'hide') takePost(e, g);
+    return;
+  }
+  if (e.mode === 'rush') {
+    if (e.visible) {
+      e.mode = 'aim';
+      e.wait = rand(1, 2);
+    } else {
+      const candidates = g.arena.nodes
+        .filter((q) => !hidden(q))
+        .sort((a, b) => distance(e, a) - distance(e, b));
+      const dest = candidates.find((p) => distance(p, e) > 1);
+      run(e, dest ? g.arena.route(e, dest) : g.arena.wander(e), 'run');
+    }
+    return;
+  }
   const arena = g.arena;
   if (e.mode === 'hide') {
     if (!e.visible && e.wait > 0) return;
@@ -132,7 +239,8 @@ function plan(e, g, hidden) {
 function manoeuvre(e, g, dt, hidden) {
   e.wait -= dt;
   e.rollDelay -= dt;
-  if (e.travel > 8) run(e, [], 'run');
+  if (e.travel > 8 && e.path.length) run(e, [], 'run');
+  if (g.deployment.phase === 'ambush' && !e.post && !e.rollProgress) takePost(e, g);
   if (!e.path.length && !e.rollProgress) plan(e, g, hidden);
   const target = e.path[0];
   if (
@@ -141,7 +249,8 @@ function manoeuvre(e, g, dt, hidden) {
     e.rollDelay <= 0 &&
     distance(e, target) > 4 &&
     e.visible &&
-    e.mode !== 'peek'
+    e.mode !== 'peek' &&
+    e.mode !== 'rush'
   ) {
     e.rollProgress = 0.001;
     e.rollDelay = rand(3, 6);
@@ -151,7 +260,12 @@ function manoeuvre(e, g, dt, hidden) {
     e.rollProgress += dt / 0.66;
     if (e.rollProgress >= 1) e.rollProgress = 0;
   }
-  const face = target && (rolling || !e.visible) ? target : g.player;
+  const face =
+    target && (rolling || !e.visible)
+      ? target
+      : g.deployment.phase === 'ambush'
+        ? g.deployment.sighting
+        : g.player;
   const delta = turn(e.yaw, bearing(e, face));
   e.yaw += clamp(delta, -dt * 9, dt * 9);
   const x = e.x,
@@ -237,9 +351,7 @@ export function battleTick(g, dt, io) {
   v.flash = Math.max(0, v.flash - dt);
   v.hit = Math.max(0, v.hit - dt);
   const dep = g.deployment;
-  const inside = g.player.z >= 58;
-  if (inside) dep.started = true;
-  if (!dep.started || dt < 1e-6) return;
+  if (dt < 1e-6) return;
   dep.clock += dt;
   dep.slide =
     step(0, 0.43, dep.clock) *
@@ -252,6 +364,9 @@ export function battleTick(g, dt, io) {
   if (dep.sent < balance.count && dep.clock >= 0.43 + dep.sent * balance.spacing)
     arrive(g, dep.sent++);
   const eye = [g.player.x, io.eyeY, g.player.z];
+  orders(g, dt, io, eye);
+  updateVoices(g, io);
+  const fighting = dep.phase === 'attack';
   const hidden = (p) => g.arena.concealed(p, g.player, io.eyeY);
   for (const e of g.enemies) {
     if (e.dead) {
@@ -266,19 +381,21 @@ export function battleTick(g, dt, io) {
       animate(e);
       continue;
     }
-    if (!inside) e.seen = 0;
-    e.scan -= dt;
-    if (e.scan <= 0 || !inside) {
-      e.scan = 0.14;
-      e.visible = inside && lineClear(io.ray, e.points.skull, eye);
+    if (fighting) {
+      e.scan -= dt;
+      if (e.scan <= 0) {
+        e.scan = 0.12;
+        e.visible = onApproach(g.player) && lineClear(io.ray, e.points.skull, eye);
+      }
+      e.seen = e.visible ? 6 : Math.max(0, e.seen - dt);
     }
-    e.seen = e.visible ? 6 : Math.max(0, e.seen - dt);
     manoeuvre(e, g, dt, hidden);
     const range = distance(g.player, e);
     const pitch = Math.atan2(eye[1] - 0.4 - (e.y + 1.45 - e.duck * 0.35), range);
-    e.pitch = clamp(pitch, -0.68, 0.93);
+    e.pitch = e.visible ? clamp(pitch, -0.68, 0.93) : 0;
     animate(e);
     if (
+      !fighting ||
       !e.visible ||
       e.rollProgress ||
       e.mode === 'hide' ||
@@ -310,6 +427,7 @@ export function rpkHit(g, origin, dir, limit) {
     }
   }
   if (!target) return false;
+  g.deployment.hit = true;
   target.hp = Math.max(0, target.hp - balance.rpk[category(hit.zone)]);
   target.hurt = 1;
   target.seen = 6;

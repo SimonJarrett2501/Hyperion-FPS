@@ -3,10 +3,8 @@ import { game } from './state.js';
 
 const sr = 44100;
 function makeFX(key) {
-  const gun = key === 'bang',
-    mech = key === 'servo',
-    hit = key === 'floor';
-  let d = gun ? 0.59 : mech ? 0.31 : hit ? 0.26 : 0.155,
+  const gun = key === 'bang';
+  let d = gun ? 0.59 : 0.155,
     out = new Float32Array(Math.round(sr * d)),
     seed = 1739;
   function noise() {
@@ -36,12 +34,8 @@ function makeFX(key) {
       if (t > 0.055) v += (b - a) * 0.47 * exp(-(t - 0.055) * 16);
       if (t > 0.107) v += a * 1.12 * exp(-(t - 0.107) * 12);
       v = 0.72 * Math.tanh(v);
-    } else if (mech) {
-      v =
-        (0.044 * sin(2 * pi * (382 * t + 118 * t * t)) + 0.12 * (b - a) + 0.022 * sin(3791 * t)) *
-        sin((t * pi) / d);
     } else {
-      let f = hit ? 420 : key === 'snap' ? 1245 : 868;
+      const f = 868;
       for (let j of [0, 0.028, 0.076]) {
         let x = t - j;
         if (x < 0) continue;
@@ -57,22 +51,12 @@ function makeFX(key) {
   return out;
 }
 const events = {
-  Draw: [
-    [0.16, 'servo'],
-    [0.49, 'snap'],
-    [0.78, 'tap'],
-    [1.68, 'snap'],
-  ],
-  Stow: [
-    [0.15, 'tap'],
-    [0.9, 'servo'],
-    [1.3, 'snap'],
-    [1.42, 'tap'],
-  ],
+  Draw: [[0.45, 'rifle-taking-on']],
+  Stow: [[1.0, 'rifle-putting-back']],
   Reload: [
     [0.415, 'magazine-detach'],
     [1.21, 'magazine-dispensary'],
-    [1.645, 'floor'],
+    [1.645, 'magazine-drop'],
     [2.66, 'magazine-insert'],
   ],
   Aim: [[0.01, 'aiming-on']],

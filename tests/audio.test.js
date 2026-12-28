@@ -24,6 +24,15 @@ test('audio files are shipped and unused dirt tracks stay out of the preload lis
 });
 
 test('reload samples follow the magazine sequence once each', () => {
-  assert.deepEqual(events.Reload.map(([, name]) => name).filter((name) => name in samples),
-    ['magazine-detach', 'magazine-dispensary', 'magazine-insert']);
+  assert.deepEqual(events.Reload.map(([, name]) => name),
+    ['magazine-detach', 'magazine-dispensary', 'magazine-drop', 'magazine-insert']);
+});
+
+test('drawing and stowing the RPK each play a single recording within the clip', () => {
+  for (const [action, key] of [['Draw', 'rifle-taking-on'], ['Stow', 'rifle-putting-back']]) {
+    assert.equal(events[action].length, 1);
+    const [[time, sound]] = events[action];
+    assert.equal(sound, key);
+    assert.ok(key in samples && time > 0 && time < 1.8);
+  }
 });

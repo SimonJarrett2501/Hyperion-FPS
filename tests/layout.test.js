@@ -118,3 +118,21 @@ test('both trucks have complete headlamp support tubes on each side', () => {
     }
   }
 });
+
+test('both crate displays use local UVs before the shader selects a label atlas cell', () => {
+  const bytes = gunzipSync(read('maps/sg1.mesh.bin'));
+  const mesh = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  const [, , start, count] = level.batches.find(([id]) => id === 101);
+  for (const sign of [-1, 1]) {
+    const u = [], v = [];
+    for (let i = start * 14; i < (start + count) * 14; i += 14) {
+      if (mesh[i + 8] !== 37 || sign * mesh[i + 2] <= 0) continue;
+      u.push(mesh[i + 6]);
+      v.push(mesh[i + 7]);
+    }
+    for (const axis of [u, v]) {
+      assert.ok(Math.min(...axis) >= 0 && Math.min(...axis) < 0.03);
+      assert.ok(Math.max(...axis) <= 1 && Math.max(...axis) > 0.97);
+    }
+  }
+});

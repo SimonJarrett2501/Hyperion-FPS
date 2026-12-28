@@ -5,6 +5,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 
 - Location.blend edits are in both the playable mesh and Hyperion-SG1.glb. The kitchen has a separate baked finish for painted parts and repaired UVs on the worktop and sink. A continuous rear strip meets the backsplash, and all spout segments use the same metal finish.
 - All four SG-1 headlamp mounts have closed sidewalls. The ramp lightmaps no longer include the removed tower wall across the road, stripes and drains.
+- Both end panels on the shared crate mesh use local UVs. Only the shader selects tile 17 of the label atlas.
 - Standalone New-You station preview at `editor/`. The viewer simulates proximity and reconstruction, supports frame stepping and exports five GLB clips. The game shares the same rig and a 0.3 m body lift. The station in the extended vestibule behind spawn opens within 10 m and folds away outside that radius. Death and respawn remain independent.
 - WebGL 2 interior with baked light. Проезд connects КО-МО and КД-МО, the kitchen and rest area, two SG-1 bays and the parts store. The electrical room opens onto КД-МО.
 - Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. The rear door leads to the 4° ramp and container warehouse. The ten prior doors are operable, with two additional doors at the ramp and bridge.

@@ -1,8 +1,8 @@
 export async function resource(path, kind = 'gzip') {
   const url = new URL('../../assets/' + path, import.meta.url);
-  if (path.startsWith('maps/') || path === 'textures/door.jpg') url.search = '?v=sg1cargo4';
+  if (path.startsWith('maps/') || path === 'textures/door.jpg') url.search = '?v=sg1weld5';
   else if (path === 'textures/sg1-light.jpg' || path === 'textures/labels.bin')
-    url.search = '?v=sg1cargo4';
+    url.search = '?v=sg1weld5';
   else if (path === 'models/Legioner-RPK29.glb.bin') url.search = '?v=reload1';
   const res = await fetch(url);
   if (!res.ok) throw new Error(path + ' — HTTP ' + res.status);

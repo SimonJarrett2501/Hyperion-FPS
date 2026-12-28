@@ -105,14 +105,23 @@ test('both trucks have complete headlamp support tubes on each side', () => {
   const mesh = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
   for (const [x, z] of level.cars) {
     for (const sign of [-1, 1]) {
-      const sides = new Map();
+      const sides = new Map(), seams = new Map();
       for (let i = 0; i < level.batches[0][3] * 14; i += 42) {
         if (Math.abs(mesh[i] - x - 3.766) > 0.04 || Math.abs(mesh[i + 1] - 1.326) > 0.04) continue;
         const ends = [0, 14, 28].map((j) => (mesh[i + j + 2] - z) * sign);
         if (Math.min(...ends) < 0.5 || Math.max(...ends) > 0.95 || Math.abs(Math.max(...ends) - Math.min(...ends) - 0.425) > 0.001) continue;
+        const points = [0, 14, 28].map((j) => mesh.subarray(i + j, i + j + 3));
+        points.forEach((a, j) => {
+          const b = points[(j + 1) % 3];
+          if (a[2] === b[2]) return;
+          const key = [a.join(), b.join()].sort().join('|');
+          seams.set(key, (seams.get(key) || 0) + 1);
+        });
         const face = Math.round(Math.atan2(mesh[i + 4], mesh[i + 3]) * 8 / Math.PI - 0.5);
         sides.set(face, (sides.get(face) || 0) + 1);
       }
+      assert.equal(seams.size, 32);
+      for (const count of seams.values()) assert.equal(count, 2);
       assert.equal(sides.size, 16);
       for (const count of sides.values()) assert.equal(count, 2);
     }

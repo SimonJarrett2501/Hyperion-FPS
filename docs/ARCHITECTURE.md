@@ -7,7 +7,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | --- | --- |
 | src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
-| src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, damage.js for hits, rig.js and ragdoll.js for animation and physics |
+| src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js. cargo.js handles oriented crate rims and roof support |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |

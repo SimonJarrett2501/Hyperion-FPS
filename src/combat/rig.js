@@ -58,6 +58,9 @@ export function animate(e) {
   const cycle = e.phase,
     run = e.stride,
     low = e.duck;
+  // Cadence already follows speed. Retain a full walking step at half
+  // speed instead of cutting both reach and cadence in half.
+  const reach = e.patrol ? Math.min(1, run * 1.85) : run;
   const turn = e.rollProgress;
   const tuck = step(0, 0.26, turn) * (1 - step(0.72, 1, turn));
   const bob = run * 0.033 * Math.cos(2 * cycle);
@@ -77,7 +80,7 @@ export function animate(e) {
     tuck,
   );
   const gun = mul(tr(...grip), aim);
-  const height = 0.94 + bob - 0.34 * low - 0.11 * run;
+  const height = 0.94 + bob - 0.34 * low - 0.11 * run - 0.065 * (reach - run);
   for (const [s, k] of sides) {
     const hip = (p[s + 'Hip'] = [k * 0.116, 0, 0]);
     const shoulder = (p[s + 'Shoulder'] = trans(spine, [k * 0.197, 0.536, 0]));
@@ -87,9 +90,9 @@ export function animate(e) {
     const lift = Math.max(0, k * Math.cos(cycle));
     const ankle = (p[s + 'Foot'] = mixv(
       [
-        k * 0.118 + e.lateral * run * 0.091 * swing,
+        k * 0.118 + e.lateral * reach * 0.091 * swing,
         0.104 - height + run * 0.218 * lift,
-        k * 0.093 + run * 0.329 * swing * e.forward - low * (k > 0 ? -0.168 : 0.258),
+        k * 0.093 + reach * 0.329 * swing * e.forward - low * (k > 0 ? -0.168 : 0.258),
       ],
       [k * 0.155, -0.1, 0.235],
       tuck,

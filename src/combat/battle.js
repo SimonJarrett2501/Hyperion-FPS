@@ -239,7 +239,9 @@ function plan(e, g, hidden) {
 function manoeuvre(e, g, dt, hidden) {
   e.wait -= dt;
   e.rollDelay -= dt;
-  if (e.travel > 8 && e.path.length) run(e, [], 'run');
+  const patrol = g.deployment.phase === 'idle' && !e.rollProgress;
+  e.patrol = patrol;
+  if (e.travel > (patrol ? 16 : 8) && e.path.length) run(e, [], 'run');
   if (g.deployment.phase === 'ambush' && !e.post && !e.rollProgress) takePost(e, g);
   if (!e.path.length && !e.rollProgress) plan(e, g, hidden);
   const target = e.path[0];
@@ -275,7 +277,7 @@ function manoeuvre(e, g, dt, hidden) {
     const dir = bearing(e, target);
     const stride = Math.min(
       distance(e, target),
-      dt * balance.speed * (e.mode === 'peek' ? 0.63 : 1),
+      dt * balance.speed * (patrol ? 0.5 : e.mode === 'peek' ? 0.63 : 1),
     );
     e.x += Math.sin(dir) * stride;
     e.z += Math.cos(dir) * stride;

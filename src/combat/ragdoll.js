@@ -1,4 +1,5 @@
 import { vadd, diff, dot, clamp } from '../core/math.js';
+import { selfContact } from './selfContact.js';
 import { ground } from './arena.js';
 import { GRAVITY } from '../physics/kinematics.js';
 import { dress, radius } from './rig.js';
@@ -10,7 +11,8 @@ const rifle = ['gun', 'tip', 'sight', 'stock'];
 const core = ['pelvis', 'neck', 'leftHip', 'rightHip', 'leftShoulder', 'rightShoulder'];
 
 function island(points, keys, weapon) {
-  const links = [];
+  const links = [],
+    unfold = [];
   const length = (a, b) => Math.hypot(...diff(points[a], points[b]));
   function brace(a, b, lo = 0, hi = lo) {
     const d = length(a, b);
@@ -41,18 +43,28 @@ function island(points, keys, weapon) {
           root,
           end,
           Math.max(span - (arm ? 0.16 : 0.24), Math.min(span, reach * 0.48)),
-          Math.max(span, Math.min(reach - 0.006, span + (arm ? 0.2 : 0.25))),
+          Math.max(span, reach - 0.006),
         ]);
       }
       // Restrict shoulder and thigh rotation relative to the torso.
-      brace(s + 'Hip', s + 'Elbow', 0.17, 0.17);
-      brace(s + 'Shoulder', s + 'Knee', 0.21, 0.15);
-      brace('pelvis', s + 'Hand', 0.27, 0.18);
+      links.push([s + 'Hip', s + 'Elbow', 0.26, 0.79]);
+      for (const [joint, span] of [
+        ['Knee', 0.87],
+        ['Foot', 1.27],
+      ]) {
+        const a = s + 'Shoulder',
+          b = s + joint;
+        const d = Math.min(length(a, b), joint === 'Knee' ? 0.66 : 0.77);
+        const limit = [a, b, d, 1.55];
+        links.push(limit);
+        unfold.push({ limit, d, span });
+      }
+      links.push(['pelvis', s + 'Hand', 0.27, 0.99]);
     }
-    brace('leftKnee', 'rightKnee', 0.13, 0.19);
-    brace('leftFoot', 'rightFoot', 0.28, 0.32);
+    links.push(['leftKnee', 'rightKnee', 0.235, 0.525]);
+    links.push(['leftFoot', 'rightFoot', 0.26, 0.72]);
   }
-  return { keys, links, weapon, still: 0, asleep: false };
+  return { keys, links, unfold, weapon, relax: 0, still: 0, asleep: false };
 }
 
 export function collapse(e, direction, bone) {
@@ -88,8 +100,14 @@ function solve(e, arena, part) {
     energy += dot(velocity[k], velocity[k]);
     p[k] = vadd(p[k], velocity[k], step);
   }
+  if (!weapon) {
+    const u = part.relax;
+    for (const { limit, d, span } of part.unfold) limit[2] = d + u * (span - d);
+  }
   const hits = new Set();
   for (let i = 0; i < 8; i++) {
+    if (!weapon && (i === 0 || i === 4))
+      selfContact(p, Math.max(0, 1 - Math.abs(p.pelvis[1] - p.neck[1]) * 1.8) * part.relax);
     for (const [a, b, min, max] of links) {
       const d = diff(p[b], p[a]),
         n = Math.sqrt(dot(d, d));
@@ -132,7 +150,15 @@ function solve(e, arena, part) {
     after += dot(v, v);
     for (let j = 0; j < 3; j++) mean[j] += v[j] / keys.length;
   }
-  const scale = after > energy ? Math.sqrt(energy / after) : 1;
+  // Extra friction once the torso and several limbs are down keeps
+  // small contact corrections from turning into a persistent slide.
+  const supported =
+    !weapon &&
+    part.relax === 1 &&
+    hits.size >= 5 &&
+    Math.abs(p.neck[1] - p.pelvis[1]) < 0.18 &&
+    (hits.has('pelvis') || hits.has('neck'));
+  const scale = (after > energy ? Math.sqrt(energy / after) : 1) * (supported ? 0.75 : 1);
   // Dampen relative motion, leaving the downward motion of the whole
   // skeleton intact. A falling rifle and a grounded torso sleep separately.
   const damping = 1 - Math.exp(-step * (hits.size ? 2.15 : 1.5));
@@ -143,7 +169,26 @@ function solve(e, arena, part) {
     if (hits.has(key)) v[1] = 0;
     peak = Math.max(peak, dot(v, v));
   }
-  part.still = hits.size && peak < 0.0064 ? part.still + step : 0;
+  // If both boots are still supporting an upright torso, buckle at the
+  // knees. A small lateral lean lets gravity carry it clear of the wall.
+  if (!weapon && hits.size && e.physics.age > 0.6 && p.neck[1] - p.pelvis[1] > 0.46) {
+    const side = diff(p.leftShoulder, p.rightShoulder);
+    for (const k of ['neck', 'leftShoulder', 'rightShoulder', 'skull']) {
+      velocity[k][0] += side[0] * step * 3;
+      velocity[k][2] += side[2] * step * 3;
+    }
+  }
+  if (
+    !weapon &&
+    (part.relax ||
+      core.some((k) => hits.has(k)) ||
+      hits.has('skull') ||
+      hits.has('leftElbow') ||
+      hits.has('rightElbow'))
+  ) {
+    part.relax = Math.min(1, part.relax + step * 0.94);
+  }
+  part.still = hits.size && (weapon || part.relax >= 1) && peak < 0.0064 ? part.still + step : 0;
   if (part.still >= 0.22) {
     for (const key of keys) velocity[key].fill(0);
     part.asleep = true;

@@ -6,7 +6,8 @@ import { ground, warehouse } from '../src/combat/arena.js';
 import { initBattle, restartBattle, battleTick, rpkHit } from '../src/combat/battle.js';
 import { freshVitals, takeHit, trace } from '../src/combat/damage.js';
 import { collapse, simulate } from '../src/combat/ragdoll.js';
-import { diff, norm } from '../src/core/math.js';
+import { balance } from '../src/combat/balance.js';
+import { diff, dot, norm } from '../src/core/math.js';
 
 const { cargo } = JSON.parse(readFileSync(new URL('../assets/maps/sg1.json', import.meta.url)));
 function scene() {
@@ -122,6 +123,32 @@ test('midair ragdoll and released rifle settle on the actual floor', () => {
   assert.ok(e.pose.every(Number.isFinite));
 });
 
+test('patrol halves travel and cadence without slowing a combat run', () => {
+  const g = scene();
+  g.player.z = 24;
+  advance(g, 12);
+  const e = g.enemies[0];
+  g.enemies = [e];
+  Object.assign(e, {
+    x: 0,
+    z: 70,
+    yaw: 0,
+    rollProgress: 0,
+    travel: 0,
+    mode: 'run',
+    path: [{ x: 0, z: 84 }],
+  });
+  const start = e.phase;
+  advance(g, 1);
+  const cadence = e.phase - start;
+  assert.ok(Math.abs(e.z - 70 - balance.speed / 2) < 1e-6);
+  const patrolEnd = e.z;
+  g.deployment.phase = 'attack';
+  advance(g, 1);
+  assert.ok(Math.abs(e.z - patrolEnd - balance.speed) < 1e-6);
+  assert.ok(Math.abs(e.phase - start - 3 * cadence) < 1e-6);
+});
+
 test('patrol checks view, cover and stance, then holds six posts until the 8 m signal', () => {
   const g = scene();
   g.player.z = 24.75;
@@ -202,6 +229,14 @@ test('a rifle against the wall and a rolling casualty do not launch on short fra
     }
     assert.ok(e.physics.asleep);
     assert.ok(e.points.gun[1] < ground + 0.25);
+    const p = e.points;
+    const side = norm(diff(p.leftShoulder, p.rightShoulder));
+    for (const joint of ['Knee', 'Foot', 'Elbow', 'Hand']) {
+      assert.ok(dot(diff(p['left' + joint], p['right' + joint]), side) > 0.15, joint);
+    }
+    assert.ok(Math.hypot(...diff(p.neck, p.leftFoot)) > 1.2);
+    assert.ok(Math.hypot(...diff(p.neck, p.rightFoot)) > 1.2);
+    assert.ok(Object.values(e.physics.velocity).every((v) => v.every((n) => n === 0)));
     const settled = structuredClone(e.points);
     simulate(e, g.arena, 1 / 60);
     assert.deepEqual(e.points, settled);

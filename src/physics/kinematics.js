@@ -8,8 +8,7 @@ export const RECOVERY = 0.32;
 const AIR_TURN = Math.PI / 20; // 9°/s at full lateral input
 export const speeds = { duck: 1.43, aim: 2.06, walk: 2.94, run: 6.25 };
 
-export function steer(state, dt, aim, low, cars = []) {
-  const { player, keys, yaw } = state;
+export function wishDirection({ keys, yaw }) {
   const side = +!!keys.KeyD - +!!keys.KeyA;
   const forward = +!!keys.KeyW - +!!keys.KeyS;
   const length = Math.hypot(side, forward);
@@ -17,6 +16,12 @@ export function steer(state, dt, aim, low, cars = []) {
     s = Math.sin(yaw);
   const x = (side * c + forward * s) / Math.max(1, length);
   const z = (side * s - forward * c) / Math.max(1, length);
+  return { x, z, length };
+}
+
+export function steer(state, dt, aim, low, cars = []) {
+  const { player, keys } = state;
+  const { x, z, length } = wishDirection(state);
   const { vx, vz } = player;
 
   if (state.airborne) {

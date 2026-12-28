@@ -16,7 +16,8 @@ import { contact } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { map } from '../levels/sg1.js';
 import { closestPoint } from '../levels/doors.js';
-import { integrateHeight, launch } from './kinematics.js';
+import { cargoSupport, exposedTops, lip, facingLip, bodyRadius } from './cargo.js';
+import { integrateHeight, launch, wishDirection, speeds } from './kinematics.js';
 
 const EYE = 1.89;
 const hop = () => game.altitude;
@@ -45,6 +46,7 @@ function toHull([x, y, z, a], width, height, depth) {
   };
 }
 const cargo = map.cargo.map((p) => toHull(p, 2.9, 2.604, 7.02));
+const tops = exposedTops(cargo);
 const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
 const propHulls = [...cargo, ...barriers];
 function floorY(x, z) {
@@ -77,7 +79,23 @@ function takeOff() {
 }
 function verticalTick(dt) {
   const { x, z } = game.player;
-  const floor = floorY(x, z);
+  let floor = floorY(x, z);
+  if (z > 54) {
+    const edge = cargoSupport(tops, x, z, game.altitude);
+    floor = Math.max(floor, edge);
+    if (game.airborne && game.vertical > 0) {
+      // Transfer weight as soon as the rising bevel meets the boot.
+      if (edge >= game.altitude) game.vertical = 0;
+      else if (Math.hypot(game.player.vx, game.player.vz) < .2) {
+        // A jump from rest against a wall has no approach momentum.
+        const dir = wishDirection(game);
+        if (dir.length && facingLip(tops, x, z, game.altitude, dir.x, dir.z)) {
+          game.player.vx = dir.x * speeds.aim;
+          game.player.vz = dir.z * speeds.aim;
+        }
+      }
+    }
+  }
   const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
   if (impact > 0.9) contact(true);
 }
@@ -201,23 +219,23 @@ function move(dx, dz) {
       z = Z + ((z - Z) * r) / dist;
     }
   }
-  let truckContact = false;
+  let climbContact = false;
   for (let it = 0; it < 3; it++) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
       push(clamp(x, a, d), clamp(z, c, f), 0.214);
     }
     // Rotate into the footprint before resolving a rounded contact.
-    const contacts = z > 54 ? cargo : z < -50 ? barriers : [];
-    for (const {
-      origin: [ox, , oz],
-      axes: [a, , b],
-      bounds: q,
-    } of contacts) {
+    const contacts = z > 54 ? tops : z < -50 ? barriers : [];
+    for (const hull of contacts) {
+      const { origin: [ox, , oz], axes: [a, , b], bounds: q } = hull;
+      if (contacts === tops && game.altitude >= lip(hull)) continue;
       if (Math.abs(x - ox) > 4.5 || Math.abs(z - oz) > 4.5) continue;
       const u = clamp((x - ox) * a[0] + (z - oz) * a[2], q[0], q[3]);
       const v = clamp((x - ox) * b[0] + (z - oz) * b[2], q[2], q[5]);
-      push(ox + u * a[0] + v * b[0], oz + u * a[2] + v * b[2], 0.214);
+      const prevX = x, prevZ = z;
+      push(ox + u * a[0] + v * b[0], oz + u * a[2] + v * b[2], bodyRadius);
+      if (contacts === tops && (x !== prevX || z !== prevZ)) climbContact = true;
     }
     // Invisible stop across the entire span, including the outboard walkway.
     // It blocks a jump around either end but is never a bullet target.
@@ -240,13 +258,13 @@ function move(dx, dz) {
         if (nose > windshield)
           push(clamp(x, cx + windshield, cx + nose), clamp(z, cz - edge, cz + edge), 0.082);
       }
-      if (x !== prevX || z !== prevZ) truckContact = true;
+      if (x !== prevX || z !== prevZ) climbContact = true;
     }
     for (let d of map.doors) push(...closestPoint(d, x, z), 0.269);
   }
   // While ascending, slide up the obstacle without spending the approach
   // velocity. Once the boots clear the edge it carries the player over it.
-  if (!(truckContact && game.airborne && game.vertical > 0)) {
+  if (!(climbContact && game.airborne && game.vertical > 0)) {
     if (Math.abs(x - game.player.x) < Math.abs(dx) * 0.15) game.player.vx = 0;
     if (Math.abs(z - game.player.z) < Math.abs(dz) * 0.15) game.player.vz = 0;
   }

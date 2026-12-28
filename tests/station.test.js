@@ -27,10 +27,10 @@ test('local lifts, moving red panels and forward-facing emitters', () => {
     full = matrices(model, poseAt(3));
   for (const [name, h] of Object.entries({
     Base: 0,
-    Body: 0.4,
-    Shroud: 0.6,
-    Antenna: 0.9,
-    Beacon: 0.9,
+    Body: 0.3,
+    Shroud: 0.5,
+    Antenna: 0.8,
+    Beacon: 0.8,
   })) {
     const i = id(name);
     close(on[i][13] - base[i][13], h);

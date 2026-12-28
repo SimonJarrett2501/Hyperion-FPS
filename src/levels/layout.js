@@ -1,9 +1,20 @@
 // +X points to the valley, +Z toward the south end of the truck passage.
 export const spawn = () => ({
   player: { x: 7.08, z: 24.75, vx: 0, vz: 0 },
+  stationTime: 0,
   yaw: 0.09,
   pitch: -0.042,
 });
+
+// The rig's local +Z axis faces the threshold behind the spawn point.
+export const station = { x: 7.25, z: 31.1, y: 0.002, radius: 1.3, heights: [0.05016, 0.03, 0.04041] };
+station.yaw = Math.atan2(7.1 - station.x, 26.7 - station.z);
+export const vestibuleEnd = 32.55;
+export function plinthHeight(x, z) {
+  const d = Math.hypot(x - station.x, z - station.z);
+  if (d > station.radius) return 0;
+  return station.y + station.heights[d <= 0.775 ? 0 : d < 1.2 ? 1 : 2];
+}
 
 export function zoneAt(x, z) {
   if (z >= -10.7 && !hasFloorPlan(x, z)) return 'Марсианская долина';
@@ -52,7 +63,7 @@ export function hasFloorPlan(x, z) {
     // Include boundary vertices stored as Float32 in the mesh.
     return x >= Math.fround(west) && x <= Math.fround(east);
   }
-  if (z < 56.5) return x >= -5 && x <= Math.fround(z <= 30.55 ? 8.35 : 5.45);
+  if (z < 56.5) return x >= -5 && x <= Math.fround(z <= vestibuleEnd ? 8.65 : 5.45);
   if (z < 58) return Math.abs(x) <= 6.5;
   return Math.abs(x) <= Math.min(25, 22.5 + Math.min(z - 58, 88 - z));
 }
@@ -69,6 +80,6 @@ export function groundHeight(x, z, deck, feet = 0) {
     return onDeck && feet >= -0.12 ? 0 : -Infinity;
   }
   if (!hasFloorPlan(x, z)) return -Infinity;
-  const floor = z <= 30.55 && x >= 5.45 ? 0 : rampHeight(z);
+  const floor = z <= vestibuleEnd && x >= 5.45 ? plinthHeight(x, z) : rampHeight(z);
   return feet >= floor - 0.12 ? floor : -Infinity;
 }

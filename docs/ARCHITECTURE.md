@@ -5,7 +5,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 
 | Path | Responsibility |
 | --- | --- |
-| editor/ | Standalone station viewer and baked GLB export. Only this entry point loads the station. |
+| editor/ | Standalone station viewer and baked GLB export. Reconstruction is previewed only here. |
 | src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
 | src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
@@ -42,6 +42,8 @@ The supplied AKM FBX was converted to `assets/models/akm.bin` with its diffuse m
 
 
 ### New-You station
+
+The game loads the rig once in rendering/scene.js. rendering/station.js draws all rigid parts in one opaque pass with depth-tested light sprites. The placement in levels/layout.js faces the КД-МО threshold. The level floor and weapon rays follow the stepped plinth in the extended vestibule, separate from the sloping road. The core/game.js tick advances the shared motion track by player distance with reconstruction disabled.
 
 For each instance, pass distance in metres and the reconstruction flag to `target`, advance its local time with `advance` and evaluate `poseAt` with that time and an independent clock in seconds. Pass the frame and optional placement matrix to `matrices`. The root lies at the centre of the plinth, Y is up and +Z faces the player. Node extras identify the light colour in the frame. The two red panels are children of the large wings. All lifts are relative to the body except its own lift from the base.
 

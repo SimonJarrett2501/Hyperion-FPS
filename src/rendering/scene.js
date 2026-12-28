@@ -1,3 +1,5 @@
+import { loadStation } from '../station/model.js';
+import { prepareStation } from './station.js';
 import { ground } from '../combat/arena.js';
 import { loadDelta } from './delta.js';
 import { initBattle } from '../combat/battle.js';
@@ -131,7 +133,7 @@ void main(){
    vec3 sheen=mix(vec3(.53,.63,.68),vec3(.76,.602,.454),rim);
    color=vec4(mix(sheen,vec3(1.,.94,.74),glint),.043+.31*grazing+rim*.31+.044*g+.048*frost+.133*glint);return;
  }
- float height=p.y+.069926812*clamp(p.z-30.5,0.,26.);
+ float height=p.y+((p.x>5.65 && p.z<=32.95)?0.:.069926812*clamp(p.z-30.5,0.,26.));
  if(moving){
    d*=texture(doorFinish,tc).r*(255./128.);
    if(kind==11){
@@ -395,8 +397,9 @@ function mapBuffer(vertices) {
   gl.bindVertexArray(null);
   return vao;
 }
+let drawStation;
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish, delta] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta, rig] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -405,7 +408,9 @@ async function loadLevel() {
     resource('textures/mars.jpg', 'image'),
     resource('textures/door.jpg', 'image'),
     loadDelta(),
+    loadStation(),
   ]);
+  drawStation = prepareStation(rig);
   game.model = m;
   const world = new Float32Array(v);
   game.deltaModel = delta;
@@ -504,6 +509,7 @@ function renderFrame(w, h) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
+  const stationGlow = drawStation(pv, eye, game.stationTime, live.life);
   gl.useProgram(scene);
   mat4(scene, 'pv', pv);
   u3(scene, 'eye', eye);
@@ -571,6 +577,7 @@ function renderFrame(w, h) {
   }
   for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
   gl.blendFunc(gl.ONE, gl.ONE);
+  stationGlow?.(billboard, rt, up);
   for (let l of map.lights) {
     const pt = l.slice(0, 3),
       diff0 = diff(pt, eye);

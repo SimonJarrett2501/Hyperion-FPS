@@ -126,6 +126,15 @@ test('cargo hall, continuous four degree slope and collision surfaces match the 
   assert.ok(verts >= 24);
 });
 
+test('the extended vestibule stays level next to the descending ramp', () => {
+  assert.equal(groundHeight(6, 32.45, map.deck), 0);
+  assert.equal(groundHeight(8.6, 31, map.deck), 0);
+  assert.equal(groundHeight(5, 32, map.deck), rampHeight(32));
+  assert.equal(groundHeight(8.7, 31, map.deck), -Infinity);
+  assert.equal(groundHeight(7.25, 31.1, map.deck), 0.05016 + 0.002);
+  assert.equal(roofHeight(7.25, 31.1), 3.5);
+});
+
 test('the valley has no floor or indoor air along either side of the building', () => {
   const air = initialAtmosphere();
   for (const x of [-24, 15, 35]) {
@@ -137,7 +146,7 @@ test('the valley has no floor or indoor air along either side of the building', 
       assert.ok(air.exposure > 0);
     }
   }
-  for (const [x, z] of [[-8, -8], [-8, -2], [10, 6.5], [10, 15], [10, 24], [8, 32], [-8, 7]]) {
+  for (const [x, z] of [[-8, -8], [-8, -2], [10, 6.5], [10, 15], [10, 24], [8, 33], [-8, 7]]) {
     assert.equal(groundHeight(x, z, map.deck), -Infinity);
   }
   for (const [x, z] of [[-11, -9], [-11, -2], [10, 3], [10, 8], [7, 15], [7, 29]]) {

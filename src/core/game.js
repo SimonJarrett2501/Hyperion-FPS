@@ -1,3 +1,5 @@
+import { station } from '../levels/layout.js';
+import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
 import { playerZones } from '../combat/damage.js';
 import { resetZoom, sampleZoom } from '../player/optics.js';
@@ -24,6 +26,8 @@ function tick(dt) {
   const N = Math.ceil((dt * Math.hypot(p.vx, p.vz)) / 0.04) || 1;
   for (let i = 0; i < N; i++) move((p.vx * dt) / N, (p.vz * dt) / N);
   verticalTick(dt);
+  const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
+  game.stationTime = advanceStation(game.stationTime, stationTarget(distance, false), dt);
   const speed = Math.hypot(p.vx, p.vz);
   game.moving = speed > 0.23;
   game.locomotion = low

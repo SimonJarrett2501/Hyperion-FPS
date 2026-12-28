@@ -3,7 +3,7 @@
 import { axis, clamp, local, mul, step, vadd } from '../core/math.js';
 
 export const defaults = Object.freeze({
-  body: 0.4,
+  body: 0.3,
   antenna: 0.5,
   shroud: 0.2,
   red: 90,

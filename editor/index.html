@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Новый-ВЫ · Редактор анимации / HYPERION</title>
+    <link rel="stylesheet" href="./editor.css" />
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 46 36" aria-hidden="true">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M12 1h15l-5 14H7zm19 0h15l-5 14H26zM5 20h15l-5 14H0zm19 0h15l-5 14H19z"
+          /></svg
+        ><b>HYPERION</b>
+      </div>
+      <span class="app">Редактор анимации</span>
+      <button class="primary" id="save" disabled title="Скачать модель с анимациями и маяком">
+        <i data-icon="save"></i>Экспорт GLB
+      </button>
+    </header>
+    <main>
+      <section id="stage">
+        <canvas aria-label="Трёхмерная станция клонирования"></canvas>
+        <div class="title">
+          <small>СТАНЦИЯ КЛОНИРОВАНИЯ</small>
+          <h1>Новый-ВЫ</h1>
+        </div>
+        <div class="tools">
+          <button id="grid" aria-label="Сетка" title="Сетка" aria-pressed="true">
+            <i data-icon="grid"></i>
+          </button>
+          <button id="home" aria-label="Сбросить камеру" title="Сбросить камеру (F)">
+            <i data-icon="focus"></i>
+          </button>
+          <button id="expand" aria-label="Развернуть" title="Развернуть">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+        <div id="message">Загрузка модели…</div>
+        <div class="legend">
+          <span><i data-icon="mouse"></i>ЛКМ · Вращение</span><span>ПКМ · Сдвиг</span
+          ><span>Колесо · Масштаб</span>
+        </div>
+        <div id="scale">100%</div>
+      </section>
+      <aside>
+        <section class="block">
+          <h2>Состояние</h2>
+          <div class="modes">
+            <button data-mode="0"><i data-icon="moon"></i>Покой<kbd>1</kbd></button>
+            <button data-mode="1" class="chosen">
+              <i data-icon="signal"></i>Работает<kbd>2</kbd>
+            </button>
+            <button data-mode="2"><i data-icon="scan"></i>Реконструкция<kbd>3</kbd></button>
+          </div>
+          <label class="distance" for="range"
+            >Расстояние до игрока <output id="meters">8 м</output></label
+          >
+          <div class="track">
+            <input type="range" id="range" min="0" max="20" value="8" step=".1" />
+          </div>
+          <div class="ruler"><span>0 м</span><span>10 м</span><span>20 м</span></div>
+        </section>
+        <section class="block params">
+          <h2>
+            Механика
+            <button id="reset" title="Сбросить параметры" aria-label="Сбросить параметры">
+              <i data-icon="reset"></i>
+            </button>
+          </h2>
+          <div id="params"></div>
+        </section>
+      </aside>
+      <footer>
+        <div class="transport">
+          <button
+            id="play"
+            class="primary"
+            title="Воспроизведение / пауза (Пробел)"
+            aria-label="Воспроизвести"
+          >
+            <i data-icon="play"></i>
+          </button>
+          <button id="back" title="На кадр назад (←)" aria-label="На кадр назад">
+            <i data-icon="back"></i>
+          </button>
+          <button id="forward" title="На кадр вперёд (→)" aria-label="На кадр вперёд">
+            <i data-icon="next"></i>
+          </button>
+          <button id="loop" aria-pressed="false" aria-label="Повтор" title="Повтор цикла">
+            <i data-icon="loop"></i>
+          </button>
+        </div>
+        <div class="timeline">
+          <div class="labels">
+            <button data-jump="0">Покой</button><button data-jump="1">Работает</button
+            ><button data-jump="2">Реконструкция</button>
+          </div>
+          <input
+            id="time"
+            type="range"
+            min="0"
+            max="3"
+            step=".001"
+            value="1.8"
+            aria-label="Время анимации"
+          />
+        </div>
+        <div class="timecode">
+          <output id="clock">1.80</output> / <span id="total">3.00</span> с
+        </div>
+        <select id="speed" aria-label="Скорость воспроизведения">
+          <option value=".25">0.25×</option>
+          <option value=".5">0.5×</option>
+          <option selected value="1">1×</option>
+          <option value="2">2×</option>
+        </select>
+      </footer>
+    </main>
+    <script type="module" src="./editor.js"></script>
+  </body>
+</html>

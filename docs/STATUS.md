@@ -3,6 +3,7 @@
 The root of main serves the playable SG-1 prototype via GitHub Pages.
 Run locally with `npm start`, check server and runtime resources with `npm test`.
 
+- Standalone New-You station preview at `editor/`. The viewer simulates proximity and reconstruction, supports frame stepping and exports five GLB clips. No station is spawned or loaded in the game.
 - WebGL 2 interior with baked light. Проезд connects КО-МО and КД-МО, the kitchen and rest area, two SG-1 bays and the parts store. The electrical room opens onto КД-МО.
 - Spawn and reset at the south end of КД-МО. Both green ВЫХОД signs mark the route from Проезд to the door behind spawn. The rear door leads to the 4° ramp and container warehouse. The ten prior doors are operable, with two additional doors at the ramp and bridge.
 - A 10 m vaulted warehouse contains 18 instances of the supplied cargo crate, two closed vehicle gates and an elevated control booth with a sliding side door. Single crates have a sloping boot catch at the rim. Stacked crates expose only the highest lid. The unfinished service truck is excluded.

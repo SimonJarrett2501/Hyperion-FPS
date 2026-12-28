@@ -5,6 +5,8 @@ The entry point is index.html. src/main.js loads controls and level resources an
 
 | Path | Responsibility |
 | --- | --- |
+| editor/ | Standalone station viewer and baked GLB export. Only this entry point loads the station. |
+| src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
 | src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
@@ -37,3 +39,10 @@ Atmosphere time advances with simulation ticks. The controller waits for closed 
 The first-person lens pass reads the animated visor position from `live.visor`. It blurs the periphery with mip levels from the current frame. Hybrid IR adds scan interference and a thermal palette. Living enemies use the heat pass with normal depth testing. The Delta model in `rendering/delta.js` uses the supplied turnaround as an atlas and one world-space pose palette per actor. Physics and hits share its joint positions. The Helios HUD maps per-region hits directly to the matching SVG group IDs.
 
 The supplied AKM FBX was converted to `assets/models/akm.bin` with its diffuse map in `assets/textures/akm.jpg`. After gzip decoding the little-endian stream contains a uint32 vertex count, 13 bytes per vertex (three int16 positions in 0.1 mm, three signed normalized int8 normals and two normalized uint16 UVs), then uint16 triangle indices. The origin is the firing hand and +Z points toward the muzzle.
+
+
+### New-You station
+
+For each instance, pass distance in metres and the reconstruction flag to `target`, advance its local time with `advance` and evaluate `poseAt` with that time and an independent clock in seconds. Pass the frame and optional placement matrix to `matrices`. The root lies at the centre of the plinth, Y is up and +Z faces the player. Node extras identify the light colour in the frame. The two red panels are children of the large wings. All lifts are relative to the body except its own lift from the base.
+
+The runtime asset merges geometry from the supplied assembly by matching each part in its closed position. Hidden guides and duplicate lens surfaces are excluded. Vertex colours replace the large source material maps. The editor exports the adjusted motion as Activate, Reconstruct, Retract, Standby and a looping one-second Idle clip. It stores the settings under `extras.station`. The editor drives only the mechanism. Player death, body reconstruction effects and spawning are not connected.

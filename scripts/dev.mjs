@@ -30,9 +30,9 @@ export function createDevServer() {
     }
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-      const target = resolve(root, '.' + (path === '/' ? '/index.html' : path));
+      const target = resolve(root, '.' + (path === '/' || path === '/editor/' ? path + 'index.html' : path));
       const rel = relative(root, target);
-      if (rel !== 'index.html' && !['src', 'assets'].some(dir => rel.startsWith(dir + sep))) {
+      if (rel !== 'index.html' && !['src', 'assets', 'editor'].some(dir => rel.startsWith(dir + sep))) {
         res.writeHead(404).end();
         return;
       }

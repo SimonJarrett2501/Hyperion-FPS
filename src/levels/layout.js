@@ -2,6 +2,7 @@
 export const spawn = () => ({
   player: { x: 7.08, z: 24.75, vx: 0, vz: 0 },
   stationTime: 0,
+  stationGoal: 0,
   yaw: 0.09,
   pitch: -0.042,
 });

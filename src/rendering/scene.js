@@ -488,7 +488,7 @@ async function loadLevel() {
   const surfaces = mapSurfaces(world,map,instances,()=>game.deployment);
   controls = prepareControls(switches, mapBuffer, surfaces, game);
   drawStation = prepareStation(rig,surfaces,()=>game.stationTime);
-  game.shotRay = (origin, direction) => traceSurfaces(surfaces,origin,direction);
+  game.shotRay = (origin, direction, limit) => traceSurfaces(surfaces,origin,direction,limit);
   mapVAO = mapBuffer(world);
   const [, , begin, count] = map.batches.find(([g, t]) => !g && !t);
   mapRanges = staticRanges(world, begin, count);
@@ -540,7 +540,7 @@ function renderFrame(w, h) {
     distort(w, h, live.life, 0, 1, false, 1 - game.speed);
     return;
   }
-  const shot = stage && recoveryCamera(game, stage);
+  const shot = stage && recoveryCamera(game, stage, w / h);
   const falling = stage?.phase === 'collapse' ? stage.progress : stage?.phase === 'disperse' ? 1 : null;
   const fovShift =
     game.air.vision * (4.69 * Math.sin(1.95 * live.life) + 2.08 * Math.sin(2.72 * live.life));
@@ -593,7 +593,7 @@ function renderFrame(w, h) {
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
   const lamps = stage?.phase === 'build' ? [] : null;
-  const stationGlow = drawStation(pv, eye, game.stationTime, live.life, lamps);
+  const stationGlow = drawStation(pv, eye, game.stationTime, live.life, lamps, texs[1]);
   gl.useProgram(scene);
   mat4(scene, 'pv', pv);
   u3(scene, 'eye', eye);

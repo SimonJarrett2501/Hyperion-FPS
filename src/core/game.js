@@ -21,6 +21,17 @@ import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
 import { live, poseAt } from '../player/animation.js';
 
+const stationSound = [station.x, 1.4, station.z];
+
+function beginTransfer() {
+  returnToStation();
+  // The station wakes off camera during transit. Only the tunnel is audible here.
+  game.stationGoal = 1;
+  stopEffects('new-u-pack');
+  stopEffects('new-u-start');
+  noise('new-u-tunnel');
+}
+
 function die(cause) {
   game.keys = {};
   game.receipt = null;
@@ -29,7 +40,7 @@ function die(cause) {
   stopEffects('zoom-in');
   stopEffects('zoom-out');
   const r = game.reconstruction = reconstruction(cause);
-  if (cause === 'fall') returnToStation();
+  if (cause === 'fall') beginTransfer();
   else r.site = collapseSite();
 }
 
@@ -37,9 +48,11 @@ function reconstructTick(dt) {
   const r = game.reconstruction;
   const before = r.time;
   r.time += dt;
-  if (before < 0 && r.time >= 0) returnToStation();
+  if (before < 0 && r.time >= 0) beginTransfer();
   if (r.time >= 0) {
     live.life += dt;
+    if (before < transit && r.time >= transit) noise('new-u-wings', 1, stationSound);
+    if (before < deployEnd && r.time >= deployEnd) noise('new-u-build', 1, stationSound);
     const deploy = r.time >= transit && r.time < deployEnd + build;
     game.stationTime = advanceStation(game.stationTime, stationTarget(0, deploy), dt);
   }
@@ -67,7 +80,13 @@ function tick(dt) {
   for (let i = 0; i < N; i++) move((p.vx * dt) / N, (p.vz * dt) / N);
   verticalTick(dt);
   const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
-  game.stationTime = advanceStation(game.stationTime, stationTarget(distance, false), dt);
+  const goal = stationTarget(distance, false);
+  if (goal !== game.stationGoal) {
+    game.stationGoal = goal;
+    stopEffects(goal ? 'new-u-pack' : 'new-u-start');
+    noise(goal ? 'new-u-start' : 'new-u-pack', 1, stationSound);
+  }
+  game.stationTime = advanceStation(game.stationTime, goal, dt);
   const speed = Math.hypot(p.vx, p.vz);
   game.moving = speed > 0.23;
   game.locomotion = low

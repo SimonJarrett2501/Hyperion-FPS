@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { clearLens } from '../src/physics/camera.js';
 import { arrival, reconstruction, stageAt, transit, deployEnd, finish } from '../src/core/reconstruction.js';
 import { defaults } from '../src/station/motion.js';
 import { groundHeight, station } from '../src/levels/layout.js';
@@ -43,4 +44,15 @@ test('arrival is on the level floor in front of the station, facing the door', (
   const distance = (z - 26.7) / Math.cos(yaw);
   assert.ok(distance > 0);
   assert.ok(Math.abs(x + distance * Math.sin(yaw) - 7.1) < 1e-5);
+});
+
+test('recovery camera clears walls at the centre and edges of the near plane', () => {
+  const lens = (trace, aspect = 16 / 9) =>
+    clearLens(trace, [0, 0, 0], [0, 0, 3], [1, 0, 0], [0, 1, 0], aspect);
+  assert.deepEqual(lens((p, d, limit) => ({ t: limit })), [0, 0, 3]);
+  const wall = p => ({ t: p[0] === 0 ? 2 : 4 });
+  assert.deepEqual(lens(wall), [0, 0, 1.88]);
+  const jamb = p => ({ t: p[0] > .07 && p[1] > 0 ? 1 : 4 });
+  assert.deepEqual(lens(jamb), [0, 0, 3]);
+  assert.deepEqual(lens(jamb, 21 / 9), [0, 0, .88]);
 });

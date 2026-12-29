@@ -63,7 +63,7 @@ function floorY(x, z) {
 }
 function ceilingAt(x, z) {
   if (!hasFloorPlan(x, z)) return Infinity;
-  if (z >= 58) return rampHeight(z) + 5.332;
+  if (z >= 58) return Math.min(roofHeight(x,z), game.warehouseClearance(x,z));
   if (z > 26.9 && x < 5.65) return rampHeight(z) + 5.163;
   const h = roofHeight(x, z);
   if (h === 3.5) return 3.04;
@@ -89,7 +89,7 @@ function verticalTick(dt) {
     floor = Math.max(floor, edge);
     if (game.airborne && game.vertical > 0) {
       // Transfer weight as soon as the rising bevel meets the boot.
-      if (edge >= game.altitude) game.vertical = 0;
+      if (edge > game.altitude) game.vertical = 0;
       else if (Math.hypot(game.player.vx, game.player.vz) < .2) {
         // A jump from rest against a wall has no approach momentum.
         const dir = wishDirection(game);
@@ -273,6 +273,17 @@ function move(dx, dz) {
       if (x !== prevX || z !== prevZ) climbContact = true;
     }
     for (let d of map.doors) push(...closestPoint(d, x, z), 0.269);
+  }
+  // Never snap a player down through a crate when moving sideways under
+  // a truss. Include the next step on the bevel and allow sliding along it.
+  if (z >= 58 && game.altitude > -.1) {
+    const fits = (px,pz) =>
+      Math.max(game.altitude, cargoSupport(tops,px,pz,game.altitude)) + 2.004 <= ceilingAt(px,pz) + 1e-6;
+    if (!fits(x,z)) {
+      if (fits(x,game.player.z)) z=game.player.z;
+      else if (fits(game.player.x,z)) x=game.player.x;
+      else ({x,z}=game.player);
+    }
   }
   // While ascending, slide up the obstacle without spending the approach
   // velocity. Once the boots clear the edge it carries the player over it.

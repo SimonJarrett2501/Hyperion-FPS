@@ -1,3 +1,4 @@
+import { stamp } from '../physics/decals.js';
 import { flyby, impact, shotSpread } from './ballistics.js';
 import { clamp, diff, mixv, norm, step, vadd } from '../core/math.js';
 import { GRAVITY } from '../physics/kinematics.js';
@@ -333,7 +334,7 @@ function enemyShot(e, g, io, eye) {
   const delta = diff(aim, e.muzzle);
   const error = shotSpread(e) * Math.max(5, Math.hypot(...delta));
   const dir = norm(delta.map((v) => v + rand(-error, error)));
-  const wall = io.ray(e.muzzle, dir);
+  const wall = (g.shotRay ?? io.ray)(e.muzzle, dir);
   const hit = trace(zones, e.muzzle, dir, wall.t);
   // Do not fire through a teammate or extend a rifle through a crate.
   if (!lineClear(io.ray, e.points.neck, e.muzzle)) return;
@@ -350,6 +351,7 @@ function enemyShot(e, g, io, eye) {
   } else {
     flyby(io.sound, eye, e.muzzle, dir, wall.t);
     if (wall.t < 60) impact(io.sound, wall.metal, wall.point);
+    stamp(g.marks, wall);
     if (wall.t >= 45) return;
     for (let i = 0; i < 4; i++)
       g.sparks.push({

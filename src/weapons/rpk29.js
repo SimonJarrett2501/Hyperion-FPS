@@ -1,11 +1,11 @@
 import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
-import { mul, vadd, norm, cross } from '../core/math.js';
+import { mul, vadd } from '../core/math.js';
 import { clipPose, live, poseAt, moveTick } from '../player/animation.js';
 import { events, noise, cue } from '../core/audio.js';
 import { game } from '../core/state.js';
-import { map } from '../levels/sg1.js';
-import { EYE, hop, basisCam, actorTransform, ray } from '../physics/movement.js';
+import { stamp } from '../physics/decals.js';
+import { EYE, hop, basisCam, actorTransform } from '../physics/movement.js';
 
 const lengths = {
   Draw: 1.8,
@@ -134,19 +134,14 @@ function shoot() {
       game.yaw + (Math.random() - 0.5) * spread,
       game.pitch + (Math.random() - 0.5) * spread,
     )[1],
-    hit = ray(e, v);
+    hit = game.shotRay(e, v);
   game.flashTimer = 1;
   game.kick = Math.min(1.45, game.kick + 0.9);
   if (rpkHit(game, e, v, hit.t)) return;
   if (hit.t < 60) impact(noise, hit.metal, hit.point);
+  stamp(game.marks, hit);
   if (hit.t > 40) return;
-  let c = vadd(hit.point, hit.n, 0.018),
-    x = norm(cross(hit.n, Math.abs(hit.n[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])),
-    y = cross(hit.n, x);
-  if (!hit.obj?.side && !map.solids.slice(-map.cars.length).includes(hit.obj)) {
-    game.marks.push([c, x.map((a) => a * 0.052), y.map((a) => a * 0.052)]);
-    if (game.marks.length > 80) game.marks.shift();
-  }
+  const c = hit.point;
   for (let i = 0; i < 7; i++) {
     const rv = () => Math.random() * 2.4 - 1.2;
     game.sparks.push({

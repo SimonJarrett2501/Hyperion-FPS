@@ -1,3 +1,6 @@
+import { warehouseClearance } from '../physics/warehouse.js';
+import { makeMesh, mapSurfaces, traceSurfaces } from '../physics/surfaces.js';
+import { drawMarks } from './decals.js';
 import { stageAt } from '../core/reconstruction.js';
 import { drawTunnel } from './transfer.js';
 import { cells, skin, drawSquares } from './reassembly.js';
@@ -309,13 +312,25 @@ void main(){
 );
 const sprite = program(
   `
-uniform mat4 pv;uniform vec3 center,ex,ey;out vec2 uv;
-void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=pv*vec4(center+ex*uv.x+ey*uv.y,1.);}
+layout(location=0) in vec3 markPosition;
+layout(location=1) in vec3 markUV;
+uniform mat4 pv;uniform vec3 center,ex,ey;uniform float style;
+out vec2 uv;out float visible;out vec3 grate;
+void main(){
+ visible=1.;grate=vec3(0.);
+ if(style==2.){
+   uv=markUV.xy;
+   grate=vec3(markPosition.xz,markUV.z);
+   visible=markUV.z>0.?markPosition.x+7.531:1.;
+   gl_Position=pv*vec4(markPosition,1.);
+   return;
+ }
+ uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=pv*vec4(center+ex*uv.x+ey*uv.y,1.);}
 `,
   `
-in vec2 uv;uniform vec3 ink;uniform float style;out vec4 color;
+in vec2 uv;in float visible;in vec3 grate;uniform vec3 ink;uniform float style;out vec4 color;
 void main(){
- float d=length(uv);if(d>1.)discard;
+ float d=length(uv);if(d>1.||visible<0.)discard;
  if(style>2.5){color=vec4(ink,.57*(1.-smoothstep(.0,1.,d)));return;}
  float intensity=.33*pow(1.-d,3.)+.068*pow(1.-abs(uv.x),3.)*exp(-abs(uv.y)*34.);
  if(style>0.5){
@@ -324,6 +339,11 @@ void main(){
   intensity=smoothstep(0.,.43,s-d)+exp(-d*4.);
  }
  if(style>1.5){
+  if(grate.z<0.){
+   vec2 v=(grate.x< -10.185?grate.xy:grate.yx)*vec2(13.5,8.);
+   vec2 bars=abs(fract(v+.5)-.5);
+   if(bars.x>.085 && bars.y>.081)discard;
+  }
   float q=sin(21.*atan(uv.y,uv.x))*.063+.052*cos(5.*atan(uv.y,uv.x));
   if(d>.85+q)discard;
   color=vec4(ink*(.15+smoothstep(.4,.62,d+q)*.768),1.-smoothstep(.58,.89,d));return;
@@ -423,7 +443,7 @@ async function loadLevel() {
     loadDelta(),
     loadStation(),
   ]);
-  drawStation = prepareStation(rig);
+
   game.model = m;
   const world = new Float32Array(v);
   game.deltaModel = delta;
@@ -438,10 +458,20 @@ async function loadLevel() {
     }
     if(leaf) for(let j=i;j<i+42;j+=14) world[j+8]+=1000;
   }
+  game.warehouseClearance = warehouseClearance(world,map.batches);
+  const surfaces = mapSurfaces(world,map,instances,()=>game.deployment);
+  drawStation = prepareStation(rig,surfaces,()=>game.stationTime);
+  game.shotRay = (origin, direction) => traceSurfaces(surfaces,origin,direction);
   mapVAO = mapBuffer(world);
   const [, , begin, count] = map.batches.find(([g, t]) => !g && !t);
   mapRanges = staticRanges(world, begin, count);
   const span = bridgeMesh(deckEnd);
+  // The distant bridge copies share the same triangle index.
+  const mesh = makeMesh(span, Array.from({length:span.length/42}, (_,i)=>42*i));
+  for (let i=0;i<pairs;i++) {
+    const matrix = tr(0,0,-i*repeatLength);
+    surfaces.push({mesh, matrix:()=>matrix});
+  }
   bridgeVAO = mapBuffer(span);
   bridgeCount = span.length / 14;
   texs = [
@@ -622,7 +652,13 @@ function renderFrame(w, h) {
       contact('Forearm.R', .28);
     }
   }
-  for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
+  if (game.marks.length) {
+    gl.useProgram(sprite);
+    mat4(sprite, 'pv', pv);
+    u3(sprite, 'ink', [.37,.325,.249]);
+    u1(sprite, 'style', 2);
+    drawMarks(game.marks);
+  }
   gl.blendFunc(gl.ONE, gl.ONE);
   stationGlow?.(billboard, rt, up);
   for (let l of map.lights) {

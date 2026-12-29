@@ -1,4 +1,5 @@
 import { mul, rot, tr, trans, vadd, norm, diff } from '../core/math.js';
+import { makeMesh } from '../physics/surfaces.js';
 import { station } from '../levels/layout.js';
 import { matrices, poseAt } from '../station/motion.js';
 import { gl, program, unit, createBuffer } from './webgl.js';
@@ -9,7 +10,16 @@ const base = mul(tr(x, y, z), rot(1, yaw));
 const bounds = [x - radius, y, z - radius, x + radius, 2.55, z + radius];
 
 // Rigid parts share one draw and a small palette of world transforms.
-export function prepareStation({ model, attribute }) {
+export function prepareStation({ model, attribute }, surfaces, timeAt) {
+  let lastTime, transforms;
+  function partMatrix(i) {
+    const t=timeAt();
+    if (t!==lastTime) {
+      transforms=matrices(model,poseAt(t),base);
+      lastTime=t;
+    }
+    return transforms[i];
+  }
   const nodes = model.nodes;
   const shader = program(
     `
@@ -55,9 +65,12 @@ export function prepareStation({ model, attribute }) {
     const p = attribute(a.POSITION),
       n = attribute(a.NORMAL),
       c = attribute(a.COLOR_0);
+    const ids = [], faces = [];
     for (const j of attribute(indices)) {
       const k = j * 3,
         f = j * 4;
+      if (faces.length%42===0) ids.push(faces.length);
+      faces.push(p[k],p[k+1],p[k+2],0,0,0,0,0,3,0,0,0,0,0);
       vertices.push(
         p[k],
         p[k + 1],
@@ -71,6 +84,7 @@ export function prepareStation({ model, attribute }) {
         i,
       );
     }
+    surfaces.push({mesh:makeMesh(new Float32Array(faces),ids),matrix:()=>partMatrix(i)});
     if (node.extras?.light) lamps.push([i, node.extras.light]);
   }
   const vao = gl.createVertexArray();

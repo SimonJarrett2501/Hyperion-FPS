@@ -4,6 +4,8 @@ import { metalFloor } from '../levels/layout.js';
 // Gain, leading silence in seconds, optional per-contact offsets and duration.
 // The original four-second recordings stay intact. Skip incomplete edge hits.
 export const samples = {
+  'constant-statics': [1.6, 0],
+  'temporary-statics': [0.95, 0],
   'time-freeze': [0.7, 0],
   'time-resume': [0.6, 0],
   'menu-appears': [0.75, 0.095],
@@ -49,10 +51,12 @@ export function footstep(x, z, running) {
   return (running ? 'run-' : 'walk-') + (metal ? 'metal' : 'concrete');
 }
 
-export async function loadSamples(clips) {
+export const titleSamples = ['constant-statics', 'temporary-statics', 'menu-selection', 'menu-confirm'];
+export async function loadSamples(clips, keys = Object.keys(samples)) {
   if (!globalThis.OfflineAudioContext) return;
   const decoder = new OfflineAudioContext(2, 1, 44100);
-  await Promise.all(Object.keys(samples).map(async (key) => {
+  await Promise.all(keys.map(async (key) => {
+    if (clips[key]) return;
     try {
       const url = new URL('../../assets/audio/' + key + '.mp3', import.meta.url);
       if (key === 'rpk-shot' || key === 'delta-shot') url.search = '?v=acoustic1';

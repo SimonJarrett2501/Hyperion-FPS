@@ -80,9 +80,10 @@ const cues = [
   .sort((a, b) => a[0] - b[0]);
 // Only the simulation's context is suspended. The Black Box keeps real time.
 let uiContext, transition, projection;
-function unlockMenu() {
+export function unlockMenu() {
   uiContext ??= new (window.AudioContext || window.webkitAudioContext)();
   if (uiContext.state !== 'running') uiContext.resume();
+  return uiContext;
 }
 export function menuSound(key) {
   if (key.startsWith('time-')) {

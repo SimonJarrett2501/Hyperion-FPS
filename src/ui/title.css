@@ -1,0 +1,150 @@
+#menu:not(.title) #titleArt, #menu.title :is(#haltNotice,#zone,#expressionRow,#manual) {
+  display:none;
+}
+#menu.title {
+  --gold:#ffcf00;
+  --cyan:var(--gold);
+  --margin:7vw;
+  background:#420818;
+  color:#fff;
+  text-shadow:none;
+  animation:none;
+  overflow:hidden;
+}
+#titleArt, #titleArt > * {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+#titleArt :is(.poster,.tear) {
+  background:url(../../assets/ui/title.webp) right center / 100% 100% no-repeat;
+}
+#titleArt .tear {
+  visibility:hidden;
+}
+#static {
+  position:absolute;
+  width:100%;height:100%;
+  image-rendering:pixelated;
+  opacity:.038;
+  mix-blend-mode:screen;
+}
+#titleArt::after {
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(#14000b16 0 1px,transparent 1px 4px);
+}
+#front {
+  position:absolute;
+  left:var(--margin);
+  top:39%;
+  width:44vw;
+  container-type:inline-size;
+}
+#menu #front h1 {
+  position:static;
+  display:block;
+  color:var(--gold);
+  line-height:1;
+  filter:drop-shadow(.28cqw .44cqw 0 #22000b);
+}
+#front h1 svg {display:block;width:100%}
+#menu #front h1::before,#menu #front h1::after {display:none}
+#front h1 span {
+  display:flex;
+  align-items:center;
+  gap:3.25cqw;
+  font-size:4.46cqw;
+  letter-spacing:1.47cqw;
+  margin:2.1cqw 0 0;
+  color:#fff6e8;
+}
+#front h1 span::before, #front h1 span::after {
+  content:"";height:.36cqw;flex:1;background:var(--gold)
+}
+#front h1 span::after {margin-left:-1.47cqw}
+#titleChoices {
+  display:grid;
+  gap:1.1cqw;
+  margin-top:9cqw;
+  width:56%;
+}
+#titleChoices button {
+  position:relative;
+  padding:0 0 0 6.6cqw;
+  font-size:4cqw;
+  letter-spacing:.16cqw;
+  height:8.2cqw;
+  text-align:left;
+  background:transparent;
+  outline:none;
+  isolation:isolate;
+  white-space:nowrap;
+}
+#titleChoices button::before {
+  content:"";position:absolute;inset:0;
+  z-index:-1;
+  background:var(--gold);
+  clip-path:polygon(0 0,94% 0,89% 100%,0 100%,0 0,95.3% 0,90.3% 100%,92% 100%,97% 0,98.3% 0,93.3% 100%,95% 100%,100% 0);
+  opacity:0;
+  transform:translateX(-1.4cqw);
+  transition:transform .12s,opacity .12s;
+}
+#titleChoices button::after {
+  content:"";position:absolute;top:33%;left:2.6cqw;
+  width:2.15cqw;height:34%;
+  clip-path:polygon(0 0,100% 50%,0 100%);
+  background:currentColor;opacity:0;
+}
+#titleChoices button.chosen {color:#16040a}
+#titleChoices button.chosen::before,#titleChoices button.chosen::after {opacity:1;transform:none}
+#titleChoices button.chosen:active {transform:translateY(1px)}
+#menu.title .subpanel {
+  color:#fff5db;
+  background:linear-gradient(115deg,#24020ef7,#3a0614ed);
+  box-shadow:0 8px 36px #1c000866;
+  border-color:var(--gold);
+  scrollbar-color:var(--gold) #330414;
+  margin-left:var(--margin);
+  width:min(45vw,700px);
+}
+#menu.title .subpanel::before {display:none}
+#menu.title :is(.controls>div,.settings>*) {border-color:#ffd14442}
+#menu.title .subpanel button {border-color:#ffcf007a;background:#2a030d;color:#ffe176}
+#menu.title .subpanel button:is(:hover,:focus-visible,[aria-pressed=true]) {
+  background:var(--gold);color:#21040c;box-shadow:none;
+}
+#menu.title kbd {color:#ffdb55;background:#ffdb5512}
+#menu.title .subpanel p {color:#f4daca}
+#menu.title input {accent-color:var(--gold)}
+@media (min-aspect-ratio: 16/9) {
+  #titleArt :is(.poster,.tear) {
+    background-size:auto 100%;
+    mask-image:linear-gradient(to left,black 166vh,transparent 177.7vh);
+  }
+  #front {width:78.22vh}
+}
+@media (max-aspect-ratio: 3/2) {
+  #menu.title {--margin:5vw}
+  #titleArt :is(.poster,.tear) {background-size:cover;background-position:72% center}
+  #front {width:47vw}
+  #menu.title .subpanel {width:min(86vw,630px)}
+}
+@media (max-aspect-ratio: 6/5) {
+  #titleArt :is(.poster,.tear) {background-size:auto 100%;background-position:84% center}
+  #titleArt::after {background:linear-gradient(90deg,#420818 0%,#420818bc 35%,transparent 66%)}
+  #front {width:55vw;top:36%}
+}
+@media (max-aspect-ratio: 4/5) {
+  #menu.title {--margin:7vw}
+  #titleArt :is(.poster,.tear) {background-size:auto 64%;background-position:96% top}
+  #titleArt::after {background:linear-gradient(transparent 36%,#420818 64%)}
+  #front {top:52%;width:86vw}
+  #titleChoices {width:72%;margin-top:7cqw}
+  #titleChoices button {font-size:4.75cqw;height:10cqw}
+}
+#titleArt {overflow:hidden}
+#titleArt::before {
+  content:"";position:absolute;inset:0;z-index:1;
+  background:radial-gradient(ellipse 71% 77% at 52% 45%,transparent 40%,#09000840 78%,#0500049e 100%);
+  box-shadow:inset 0 0 6vmin #12000945;
+}

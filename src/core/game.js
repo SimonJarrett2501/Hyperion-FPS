@@ -177,4 +177,19 @@ function pause() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
+// Reuse the loaded scene and the one existing frame loop for subsequent games.
+export function restart() {
+  phase = 0;
+  game.first = game.redraw = true;
+  game.active = game.paused = false;
+  game.time = 0;
+  game.speed = 1;
+  cv.style.filter = '';
+  $('helios').style.opacity = '1';
+  $('visor').style.opacity = '0';
+  resetLevel();
+  game.mix?.update(game, map, EYE, ray);
+  worldSpeed(1);
+}
+
 export { loop, start, pause, capture };

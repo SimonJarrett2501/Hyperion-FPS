@@ -1,9 +1,14 @@
-import { $ } from '../rendering/webgl.js';
-import { menuSound } from '../core/audio.js';
+import { menuSound, noise, stopEffects } from '../core/audio.js';
+import { game } from '../core/state.js';
+import { translate } from './language.js';
+import { projectTitle, dismissTitle } from './title.js';
+import { startRadio, stopRadio } from './radio.js';
+
+const $ = id => document.getElementById(id);
 
 const menu = $('menu');
-const choices = $('choices');
-const panels = [$('mainPanel'), $('configPanel'), $('keysPanel')];
+let choices = $('titleChoices');
+const panels = [$('mainPanel'), $('configPanel'), $('keysPanel'), $('front')];
 let silent = false;
 
 function highlight(item) {
@@ -14,26 +19,74 @@ function highlight(item) {
 function panel(index, id) {
   panels.forEach((el, i) => el.hidden = i !== index);
   silent = true;
+  highlight($(id));
   $(id).focus();
   silent = false;
 }
+export const atTitle = () => menu.classList.contains('title');
+export function showTitle() {
+  menu.hidden = false;
+  menu.classList.add('title');
+  choices = $('titleChoices');
+  $('continueGame').hidden = game.first;
+  panel(3, game.first ? 'newGame' : 'continueGame');
+  projectTitle();
+}
+export function leaveTitle() {
+  dismissTitle();
+  menu.hidden = true;
+  menu.classList.remove('title');
+}
 export function showMenu() {
+  choices = $('choices');
   menu.hidden = false;
   panel(0, 'go');
   menuSound('menu-appears');
 }
 export function menuBack() {
   if (!$('keysPanel').hidden) panel(1, 'bindings');
-  else if (!$('configPanel').hidden) panel(0, 'configure');
+  else if (!$('configPanel').hidden) backMain();
   else return false;
   menuSound('menu-confirm');
   return true;
 }
-$('configure').onclick = () => panel(1, 'sounds');
+function backMain() {
+  if (atTitle()) panel(3, 'titleConfig');
+  else panel(0, 'configure');
+}
+$('exit').onclick = showTitle;
+$('titleConfig').onclick = $('configure').onclick = () => panel(1, 'sounds');
 $('bindings').onclick = () => panel(2, 'backConfig');
-$('backMain').onclick = () => panel(0, 'configure');
+$('backMain').onclick = backMain;
 $('backConfig').onclick = () => panel(1, 'bindings');
 $('sens').oninput = () => $('sensValue').value = $('sens').value;
+
+export function toggleSound() {
+  game.sound = !game.sound;
+  if (!game.sound) {
+    stopEffects();
+    stopRadio();
+  } else {
+    if (atTitle()) startRadio();
+    if (game.active) noise('tap');
+    else menuSound('menu-confirm');
+  }
+  if (game.mix) game.mix.master.gain.value = game.sound ? Math.sqrt(game.speed) : 0;
+  refreshLanguage();
+}
+export function refreshLanguage() {
+  $('sounds').textContent = translate(game.sound ? 'Включён' : 'Выключен');
+  game.redraw = true;
+}
+$('language').addEventListener('change', refreshLanguage);
+$('sounds').onclick = toggleSound;
+$('full').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.()?.catch(() => {});
+};
+document.addEventListener('keydown', e => {
+  if (atTitle() && e.key === 'Escape' && !e.repeat) menuBack();
+});
 
 const enabled = 'button:enabled, input:enabled, select:enabled';
 menu.addEventListener('pointerover', e => {
@@ -62,12 +115,14 @@ menu.addEventListener('keydown', e => {
     }
     return;
   }
-  if ($('mainPanel').hidden) return;
-  const buttons = [...choices.querySelectorAll('button:enabled')];
+  if ($('mainPanel').hidden && $('front').hidden) return;
+  const buttons = [...choices.querySelectorAll('button:enabled:not([hidden])')];
   const index = buttons.indexOf(choices.querySelector('.chosen'));
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
-    buttons[(index + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length].focus();
+    const next = buttons[(index + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length];
+    highlight(next);
+    next.focus();
   } else if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
     if (!e.repeat) buttons[index]?.click();

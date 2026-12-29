@@ -2,11 +2,11 @@ import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { live } from './animation.js';
-import { menuBack } from '../ui/menu.js';
-import { noise, stopEffects, menuSound } from '../core/audio.js';
+import { menuBack, atTitle, toggleSound } from '../ui/menu.js';
+import { noise, stopEffects } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
-import { text, msg } from '../ui/hud.js';
+import { msg } from '../ui/hud.js';
 import { aimFactor } from '../rendering/scene.js';
 import { takeOff } from '../physics/movement.js';
 import { interact } from '../levels/doors.js';
@@ -84,19 +84,8 @@ function toggleCamera() {
   game.distance = 3.45;
   msg(game.third ? 'Вид со стороны  ·  Alt + мышь — облететь бойца' : 'Вид от первого лица', 1.8);
 }
-function toggleSound() {
-  game.sound = !game.sound;
-  if (!game.sound) stopEffects();
-  if (game.mix) game.mix.master.gain.value = game.sound ? Math.sqrt(game.speed) : 0;
-  text('sounds', game.sound ? 'Включён' : 'Выключен');
-  if (game.sound) game.paused ? menuSound('menu-confirm') : noise('tap');
-}
-function full() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.()?.catch(() => {});
-}
 document.addEventListener('keydown', (e) => {
-  if (game.first) return;
+  if (game.first || atTitle() || e.defaultPrevented) return;
   let k = e.code;
   if (k === 'Escape' || k === 'KeyP') {
     if (!e.repeat) {
@@ -148,15 +137,7 @@ document.addEventListener('keyup', (e) => {
   if (game.active && e.code === 'KeyZ') zoom(false, e.timeStamp);
   delete game.keys[e.code];
 });
-function refreshLanguage() {
-  text('sounds', game.sound ? 'Включён' : 'Выключен');
-  game.redraw = true;
-}
-$('language').addEventListener('change', refreshLanguage);
-refreshLanguage();
 $('go').onclick = start;
-$('sounds').onclick = toggleSound;
-$('full').onclick = full;
 $('expression').onchange = () => {
   disengage();
   live.face = $('expression').value;

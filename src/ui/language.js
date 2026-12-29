@@ -1,4 +1,5 @@
 const english = {
+  'Новая игра': 'New game',
   'Попадание в открытое лицо': 'Fatal hit to unprotected face',
   'Боец погиб': 'Killed in action',
   'Склад контейнеров': 'Container warehouse',

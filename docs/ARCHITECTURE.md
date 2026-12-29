@@ -1,7 +1,7 @@
 # Architecture
 
 Static site with native ES modules and relative URLs. No bundler or runtime dependencies.
-The entry point is index.html. src/main.js loads controls and level resources and starts the frame loop.
+The entry point is index.html. src/main.js shows the title, starts one shared level preload and waits for New Game before starting the frame loop. Later runs reuse that loop and GPU resources.
 
 | Path | Responsibility |
 | --- | --- |
@@ -14,8 +14,8 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js. cargo.js handles oriented crate rims and roof support. sg1.json metalSolids lists indices into solids for impact sounds. Keep them in sync when reordering collision geometry. |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for visor optics and hypoxia |
-| src/ui/ | boot.js for loading and reveal, HUD, menu.js and menu.css for pause navigation and hologram styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
-| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure. panel.woff and selection.svg draw the pause controls |
+| src/ui/ | boot.js for loading and reveal, HUD, menu.js for shared navigation, menu.css for the pause hologram, title.js and title.css for the poster, radio.js for the menu audio and interference meter, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
+| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure. title.webp is the background poster. panel.woff and selection.svg draw the pause controls |
 | assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Delta SFX is encoded in delta/ as mono MP3s. core/audio.js tracks the source position, listener orientation and individual rate. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |

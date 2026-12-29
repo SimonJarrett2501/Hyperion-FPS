@@ -1,32 +1,69 @@
-import { loadSamples } from './core/samples.js';
+import { loadSamples, titleSamples, samples } from './core/samples.js';
 import { game } from './core/state.js';
+import { soundOn } from './core/audio.js';
 import { initLanguage, translate } from './ui/language.js';
 import { boot } from './ui/boot.js';
+import { atTitle, showTitle, leaveTitle, refreshLanguage } from './ui/menu.js';
+import { startRadio } from './ui/radio.js';
 
+const $ = id => document.getElementById(id);
+initLanguage();
+refreshLanguage();
+showTitle();
+const radio = loadSamples(game.clips, titleSamples).then(() => {
+  if (atTitle()) startRadio();
+});
+
+// Give the poster a paint before starting shader compilation and bulk downloads.
+// The button and the background loader share this single promise, even on a fast click.
+let engine, running = false;
 async function prepare() {
-  const samples = loadSamples(game.clips);
-  const [{ loadLevel }, { loop, capture, start }] = await Promise.all([
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const [{ loadLevel }, runtime] = await Promise.all([
     import('./rendering/scene.js'), import('./core/game.js'), import('./player/input.js'),
   ]);
-  // A gesture can authorize pointer capture during startup, but never skips it.
-  const cover = document.getElementById('loading');
-  cover.addEventListener('mousedown', capture, {once:true});
-  await Promise.all([loadLevel(), samples]);
-  // Compile and present the first world frame behind the opaque cover.
-  loop(performance.now());
-  return start;
+  engine = runtime;
+  await Promise.all([loadLevel(), radio,
+    loadSamples(game.clips, Object.keys(samples).filter(key => !titleSamples.includes(key)))]);
 }
-
-initLanguage();
-try {
-  const ready = prepare();
-  await boot(ready);
-  const start = await ready;
-  start(true);
-} catch (error) {
-  document.getElementById('helios').hidden = true;
-  const loading = document.getElementById('loading');
-  loading.hidden = false;
-  loading.textContent = translate('Ошибка загрузки комплекса.') + ' ' + error.message;
+const ready = prepare().catch(error => {
   console.error(error);
-}
+  return error;
+});
+$('newGame').onclick = async () => {
+  if (!atTitle()) return;
+  leaveTitle();
+  $('loading').hidden = false;
+  if (!game.first) engine.restart();
+  // Authorize the pointer and audio in the user gesture even on a cold load.
+  soundOn();
+  // A new run can inherit a suspended airlock or wind loop. Keep it silent
+  // through the intro until the first update at spawn has reset the mix.
+  if (game.mix) game.mix.master.gain.value = 0;
+  try {
+    $('screen').requestPointerLock?.()?.catch(() => { game.freeMouse = true; });
+  } catch { game.freeMouse = true; }
+  try {
+    const resources = ready.then(error => {
+      if (error) throw error;
+      if (!running) {
+        engine.loop(performance.now());
+        running = true;
+      }
+    });
+    await boot(resources);
+    game.lock = document.pointerLockElement === $('screen');
+    engine.start(true);
+    if (game.mix && game.sound) game.mix.master.gain.value = 1;
+  } catch (error) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    $('helios').hidden = true;
+    $('loading').textContent = translate('Ошибка загрузки комплекса.') + ' ' + error.message;
+    console.error(error);
+  }
+};
+$('continueGame').onclick = () => {
+  if (game.first || !atTitle()) return;
+  leaveTitle();
+  engine.start();
+};

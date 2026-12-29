@@ -12,7 +12,21 @@ test('dev server serves the entry and ES module, but not project docs', async t 
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /HYPERION: Marthian Recall/);
-  assert.match(html, /src="\.\/src\/main\.js\?v=optic1"/);
+  assert.match(html, /src="\.\/src\/main\.js\?v=radio1"/);
+  assert.match(html, /id="continueGame" hidden/);
+  assert.match(html, /id="newGame"[^>]*>Новая игра/);
+  assert.match(html, /id="exit">Выход/);
+  for (const [asset, type] of [
+    ['assets/ui/title.webp', 'image/webp'],
+    ['assets/audio/constant-statics.mp3', 'audio/mpeg'],
+    ['assets/audio/temporary-statics.mp3', 'audio/mpeg'],
+    ['src/ui/title.css', 'text/css'],
+  ]) {
+    const resource = await fetch(base + '/' + asset);
+    assert.equal(resource.status, 200);
+    assert.ok(resource.headers.get('content-type').startsWith(type));
+    await resource.body.cancel();
+  }
   const module = await fetch(base + '/src/main.js');
   assert.equal(module.status, 200);
   assert.match(module.headers.get('content-type'), /javascript/);

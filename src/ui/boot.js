@@ -8,7 +8,7 @@ async function emblem() {
   if (root.localName !== 'svg') throw Error('Helios SVG');
   const holder = byId('helios');
   holder.classList.add('centered');
-  holder.append(root);
+  holder.replaceChildren(root);
   // The supplied animation holds the unfolded figure between 39.5% and 57.6%.
   // Scrub the original SMIL tracks, retaining the exact pivots and easing.
   root.pauseAnimations();
@@ -44,6 +44,7 @@ async function emblem() {
 }
 
 export async function boot(resources) {
+  for (const animation of byId('caption').getAnimations()) animation.cancel();
   const [dock] = await Promise.all([emblem(), resources]);
   await dock();
   const hud = byId('visor');

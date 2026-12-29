@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HYPERION: Marthian Recall</title>
+<link rel="preload" href="./assets/ui/title.webp" as="image">
 <link rel="preload" href="./assets/ui/helios.svg" as="fetch" crossorigin>
 <link rel="stylesheet" href="./src/ui/game.css?v=stasis1">
 <link rel="preload" href="./assets/ui/panel.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="./src/ui/menu.css?v=stasis1">
+<link rel="stylesheet" href="./src/ui/title.css?v=radio1">
 </head>
 <body>
 <canvas id="screen" tabindex="0" aria-label="Гиперион. Горно-литейный комплекс на Марсе"></canvas>
-<div id="loading"><div id="caption" role="status">Загрузка<span>...</span></div></div>
+<div id="loading" hidden><div id="caption" role="status">Загрузка<span>...</span></div></div>
 <div id="helios" aria-hidden="true"></div>
 <div id="visor">
  <div id="damage"></div>
@@ -66,8 +68,35 @@
  </div>
  <div id="prompt" hidden></div>
 </div>
-<div id="menu" hidden role="dialog" aria-modal="true" aria-label="Hyperion">
- <section id="mainPanel" class="holo">
+<div id="menu" class="title" role="dialog" aria-modal="true" aria-label="Hyperion">
+ <div id="titleArt" aria-hidden="true">
+  <div class="poster"></div>
+  <div class="tear"></div>
+  <canvas width="384" height="216" id="static"></canvas>
+ </div>
+ <section id="front">
+  <h1 aria-label="HYPERION: Marthian Recall">
+   <svg viewBox="0 0 883 102" fill="currentColor" aria-hidden="true">
+    <g transform="translate(33 1) skewX(-18)" fill-rule="evenodd">
+     <path d="M0 0H24V38H82V0H106V100H82V60H24V100H0Z"/>
+     <path d="M114 0H143L172 40L201 0H229L184 60V100H160V60Z"/>
+     <path d="M236 0H325L340 15V55L325 70H260V100H236ZM260 21V49H312L316 45V25L312 21Z"/>
+     <path d="M353 0H448V21H377V39H441V60H377V79H448V100H353Z"/>
+     <path d="M461 0H550L565 15V51L550 66H540L572 100H540L508 66H485V100H461ZM485 21V45H537L541 41V25L537 21Z"/>
+     <path d="M581 0H605V100H581Z"/>
+     <path d="M634 0H714L730 16V84L714 100H634L618 84V16ZM648 21L642 27V73L648 79H700L706 73V27L700 21Z"/>
+     <path d="M743 0H767L825 64V0H849V100H825L767 36V100H743Z"/>
+    </g>
+   </svg>
+   <span>MARTHIAN RECALL</span>
+  </h1>
+  <nav id="titleChoices">
+   <button id="continueGame" hidden>Продолжить</button>
+   <button id="newGame" class="chosen">Новая игра</button>
+   <button id="titleConfig">Конфигурация</button>
+  </nav>
+ </section>
+ <section id="mainPanel" class="holo" hidden>
   <svg class="rails" viewBox="0 0 820 604" aria-hidden="true">
    <defs>
     <linearGradient id="railLight">
@@ -88,7 +117,7 @@
    <button id="go" class="chosen">Продолжить</button>
    <button id="reset">Респавн</button>
    <button id="configure">Конфигурация</button>
-   <button id="exit" disabled>Выход</button>
+   <button id="exit">Выход</button>
   </nav>
  </section>
  <section id="configPanel" class="subpanel" hidden>
@@ -103,7 +132,7 @@
    </div>
    <label for="sens">Чувствительность мыши <span class="slider"><input id="sens" type="range" min="2" max="24" value="9"><output id="sensValue" for="sens">9</output></span></label>
    <div><span>Управление</span><button id="bindings">Клавиши</button></div>
-   <label>Мимика <select id="expression"><option value="auto">Авто</option><option value="still">Покой</option><option value="frown">Хмурится</option><option value="talk">Речь</option><option value="manual">Вручную</option></select></label>
+   <label id="expressionRow">Мимика <select id="expression"><option value="auto">Авто</option><option value="still">Покой</option><option value="frown">Хмурится</option><option value="talk">Речь</option><option value="manual">Вручную</option></select></label>
    <label>Экран <button id="full">На весь экран</button></label>
   </div>
   <div id="manual" hidden>
@@ -141,6 +170,8 @@
 <script type="importmap">
 {
   "imports": {
+    "./src/ui/radio.js": "./src/ui/radio.js?v=radio1",
+    "./src/ui/title.js": "./src/ui/title.js?v=radio1",
     "./src/station/motion.js": "./src/station/motion.js?v=station2",
     "./src/combat/damage.js": "./src/combat/damage.js?v=depot6",
     "./src/combat/ballistics.js": "./src/combat/ballistics.js?v=depot6",
@@ -151,34 +182,34 @@
     "./src/combat/ragdoll.js": "./src/combat/ragdoll.js?v=contact1",
     "./src/combat/rig.js": "./src/combat/rig.js?v=contact1",
     "./src/player/optics.js": "./src/player/optics.js?v=optic1",
-    "./src/ui/boot.js": "./src/ui/boot.js?v=optic1",
+    "./src/ui/boot.js": "./src/ui/boot.js?v=radio1",
     "./src/core/state.js": "./src/core/state.js?v=optic1",
     "./src/rendering/vision.js": "./src/rendering/vision.js?v=stasis1",
-    "./src/core/samples.js": "./src/core/samples.js?v=stasis1",
+    "./src/core/samples.js": "./src/core/samples.js?v=radio1",
     "./src/levels/atmosphere.js": "./src/levels/atmosphere.js?v=slab1",
     "./src/weapons/rpk29.js": "./src/weapons/rpk29.js?v=depot6",
     "./src/core/reset.js": "./src/core/reset.js?v=delta1",
     "./src/core/acoustics.js": "./src/core/acoustics.js?v=stasis1",
     "./src/core/stasis.js": "./src/core/stasis.js?v=stasis1",
-    "./src/ui/menu.js": "./src/ui/menu.js?v=stasis1",
-    "./src/core/audio.js": "./src/core/audio.js?v=stasis1",
+    "./src/ui/menu.js": "./src/ui/menu.js?v=radio1",
+    "./src/core/audio.js": "./src/core/audio.js?v=radio1",
     "./src/core/math.js": "./src/core/math.js?v=bridge5",
     "./src/levels/layout.js": "./src/levels/layout.js?v=depot6",
     "./src/levels/doors.js": "./src/levels/doors.js?v=slab1",
     "./src/rendering/scene.js": "./src/rendering/scene.js?v=stasis1",
     "./src/rendering/bridge.js": "./src/rendering/bridge.js?v=span1",
     "./src/rendering/visibility.js": "./src/rendering/visibility.js?v=span1",
-    "./src/core/game.js": "./src/core/game.js?v=stasis1",
+    "./src/core/game.js": "./src/core/game.js?v=radio1",
     "./src/levels/sg1.js": "./src/levels/sg1.js?v=acoustic1",
     "./src/physics/kinematics.js": "./src/physics/kinematics.js?v=lip1",
     "./src/physics/movement.js": "./src/physics/movement.js?v=depot6",
 
-    "./src/ui/language.js": "./src/ui/language.js?v=stasis1",
+    "./src/ui/language.js": "./src/ui/language.js?v=radio1",
     "./src/ui/hud.js": "./src/ui/hud.js?v=delta1",
-    "./src/player/input.js": "./src/player/input.js?v=stasis1",
+    "./src/player/input.js": "./src/player/input.js?v=radio1",
     "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=bridge5"
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=optic1"></script>
+<script type="module" src="./src/main.js?v=radio1"></script>
 </body></html>

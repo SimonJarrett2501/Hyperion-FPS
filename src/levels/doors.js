@@ -6,7 +6,8 @@ import { noise } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { msg } from '../ui/hud.js';
 import { map } from './sg1.js';
-import { ray } from '../physics/movement.js';
+import { controlAt } from './controls.js';
+import { basisCam, EYE, ray } from '../physics/movement.js';
 
 function swing(d, k) {
   d.q = k;
@@ -41,31 +42,32 @@ function closestPoint(d, x, z) {
 }
 function focusPanel() {
   const { x, z } = game.player;
-  if (!inChamber(x, z)) return false;
-  const dx = -12.136 - x,
-    dz = -2.8 - z,
-    dy = 1.49 - (1.89 - live.crouch * 0.318 + game.altitude);
-  const length = Math.hypot(dx, dy, dz);
-  const along = dx * Math.sin(game.yaw) - dz * Math.cos(game.yaw);
-  return (
-    length < 1.86 &&
-    along > 0 &&
-    along * Math.cos(game.pitch) + dy * Math.sin(game.pitch) > length * 0.68
+  return controlAt(
+    [x, EYE - live.crouch * .318 + game.altitude, z],
+    basisCam(game.yaw,game.pitch)[1],
+    game.shotRay,
   );
 }
+function lockHint(d) {
+  if (!d.airlock) return 'Заперто';
+  return inChamber(game.player.x, game.player.z)
+    ? 'Выровняй давление на панели'
+    : 'Вызови шлюз кнопкой у двери';
+}
 function interact() {
-  if (focusPanel()) {
-    if (!game.air.cycling) {
-      game.remain = 0;
-      beginCycle(game.air, map.doors);
-    }
+  const control = focusPanel();
+  if (control) {
+    game.remain = 0;
+    const accepted = beginCycle(game.air, map.doors, control.type);
+    game.air.press = { control, time: game.time, accepted };
+    noise(accepted ? 'button-granted' : 'button-denied', 1, control.center);
     return;
   }
   let d = focusDoor();
   if (!d) return;
   if (d.lock) {
     noise('door-handle-blocked');
-    msg(d.airlock ? 'Выровняй давление на панели' : 'Дверь заперта');
+    msg(d.airlock ? lockHint(d) : 'Дверь заперта');
     d.tryT = 0.26;
     return;
   }
@@ -133,4 +135,4 @@ function doorTick(dt) {
   }
 }
 
-export { setupDoors, closestPoint, interact, focusDoor, focusPanel, doorTick };
+export { setupDoors, closestPoint, interact, focusDoor, focusPanel, lockHint, doorTick };

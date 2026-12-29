@@ -6,15 +6,19 @@ export const survivalLimit = 120;
 export const foundationY = -20;
 
 export function initialAtmosphere() {
-  return { vacuum: false, cycling: false, remaining: 0, exposure: 0, vision: 0 };
+  return { vacuum: false, cycling: false, call: null, remaining: 0, exposure: 0, vision: 0 };
 }
 export function syncLocks(air, doors) {
   for (const d of doors) {
     if (d.airlock) d.lock = air.cycling || (d.airlock === 'outer') !== air.vacuum;
   }
 }
-export function beginCycle(air, doors) {
-  if (air.cycling) return;
+// External switches request their own side. Never reverse a running cycle
+// or pump a chamber that already matches the caller's pressure.
+export function beginCycle(air, doors, control = 'panel') {
+  if (air.cycling || control === 'gate') return false;
+  if (control !== 'panel' && (control === 'outer') === air.vacuum) return false;
+  air.call = control === 'panel' ? null : control;
   air.cycling = true;
   air.remaining = cycleSeconds;
   syncLocks(air, doors);
@@ -22,19 +26,32 @@ export function beginCycle(air, doors) {
     if (!d.airlock || (!d.q && !d.busy)) continue;
     Object.assign(d, { busy: true, begin: d.q, goal: 0, t: 0, tryT: 0 });
   }
+  return true;
 }
 export function cycleTick(air, doors, x, z, dt) {
   if (!air.cycling) return;
-  if (inChamber(x, z)) {
+  if (air.call || inChamber(x, z)) {
     if (doors.some((d) => d.airlock && (d.q > 0 || d.goal))) return;
     air.remaining -= dt;
     if (air.remaining > 1e-8) return;
     air.vacuum = !air.vacuum;
   }
   // If the operator slips through a closing door, keep the previous pressure.
+  air.call = null;
   air.cycling = false;
   air.remaining = 0;
   syncLocks(air, doors);
+}
+
+// The centre of the supplied dial is 1 atm. Its left stop is below
+// the lowest printed graduation. The pointer waits for both door seals.
+export function gaugeAngle(air) {
+  const progress = air.cycling ? 1 - air.remaining / cycleSeconds : 0;
+  const drop = air.vacuum ? 1 - progress : progress;
+  // 22.5° per 0.2 atm through the last printed mark (0.4). Compress
+  // the remaining travel to keep the tip above the lower bezel.
+  const degrees = Math.min(drop,.6)*112.5 + Math.max(0,drop-.6)*42.5;
+  return degrees * Math.PI / 180;
 }
 
 export function exposed(air, x, z) {

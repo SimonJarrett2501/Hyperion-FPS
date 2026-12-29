@@ -9,7 +9,7 @@ import { $ } from '../rendering/webgl.js';
 import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
-import { focusDoor, focusPanel } from '../levels/doors.js';
+import { focusDoor, focusPanel, lockHint } from '../levels/doors.js';
 
 const text = (key, value) => {
   const v = translate(value);
@@ -113,6 +113,7 @@ function ui() {
   );
   $('seal').hidden = !game.open;
   $('seal').classList.toggle('danger', game.open && exposed(air, x, z));
+  const control = focusPanel();
   let d = focusDoor(),
     s = '';
   if (game.remain > 0) s = game.hint;
@@ -120,16 +121,15 @@ function ui() {
     s = map.doors.some((d) => d.airlock && d.q > 0)
       ? 'Закрытие дверей'
       : translate('Выравнивание давления') + ' · ' + Math.ceil(air.remaining);
-  else if (focusPanel()) s = air.vacuum ? 'Е   ·   Впустить воздух' : 'Е   ·   Откачать воздух';
+  else if (control?.type === 'panel') s = air.vacuum ? 'Е   ·   Впустить воздух' : 'Е   ·   Откачать воздух';
+  else if (control) s = control.type === 'gate' ? 'Е   ·   Нажать кнопку' : 'Е   ·   Вызвать шлюз';
   else if (d && !d.busy) {
     let toward =
       dot([game.player.x - d.x, 0, game.player.z - d.z], [Math.sin(d.a), 0, Math.cos(d.a)]) *
         d.sign <
       0;
     s = d.lock
-      ? d.airlock
-        ? 'Выровняй давление на панели'
-        : 'Заперто'
+      ? lockHint(d)
       : d.q > 0.5
         ? 'Е   ·   Закрыть'
         : toward

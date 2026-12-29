@@ -1,3 +1,4 @@
+import { prepareControls } from './controls.js';
 import { warehouseClearance } from '../physics/warehouse.js';
 import { makeMesh, mapSurfaces, traceSurfaces } from '../physics/surfaces.js';
 import { drawMarks } from './decals.js';
@@ -77,7 +78,7 @@ void main(){
 }`,
   `
 flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
-uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish;
+uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs;
 uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -110,9 +111,27 @@ void main(){
    line=mix(line,vec2(.020),smoothstep(.34,.94,footprint));
    color=vec4(base,.87*(line.x+line.y-line.x*line.y));return;
  }
- if(kind==17||kind==18){
+ if(kind==44){
+   float ink=texture(glyphs,tc,-.45).r;
+   if(ink<.5)discard;
+   color=vec4(.035,.023,.018,1.);return;
+ }
+ if(kind==45){
+   float rim=pow(1.-abs(dot(N,V)),2.);
+   vec3 R=reflect(-V,N);
+   float strip=smoothstep(.96,.995,dot(R,normalize(vec3(.87,.43,.25))));
+   strip+=.32*(1.-smoothstep(.02,.08,abs(R.y-.32))) * smoothstep(.4,.92,R.x);
+   color=vec4(mix(vec3(.54,.75,.86),vec3(1.,.96,.82),strip),.068+.37*rim+.34*strip);
+   return;
+ }
+ if(kind==46){
+   float scan=.035*sin(p.y*1450.);
+   float pulse=abs(chamber)>1.1 ? .5+.12*cos(chamber*10.) : 1.;
+   color=vec4(base*(pulse+scan),1.);return;
+ }
+ if(kind==18){
    bool outer=p.z< -4.;
-   bool ready=kind==17||(outer==(chamber>0.));
+   bool ready=outer==(chamber>0.);
    vec3 led=ready?vec3(.36,1.,.71):vec3(1.,.193,.049);
    if(abs(chamber)>1.1) led=vec3(1.,.57,.06)*(.8+.2*cos(chamber*12.));
    color=vec4(led,1.);return;
@@ -234,6 +253,11 @@ void main(){
  if(kind==5 && p.z>${deckEnd.toFixed(3)}){color=vec4(d*1.22,1.);return;}
  float hot=clamp(refl.y,0.,1.);
  float spec=(.095+.78*pow(hot,11.)+.32*pow(hot,3.)*(.52+sin(refl.x*12.)*.44))*shine;
+ if(st.y< -1.1 && !moving){
+   // Wall-mounted hardware has no lightmap. Give the bevels a high key light.
+   lit=vec3(.86+.28*N.y+.1*abs(N.z));
+   spec+=.26*pow(max(0.,dot(refl,normalize(vec3(.76,.53,.38)))),17.);
+ }
  vec3 col=d*lit+spec*lit*vec3(1.,.89,.77);
  // Dust-softened shadows cast across the roadway by the west pier line.
  if(p.z < -10.7 && abs(p.x)<5.91 && height<.14 && height>-.02){
@@ -430,9 +454,10 @@ function mapBuffer(vertices) {
   gl.bindVertexArray(null);
   return vao;
 }
-let drawStation;
+let drawStation, controls;
+const controlWorld = m => mat4(scene, 'world', m);
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish, delta, rig] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta, rig, switches] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -442,6 +467,7 @@ async function loadLevel() {
     resource('textures/door.jpg', 'image'),
     loadDelta(),
     loadStation(),
+    resource('models/airlock.bin'),
   ]);
 
   game.model = m;
@@ -460,6 +486,7 @@ async function loadLevel() {
   }
   game.warehouseClearance = warehouseClearance(world,map.batches);
   const surfaces = mapSurfaces(world,map,instances,()=>game.deployment);
+  controls = prepareControls(switches, mapBuffer, surfaces, game);
   drawStation = prepareStation(rig,surfaces,()=>game.stationTime);
   game.shotRay = (origin, direction) => traceSurfaces(surfaces,origin,direction);
   mapVAO = mapBuffer(world);
@@ -481,6 +508,7 @@ async function loadLevel() {
     texture(new Uint8Array(logo), 1184, 568),
     texture(sky),
     texture(finish, 0, 0, false, true),
+    texture(controls.glyphs, 1024, 64),
   ];
   finish.close?.();
   sky.close?.();
@@ -580,12 +608,13 @@ function renderFrame(w, h) {
     'chamber',
     (game.air.vacuum ? 1 : -1) * (game.air.cycling ? 2 + game.air.remaining : 1),
   );
-  gl.bindVertexArray(mapVAO);
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish'][i]), i);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs'][i]), i);
   });
+  controls.render(pv,controlWorld,false);
+  gl.bindVertexArray(mapVAO);
   let glass = false;
   for (let [g, t, begin, count] of map.batches) {
     if (!g && !t) {
@@ -617,6 +646,7 @@ function renderFrame(w, h) {
     mat4(scene, 'world', !g ? I : map.doors[(g - 1) >> 1][g % 2 ? 'transform' : 'handle']);
     drawMap(begin, count);
   }
+  controls.render(pv,controlWorld,true);
   // The squad now patrols from level start. Skip the entire group behind
   // the passage gate, then cull individuals outside the camera frustum.
   const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : game.enemies.filter(e=>{

@@ -39,6 +39,8 @@ export const samples = {
   'door-handle-close': [0.43, 0.14],
   'door-handle-blocked': [0.52, 0.025],
   'door-operated': [0.81, 0],
+  'button-granted': [0.55, 0],
+  'button-denied': [0.55, 0],
   airlock: [0.95, 0],
   'walk-concrete': [0.68, 0, [0.2, 0.79, 1.33, 1.89, 2.43, 3.01], 0.46],
   'walk-metal': [0.32, 0, [0.4, 0.9, 1.42, 1.97, 2.45, 2.96, 3.42], 0.4],

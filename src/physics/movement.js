@@ -9,7 +9,7 @@ import {
   support,
   bayClearance,
 } from './sg1.js';
-import { station, vestibuleEnd, hasFloorPlan, roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
+import { metalFloor, station, vestibuleEnd, hasFloorPlan, roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
 import { live } from '../player/animation.js';
 import { contact } from '../core/audio.js';
@@ -23,8 +23,10 @@ const EYE = 1.89;
 const hop = () => game.altitude;
 const hulls = map.solids.slice(-map.cars.length);
 const fixedSolids = map.solids.slice(0, -map.cars.length);
+const metalSolids = new Set(map.metalSolids.map((i) => map.solids[i]));
 // Body and swept hatch. The low circular base is a walkable floor.
 fixedSolids.push([station.x - 0.24, 0, station.z - 0.65, station.x + 0.25, 1.65, station.z + 0.15]);
+metalSolids.add(fixedSolids.at(-1));
 const cabins = map.cars.map(([x, z], i) => [
   hulls[i][0],
   0,
@@ -213,7 +215,11 @@ function ray(org, v, skip = 0) {
     if (org[2] >= 30.5 && org[2] <= 56.5 && org[0] < 5.65) plane(6 - 30.5 * rampGrade, rampGrade, 30.5, 56.5, -1);
     else plane(roofHeight(org[0], org[2]), 0, -10.7, Infinity, -1);
   }
-  return { t: near, n: normHit, point: vadd(org, v, near), obj };
+  const point = vadd(org, v, near);
+  const metal = obj
+    ? !Array.isArray(obj) || metalSolids.has(obj)
+    : normHit[1] > 0 && metalFloor(point[0], point[2]);
+  return { t: near, n: normHit, point, obj, metal };
 }
 function move(dx, dz) {
   let x = game.player.x + dx,

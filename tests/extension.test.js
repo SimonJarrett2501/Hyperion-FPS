@@ -159,3 +159,13 @@ test('the valley has no floor or indoor air along either side of the building', 
   cycleTick(air, [], 35, -2, 5);
   assert.ok(!air.vacuum && !air.cycling);
 });
+
+test('the two removed warehouse posts leave no solid or metal collision behind', () => {
+  for (const x of [-23, 23]) {
+    assert.ok(!map.solids.some(([x0, y0, z0, x1, y1, z1]) =>
+      x0 < x && x < x1 && y0 < 0 && y1 > 0 && z0 < 86.88 && 86.88 < z1));
+  }
+  assert.ok(map.metalSolids.every(i => map.solids[i]));
+  for (const b of map.solids.slice(-map.cars.length))
+    assert.ok(map.metalSolids.includes(map.solids.indexOf(b)));
+});

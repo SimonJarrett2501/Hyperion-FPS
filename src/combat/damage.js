@@ -10,18 +10,22 @@ export function takeHit(vitals, zone, open) {
   const shielded = vitals.armour > 0;
   const exposed = zone === 'face' && open;
   const part = group === 'head' ? 'head' : zone;
-  const chest = part.endsWith('chest');
+  if (shielded && !exposed) {
+    vitals.armour = Math.max(0, vitals.armour - balance.wear[group]);
+    // The last intact point still absorbs this shot. Only wounds update Helios.
+    if (part.endsWith('chest')) return false;
+  }
   vitals.zones[part] = Math.min(4, (vitals.zones[part] || 0) + 1);
   vitals.flash = 0.32;
   if (exposed) {
     vitals.exposedFace = true;
     vitals.zones.head = 4;
     vitals.health = 0;
-    return;
+    return true;
   }
-  if (shielded) vitals.armour = Math.max(0, vitals.armour - balance.wear[group]);
-  const amount = balance.ak[group] * (shielded ? (chest ? 0 : balance.protectedFraction) : 1);
+  const amount = balance.ak[group] * (shielded ? balance.protectedFraction : 1);
   vitals.health = Math.max(0, vitals.health - amount);
+  return true;
 }
 export function category(zone) {
   return zone === 'head' || zone === 'face'
@@ -98,6 +102,10 @@ export function playerZones(av, body) {
     ['head', 'head', head, vadd(head, [0, 0.139, 0]), 0.129],
   ];
   const hip = at('Pelvis');
+  // Follow the breastplate even when a shoulder swings out with the rifle.
+  // Overlap the two halves at the sternum without covering the forearms.
+  const chest = at('Chest');
+  const right = norm(diff(at('UpperArm.R'), at('UpperArm.L')));
   for (const [s, k] of [
     ['right', 'R'],
     ['left', 'L'],
@@ -111,8 +119,9 @@ export function playerZones(av, body) {
     const low = mixv(hip, leg, 0.79);
     const high = mixv(neck, arm, 0.54);
     const mid = mixv(low, high, 0.48);
+    const plate = (t) => vadd(mixv(chest, neck, t), right, k === 'R' ? 0.082 : -0.082);
     for (const [type, a, b, r] of [
-      ['chest', vadd(mid, [0, 0.07, 0]), high, 0.136],
+      ['chest', plate(0.23), plate(0.78), 0.14],
       ['abdomen', low, mid, 0.12],
       ['upper-arm', arm, elbow, 0.098],
       ['hand', elbow, hand, 0.087],

@@ -35,6 +35,8 @@ export function zoneAt(x, z) {
   return z < 15.75 ? 'Бокс 01' : 'Бокс 02';
 }
 
+export const metalFloor = (x, z) =>
+  inBay(x, z) || (z < -10.7 && x < -5.9) || plinthHeight(x, z) > 0;
 export const inBay = (x, z) => x < -5.5 && z >= 11.05 && z < 20.45;
 export function roofHeight(x, z) {
   if (z < -10.7 || !hasFloorPlan(x, z)) return Infinity;

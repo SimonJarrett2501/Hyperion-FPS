@@ -1,3 +1,4 @@
+import { flyby, impact } from '../src/combat/ballistics.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
@@ -34,5 +35,25 @@ test('drawing and stowing the RPK each play a single recording within the clip',
     const [[time, sound]] = events[action];
     assert.equal(sound, key);
     assert.ok(key in samples && time > 0 && time < 1.8);
+  }
+});
+
+test('flyby uses the nearest point on the unobstructed forward shot', () => {
+  const clips = [];
+  const play = (...args) => clips.push(args);
+  const eye = [0, 1.8, 0], dir = [0, 0, 1];
+  flyby(play, eye, [0.3, 1.8, -5], dir, 4.9);
+  flyby(play, eye, [0.3, 1.8, 1], dir, 60);
+  flyby(play, eye, [0, 4, -5], dir, 60);
+  assert.equal(clips.length, 0);
+  flyby(play, eye, [-0.5, 1.8, -5], dir, 6);
+  assert.equal(clips[0][0], 'bullet-flyby');
+  assert.deepEqual(clips[0][2], [-0.5, 1.8, 0]);
+  for (const metal of [false, true]) {
+    impact(play, metal, eye);
+    const [key, , point] = clips.at(-1);
+    assert.match(key, metal ? /^bullet-metal-[123]$/ : /^bullet-concrete-[123]$/);
+    assert.ok(samples[key]);
+    assert.equal(point, eye);
   }
 });

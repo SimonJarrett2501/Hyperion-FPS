@@ -9,9 +9,9 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
 | src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
-| src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
+| src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, ballistics.js for stance spread and bullet sounds, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
-| src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js. cargo.js handles oriented crate rims and roof support |
+| src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js. cargo.js handles oriented crate rims and roof support. sg1.json metalSolids lists indices into solids for impact sounds. Keep them in sync when reordering collision geometry. |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for visor optics and hypoxia |
 | src/ui/ | boot.js for loading and reveal, HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |

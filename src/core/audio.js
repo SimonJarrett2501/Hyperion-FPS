@@ -94,7 +94,7 @@ export function contact(landing = false) {
   noise(footstep(x, z, running), landing ? 1.4 : game.locomotion === 'duck' ? 0.52 : 1);
 }
 
-function noise(k, volume = 1) {
+function noise(k, volume = 1, point) {
   if (!game.sound || !game.audio) return;
   const sample = samples[k];
   if (sample && !game.clips[k]) {
@@ -119,7 +119,15 @@ function noise(k, volume = 1) {
   node.buffer = game.clips[k];
   node.playbackRate.value = Math.sqrt(game.speed);
   node.connect(gain);
-  gain.connect(game.audio.destination);
+  if (point) {
+    const dx = point[0] - game.player.x, dz = point[2] - game.player.z;
+    const yaw = game.yaw + (game.third ? game.orbit : 0);
+    const pan = game.audio.createStereoPanner();
+    pan.pan.value = 0.9 * (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(0.25, Math.hypot(dx, dz));
+    const distance = Math.hypot(dx, dz, point[1] - game.altitude - 1.6);
+    gain.gain.value *= Math.min(1, 5 / distance);
+    gain.connect(pan).connect(game.audio.destination);
+  } else gain.connect(game.audio.destination);
   if (hits) {
     const index = cursor[k] || 0;
     cursor[k] = (index + 1) % hits.length;

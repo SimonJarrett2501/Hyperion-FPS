@@ -1,3 +1,4 @@
+import { flyby, impact, shotSpread } from './ballistics.js';
 import { clamp, diff, mixv, norm, step, vadd } from '../core/math.js';
 import { GRAVITY } from '../physics/kinematics.js';
 import { warehouse, ground, onApproach } from './arena.js';
@@ -182,6 +183,13 @@ function orders(g, dt, io, eye) {
     signalAttack(g);
 }
 
+function aim(e, g, duration) {
+  e.mode = 'aim';
+  e.crouchAim = e.visible && distance(e, g.player) >= balance.crouchRange;
+  // Give the soldier time to settle and finish a burst after the current cooldown.
+  e.wait = e.crouchAim ? Math.max(duration, e.reload + 4 * balance.burstInterval) : duration;
+}
+
 function plan(e, g, hidden) {
   if (g.deployment.phase === 'idle') {
     run(e, g.arena.wander(e), 'run');
@@ -198,8 +206,7 @@ function plan(e, g, hidden) {
   }
   if (e.mode === 'rush') {
     if (e.visible) {
-      e.mode = 'aim';
-      e.wait = rand(1, 2);
+      aim(e, g, rand(1, 2));
     } else {
       const candidates = g.arena.nodes
         .filter((q) => !hidden(q))
@@ -221,8 +228,7 @@ function plan(e, g, hidden) {
     return;
   }
   if (e.mode === 'peek' || (e.visible && e.mode === 'run' && Math.random() < 0.6)) {
-    e.mode = 'aim';
-    e.wait = rand(0.85, 1.62);
+    aim(e, g, rand(0.85, 1.62));
     return;
   }
   if (e.mode === 'aim' && e.wait > 0) return;
@@ -304,14 +310,16 @@ function manoeuvre(e, g, dt, hidden) {
   e.stride += clamp(speed / balance.speed - e.stride, -dt * 6, dt * 6);
   e.stride = clamp(e.stride, 0, 1);
   e.phase += dt * speed * 3.45;
-  e.duck += clamp((e.mode === 'hide' ? 1 : e.mode === 'aim' ? 0.35 : 0) - e.duck, -dt * 4, dt * 4);
+  if (e.mode === 'aim' && !e.visible) e.crouchAim = false;
+  const low = e.mode === 'hide' || (e.mode === 'aim' && e.crouchAim);
+  e.duck += clamp(Number(low) - e.duck, -dt * 4, dt * 4);
 }
 function lineClear(ray, from, to) {
   const delta = diff(to, from);
   return ray(from, norm(delta)).t >= Math.hypot(...delta) - 0.01;
 }
 
-function enemyShot(e, g, io) {
+function enemyShot(e, g, io, eye) {
   const zones = io.player();
   const choice = Math.random();
   const targets =
@@ -323,7 +331,7 @@ function enemyShot(e, g, io) {
   const [, , a, b] = targets[Math.floor(Math.random() * targets.length)];
   const aim = mixv(a, b, Math.random());
   const delta = diff(aim, e.muzzle);
-  const error = balance.spread * (1 + e.stride * 0.65) * Math.max(5, Math.hypot(...delta));
+  const error = shotSpread(e) * Math.max(5, Math.hypot(...delta));
   const dir = norm(delta.map((v) => v + rand(-error, error)));
   const wall = io.ray(e.muzzle, dir);
   const hit = trace(zones, e.muzzle, dir, wall.t);
@@ -337,9 +345,12 @@ function enemyShot(e, g, io) {
   e.recoil = 1;
   e.flash = 0.067;
   if (hit) {
-    takeHit(g.vitals, hit.zone, io.visorOpen);
-    io.hurt();
-  } else if (wall.t < 45) {
+    if (g.vitals.armour > 0 && !(hit.zone === 'face' && io.visorOpen)) impact(io.sound, true);
+    if (takeHit(g.vitals, hit.zone, io.visorOpen)) io.hurt();
+  } else {
+    flyby(io.sound, eye, e.muzzle, dir, wall.t);
+    if (wall.t < 60) impact(io.sound, wall.metal, wall.point);
+    if (wall.t >= 45) return;
     for (let i = 0; i < 4; i++)
       g.sparks.push({
         p: wall.point,
@@ -407,9 +418,11 @@ export function battleTick(g, dt, io) {
       e.reload = Math.max(e.reload - dt, 0.28);
       continue;
     }
-    if ((e.reload -= dt) <= 0) {
+    e.reload -= dt;
+    if (e.mode === 'aim' && e.crouchAim && e.duck < 0.99) continue;
+    if (e.reload <= 0) {
       if (e.burst <= 0) e.burst = 2 + Math.floor(Math.random() * 3);
-      enemyShot(e, g, io);
+      enemyShot(e, g, io, eye);
       e.reload = --e.burst ? balance.burstInterval : rand(1.05, 2.15);
       if (!v.health) return;
     }

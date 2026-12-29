@@ -1,3 +1,4 @@
+import { shotSpread } from '../src/combat/ballistics.js';
 import { animate } from '../src/combat/rig.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -241,4 +242,50 @@ test('a rifle against the wall and a rolling casualty do not launch on short fra
     simulate(e, g.arena, 1 / 60);
     assert.deepEqual(e.points, settled);
   }
+});
+
+test('both breastplate halves absorb hits without wound colours or a damage flash', () => {
+  const v = freshVitals();
+  for (let i = 0; i < 10; i++) {
+    assert.equal(takeHit(v, i % 2 ? 'left-chest' : 'right-chest', false), false);
+    assert.equal(v.armour, 100 - (i + 1) * 10);
+    assert.equal(v.health, 100);
+    assert.equal(v.flash, 0);
+    assert.deepEqual(v.zones, {});
+  }
+  assert.equal(takeHit(v, 'left-chest', false), true);
+  assert.equal(v.health, 82);
+  assert.deepEqual(v.zones, { 'left-chest': 1 });
+});
+
+test('a distant stop settles into a tighter crouched burst, a close one stays upright', () => {
+  for (const range of [5, 12]) {
+    const g = scene();
+    advance(g, 12);
+    g.enemies.length = 1;
+    const e = g.enemies[0];
+    Object.assign(e, { x: 0, z: 70, yaw: Math.PI, rollProgress: 0, duck: 0, stride: 0 });
+    animate(e);
+    g.player.z = 70 - range;
+    g.deployment.hit = true;
+    const shots = [];
+    const eye = [0, ground + 1.8, g.player.z];
+    const zone = ['left-chest', 'chest', eye, eye, 0.12];
+    const io = {
+      eyeY: eye[1],
+      ray: () => ({ t: 60 }),
+      player: () => [zone, zone, zone],
+      hurt() {},
+      sound(key) {
+        if (key === 'delta-shot') shots.push([e.duck, shotSpread(e)]);
+      },
+    };
+    for (let i = 0; i < 58; i++) battleTick(g, 1 / 60, io);
+    assert.ok(shots.length >= 2);
+    for (const [duck, spread] of shots) {
+      assert.equal(duck, range > 8 ? 1 : 0);
+      assert.equal(spread, range > 8 ? balance.crouchedSpread : balance.spread);
+    }
+  }
+  assert.ok(balance.crouchedSpread < balance.spread && balance.spread > 0.033);
 });

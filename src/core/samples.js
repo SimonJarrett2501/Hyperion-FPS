@@ -1,5 +1,5 @@
 import { lines } from '../combat/voices.js';
-import { inBay } from '../levels/layout.js';
+import { metalFloor } from '../levels/layout.js';
 
 // Gain, leading silence in seconds, optional per-contact offsets and duration.
 // The original four-second recordings stay intact. Skip incomplete edge hits.
@@ -8,6 +8,13 @@ export const samples = {
   'rifle-putting-back': [0.34, 0],
   'magazine-drop': [0.24, 0.2],
   ...Object.fromEntries(Object.values(lines).flat().map(key=>[key,[1,0]])),
+  'bullet-metal-1': [0.34, 0],
+  'bullet-metal-2': [0.30, 0],
+  'bullet-metal-3': [0.19, 0],
+  'bullet-concrete-1': [0.34, 0],
+  'bullet-concrete-2': [0.29, 0.128],
+  'bullet-concrete-3': [0.21, 0],
+  'bullet-flyby': [0.53, 0.47],
   'delta-shot': [3.1, 0],
   'rpk-shot': [1.128, 0],
   'aiming-on': [1.95, 0.175],
@@ -31,7 +38,7 @@ export const samples = {
 };
 
 export function footstep(x, z, running) {
-  const metal = inBay(x, z) || (z < -10.7 && x < -5.9);
+  const metal = metalFloor(x, z);
   return (running ? 'run-' : 'walk-') + (metal ? 'metal' : 'concrete');
 }
 

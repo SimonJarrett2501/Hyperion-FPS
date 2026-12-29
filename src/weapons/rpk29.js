@@ -1,3 +1,4 @@
+import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
 import { mul, vadd, norm, cross } from '../core/math.js';
 import { clipPose, live, poseAt, moveTick } from '../player/animation.js';
@@ -137,6 +138,7 @@ function shoot() {
   game.flashTimer = 1;
   game.kick = Math.min(1.45, game.kick + 0.9);
   if (rpkHit(game, e, v, hit.t)) return;
+  if (hit.t < 60) impact(noise, hit.metal, hit.point);
   if (hit.t > 40) return;
   let c = vadd(hit.point, hit.n, 0.018),
     x = norm(cross(hit.n, Math.abs(hit.n[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])),

@@ -1,4 +1,4 @@
-# HYPERION: Marthian Recall — repository instructions
+# HYPERION: Martian Recall — repository instructions
 
 ## Context and cost
 - Start with docs/STATUS.md and use docs/ARCHITECTURE.md as a file map. Read other docs only when relevant.

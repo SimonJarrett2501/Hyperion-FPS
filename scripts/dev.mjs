@@ -52,6 +52,6 @@ export function createDevServer() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   createDevServer().listen(8080, '127.0.0.1', () => {
-    console.log('HYPERION: Marthian Recall: http://127.0.0.1:8080');
+    console.log('HYPERION: Martian Recall: http://127.0.0.1:8080');
   });
 }

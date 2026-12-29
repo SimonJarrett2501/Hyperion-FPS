@@ -11,7 +11,8 @@ test('dev server serves the entry and ES module, but not project docs', async t 
   const page = await fetch(base + '/');
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /HYPERION: Marthian Recall/);
+  assert.match(html, /HYPERION: Martian Recall/);
+  assert.match(html, /<span>MARTIAN RECALL<\/span>/);
   assert.match(html, /src="\.\/src\/main\.js\?v=radio1"/);
   assert.match(html, /id="continueGame" hidden/);
   assert.match(html, /id="newGame"[^>]*>Новая игра/);

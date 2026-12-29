@@ -377,7 +377,7 @@ export function battleTick(g, dt, io) {
   if (dep.sent < balance.count && dep.clock >= 0.43 + dep.sent * balance.spacing)
     arrive(g, dep.sent++);
   const eye = [g.player.x, io.eyeY, g.player.z];
-  orders(g, dt, io, eye);
+  if (!g.reconstruction) orders(g, dt, io, eye);
   updateVoices(g, io);
   const fighting = dep.phase === 'attack';
   const hidden = (p) => g.arena.concealed(p, g.player, io.eyeY);
@@ -396,7 +396,8 @@ export function battleTick(g, dt, io) {
     }
     if (fighting) {
       e.scan -= dt;
-      if (e.scan <= 0) {
+      if (g.reconstruction) e.visible = false;
+      else if (e.scan <= 0) {
         e.scan = 0.12;
         e.visible = onApproach(g.player) && lineClear(io.ray, e.points.skull, eye);
       }

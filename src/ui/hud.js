@@ -48,7 +48,21 @@ function msg(s, d = 1.5) {
   game.hint = s;
   game.remain = d;
 }
+const causes = {
+  shot: 'Смертельное пулевое ранение',
+  hypoxia: 'Удушье, обморожение',
+  fall: 'Переломы, несовместимые с жизнью',
+};
+
 function ui() {
+  document.body.classList.toggle('reconstructing', !!game.reconstruction);
+  const receipt = $('receipt');
+  receipt.hidden = !game.receipt || game.paused;
+  if (game.receipt) {
+    text('cause', causes[game.receipt.cause]);
+    receipt.style.opacity = Math.min(1, game.receipt.remaining * 2);
+  }
+  if (game.reconstruction) return;
   let { x, z } = game.player;
   const v=game.vitals;
   $('health').style.transform='scaleX('+v.health/balance.health+')';

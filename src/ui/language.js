@@ -1,4 +1,12 @@
 const english = {
+  'Чёрный ящик': 'Black Box',
+  'Вы реконструированы после…': 'You were reconstructed after…',
+  'Смертельное пулевое ранение': 'Fatal gunshot wound',
+  'Удушье, обморожение': 'Asphyxiation, frostbite',
+  'Переломы, несовместимые с жизнью': 'Fatal fractures',
+  'Квитанция поступила на ваш страховой счёт. Страховка полностью погасила затраты.':
+    'Your receipt has been sent to your insurance account. Your policy covered the full cost.',
+  'Берегите себя, товарищ!': 'Take care, comrade!',
   'Новая игра': 'New game',
   'Попадание в открытое лицо': 'Fatal hit to unprotected face',
   'Боец погиб': 'Killed in action',

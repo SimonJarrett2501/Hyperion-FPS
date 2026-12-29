@@ -18,6 +18,8 @@ const game = {
   time: 0,
   demo: false,
   paused: false,
+  reconstruction: null,
+  receipt: null,
   speed: 1,
   drops: [],
   last: 0,

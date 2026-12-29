@@ -95,6 +95,7 @@ async function decode(src) {
           elements,
           lines: createBuffer(lines, gl.ELEMENT_ARRAY_BUFFER),
           count: indices.length,
+          vertexCount: g.accessors[p.attributes.POSITION].count,
           emit: g.materials[p.material].emissiveFactor ? 1 : 0,
         });
         tris += indices.length / 3;

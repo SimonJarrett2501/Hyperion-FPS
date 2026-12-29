@@ -285,3 +285,25 @@ function move(dx, dz) {
 }
 
 export { EYE, hop, takeOff, verticalTick, basisCam, actorTransform, ray, move };
+
+// Find room to fall backwards without putting the helmet through a crate,
+// wall or railing. Prefer the current facing when there is enough clearance.
+export function collapseSite() {
+  const { x, z } = game.player;
+  const under = ray([x, game.altitude + .15, z], [0, -1, 0]);
+  const y = under.t < 10 ? under.point[1] : game.altitude;
+  let turn = 0, best = -1;
+  for (const delta of [0, .65, -.65, 1.35, -1.35, 2, -2, Math.PI]) {
+    const angle = game.yaw + delta;
+    const back = [-Math.sin(angle), 0, Math.cos(angle)];
+    let room = Math.min(2.22, ray([x, y + .38, z], back).t);
+    const end = vadd([x, y + .38, z], back, 1.86);
+    if (ray(end, [0, -1, 0]).t > .65) room *= .25;
+    if (room > best) {
+      best = room;
+      turn = delta;
+    }
+    if (room >= 2.22) break;
+  }
+  return { y, turn };
+}

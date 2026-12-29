@@ -277,7 +277,42 @@ function compose(m, k, t, s) {
   return n;
 }
 
-function poseAt(model, state, t) {
+// Start from the exact shot pose, let the legs buckle unevenly and settle
+// onto the pack. Let the hands fall away and the rifle settle across the vest.
+function collapsePose(model, nodes, t, state) {
+  const relax = step(0, .72, t);
+  const rest = clipPose(model, 'Idle', 0);
+  for (const i of model.g.skins[0].joints) {
+    if (i === model.ix.Sensor || i === model.ix.Respirator) continue;
+    blend(nodes[i], rest[i], relax);
+  }
+  const loose = step(.18, .92, t);
+  if (state !== 'Carry') {
+    const rifle = nodes[model.ix['RPK-29']];
+    rifle.rotation = mixq(rifle.rotation, qmul(axis(2, -14), axis(1, 90)), loose);
+    rifle.translation = mixv(rifle.translation, [-.26, -.22, .47], loose);
+  }
+  const bend = Math.sin(Math.PI * step(.02, .94, t));
+  const turn = (name, i, degrees) => {
+    const bone = nodes[model.ix[name]];
+    bone.rotation = qmul(axis(i, degrees), bone.rotation || iq);
+  };
+  nodes[model.ix.Pelvis].translation[1] -= .19 * bend;
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+    const knee = (s > 0 ? 36 : 21) * bend + (s > 0 ? 10 : 3) * relax;
+    turn('UpperArm.' + side, 0, (s > 0 ? 21 : 34) * loose);
+    turn('UpperArm.' + side, 1, s * 21 * loose);
+    turn('Thigh.' + side, 0, -knee);
+    turn('Thigh.' + side, 2, s * 6 * relax);
+    turn('Shin.' + side, 0, 2 * knee);
+  }
+  turn('Head', 1, 28 * step(.36, .93, t));
+  turn('Head', 0, 13 * bend);
+  turn('Spine', 0, 16 * bend);
+}
+
+function poseAt(model, state, t, fall) {
   let { g, ib, acts } = model,
     nodes;
   if (state === 'Cycle') {
@@ -288,14 +323,15 @@ function poseAt(model, state, t) {
     nodes = compose(model, k, u, s);
     if (t >= 10.2) nodes[model.ix.Spent] = clipPose(model, 'RPK_Reload', 3.2)[model.ix.Spent];
   } else nodes = compose(model, state, t, live);
-  if (game.third && state !== 'Cycle') {
+  if (fall != null) collapsePose(model, nodes, fall, state);
+  else if (game.third && state !== 'Cycle') {
     const spine = nodes[model.ix.Spine];
     spine.rotation = qmul(
       axis(0, (-clamp(game.pitch, -0.82, 0.75) * 0.87) / rad),
       spine.rotation || iq,
     );
   }
-  if (state !== 'Cycle')
+  if (state !== 'Cycle' && fall == null)
     turnPelvis(
       nodes[model.ix.Pelvis],
       nodes[model.ix.Spine],

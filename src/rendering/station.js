@@ -87,12 +87,15 @@ export function prepareStation({ model, attribute }) {
   const bones = new Float32Array(16 * nodes.length),
     light = new Float32Array(3 * nodes.length);
   const count = vertices.length / 10;
-  return function draw(pv, eye, time, clock) {
+  return function draw(pv, eye, time, clock, lampsOut) {
     if (!inView(pv, bounds)) return;
     const frame = poseAt(time, clock),
       world = matrices(model, frame, base);
     world.forEach((matrix, i) => bones.set(matrix, 16 * i));
-    for (const [i, key] of lamps) light.set(frame.light[key], i * 3);
+    for (const [i, key] of lamps) {
+      light.set(frame.light[key], i * 3);
+      if (lampsOut && key === 'emitter') lampsOut.push(...trans(world[i], [0, 0, 0]));
+    }
     gl.useProgram(shader);
     gl.uniformMatrix4fv(u.pv, false, pv);
     gl.uniformMatrix4fv(u['bone[0]'], false, bones);

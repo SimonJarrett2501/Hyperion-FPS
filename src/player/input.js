@@ -32,7 +32,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 document.addEventListener('mousemove', (e) => {
-  if (!game.active || (!game.lock && !game.freeMouse)) return;
+  if (!game.active || game.reconstruction || (!game.lock && !game.freeMouse)) return;
   const k = Number($('sens').value) * 0.00022 * (1 - 0.398 * aimFactor()) / game.magnification;
   if (game.third && (game.keys.AltLeft || game.keys.AltRight)) game.orbit += e.movementX * k;
   else game.yaw += e.movementX * k;
@@ -41,7 +41,7 @@ document.addEventListener('mousemove', (e) => {
 cv.addEventListener(
   'wheel',
   (e) => {
-    if (game.active && game.third) {
+    if (game.active && !game.reconstruction && game.third) {
       game.distance = clamp(game.distance + e.deltaY * 0.0024, 0.87, 5.4);
       e.preventDefault();
     }
@@ -52,6 +52,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
   if (!game.active) return;
   if (!game.lock || !game.audio) capture();
+  if (game.reconstruction) return;
   if (e.button === 0) {
     trigger();
     decide();
@@ -94,7 +95,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (!game.active || e.defaultPrevented) return;
+  if (!game.active || game.reconstruction || e.defaultPrevented) return;
   if (!e.metaKey) e.preventDefault();
   game.keys[k] = true;
   if (e.repeat) return;
@@ -134,7 +135,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('keyup', (e) => {
-  if (game.active && e.code === 'KeyZ') zoom(false, e.timeStamp);
+  if (game.active && !game.reconstruction && e.code === 'KeyZ') zoom(false, e.timeStamp);
   delete game.keys[e.code];
 });
 $('go').onclick = start;

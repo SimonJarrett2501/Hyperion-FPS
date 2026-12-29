@@ -3,7 +3,8 @@ import { advance as advanceStation, target as stationTarget } from '../station/m
 import { battleTick } from '../combat/battle.js';
 import { playerZones } from '../combat/damage.js';
 import { setZoom, sampleZoom } from '../player/optics.js';
-import { resetLevel } from './reset.js';
+import { reconstruction, finish, transit, deployEnd, build } from './reconstruction.js';
+import { resetLevel, returnToStation } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { vadd } from './math.js';
@@ -13,15 +14,51 @@ import { showMenu } from '../ui/menu.js';
 import { contact, menuSound, worldSpeed, soundOn, stopEffects, noise, voice } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
-import { msg, ui } from '../ui/hud.js';
+import { ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
-import { verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
+import { collapseSite, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
 import { live, poseAt } from '../player/animation.js';
 
+function die(cause) {
+  game.keys = {};
+  game.receipt = null;
+  game.flashTimer = 0;
+  release();
+  stopEffects('zoom-in');
+  stopEffects('zoom-out');
+  const r = game.reconstruction = reconstruction(cause);
+  if (cause === 'fall') returnToStation();
+  else r.site = collapseSite();
+}
+
+function reconstructTick(dt) {
+  const r = game.reconstruction;
+  const before = r.time;
+  r.time += dt;
+  if (before < 0 && r.time >= 0) returnToStation();
+  if (r.time >= 0) {
+    live.life += dt;
+    const deploy = r.time >= transit && r.time < deployEnd + build;
+    game.stationTime = advanceStation(game.stationTime, stationTarget(0, deploy), dt);
+  }
+  if (r.time >= finish) {
+    game.receipt = { cause: r.cause, remaining: 8 };
+    game.reconstruction = null;
+    menuSound('menu-appears');
+  }
+}
+
 function tick(dt) {
   game.time += dt;
+  if (game.receipt && (game.receipt.remaining -= dt) <= 0) game.receipt = null;
+  if (game.reconstruction) {
+    reconstructTick(dt);
+    doorTick(dt);
+    worldTick(dt);
+    return;
+  }
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
   steer(game, dt, aim, low, map.cars);
@@ -46,29 +83,13 @@ function tick(dt) {
   if (game.keys.ArrowDown) game.pitch = Math.max(-1.39, game.pitch - dt * 1.18);
   doorTick(dt);
   const death = survivalTick(game.air, p.x, p.z, game.altitude, game.open, dt);
-  if (death) {
-    resetLevel();
-    msg(death === 'fall' ? 'Падение с моста' : 'Удушье');
-    return;
-  }
+  if (death) return die(death);
   game.flashTimer = Math.max(0, game.flashTimer - dt * 20);
   game.kick *= Math.exp(-dt * 21);
   const phase = live.phase;
   advance(dt);
-  let zones;
-  battleTick(game, dt, {
-    eyeY: game.altitude + EYE - .318 * live.crouch,
-    visorOpen: live.visor > .5,
-    ray, sound: noise, voice,
-    hurt: () => { live.pain = .00001; },
-    player: () => zones ??= playerZones(poseAt(game.model,game.mode,game.clock),actorTransform()),
-  });
-  if (!game.vitals.health) {
-    const face = game.vitals.exposedFace;
-    resetLevel();
-    msg(face ? 'Попадание в открытое лицо' : 'Боец погиб', 2);
-    return;
-  }
+  worldTick(dt);
+  if (!game.vitals.health) return die('shot');
   if (
     game.moving &&
     !game.airborne &&
@@ -78,6 +99,19 @@ function tick(dt) {
     contact();
   }
   game.remain -= dt;
+}
+
+// Keep doors, the squad, ragdolls and impacts on the simulation clock.
+// While the player is absent the squad has no target to fire at.
+function worldTick(dt) {
+  let zones;
+  battleTick(game, dt, {
+    eyeY: game.altitude + EYE - .318 * live.crouch,
+    visorOpen: live.visor > .5,
+    ray, sound: noise, voice,
+    hurt: () => { live.pain = .00001; },
+    player: () => zones ??= playerZones(poseAt(game.model,game.mode,game.clock),actorTransform()),
+  });
   for (let s of game.sparks) {
     s.life -= dt;
     s.p = vadd(s.p, s.v, dt);

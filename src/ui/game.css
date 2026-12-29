@@ -276,3 +276,60 @@ canvas,
 }
 #helios g[id] { transition:color .13s linear; }
 .bar i { transition:transform .13s ease-out; }
+
+.reconstructing :is(#visor, #helios) { visibility:hidden; }
+
+/* Black Box projection lives outside the helmet and the pause dialog. */
+#receipt {
+  position:fixed;
+  top:4vh;
+  left:2.2vw;
+  width:min(30em,94vw);
+  padding:.86em 1.38em 1.2em;
+  pointer-events:none;
+  color:#b5f9ff;
+  font-size:clamp(12px,1.72vh,21px);
+  line-height:1.38;
+  text-shadow:0 0 .5em #29c3ff7d;
+  background:
+    repeating-linear-gradient(transparent 0 3px,#52dfff12 3px 4px),
+    linear-gradient(106deg,#001626f7,#022b43e8 63%,#002440ba);
+  clip-path:polygon(0 1em,1em 0,100% 0,100% calc(100% - 1.4em),calc(100% - 1.4em) 100%,0 100%);
+  box-shadow:inset 0 0 0 1px #52daf89c, inset .3em 0 #68edff;
+  animation:receipt-in .32s ease-out;
+}
+#receipt header {
+  display:flex;
+  align-items:center;
+  gap:.8em;
+  margin-bottom:.75em;
+  text-transform:uppercase;
+  font:bold .83em var(--mono);
+  letter-spacing:.16em;
+  color:#73d9f5;
+}
+#receipt header::before, #receipt header::after {
+  content:"";
+  height:.46em;
+  transform:skew(-32deg);
+  width:2em;
+  background:repeating-linear-gradient(90deg,#78edff 0 .5em,transparent .5em .73em);
+}
+#receipt header::after {
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,#69e8ff,transparent);
+}
+#receipt strong, #cause {
+  font:normal 1.33em/1.18 Hyperion,sans-serif;
+  text-transform:uppercase;
+}
+#cause { font-size:1.09em; color:white; margin-top:.25em; }
+#receipt p { margin:.85em 0 .54em; color:#def6ff; }
+#receipt footer { color:#80eeff; font-weight:bold; }
+@keyframes receipt-in {
+  from { opacity:0; transform:translateX(-14%); filter:blur(4px); }
+  45% { opacity:1; }
+  55% { opacity:.66; }
+  to { transform:none; filter:none; }
+}

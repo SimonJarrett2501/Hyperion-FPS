@@ -1,3 +1,7 @@
+import { stageAt } from '../core/reconstruction.js';
+import { drawTunnel } from './transfer.js';
+import { cells, skin, drawSquares } from './reassembly.js';
+import { recoveryCamera } from './recovery-camera.js';
 import { loadStation } from '../station/model.js';
 import { prepareStation } from './station.js';
 import { ground } from '../combat/arena.js';
@@ -263,19 +267,21 @@ void main(){
 );
 const soldier = program(
   `
-layout(location=0) in vec3 P;layout(location=1) in vec3 N;
-layout(location=2) in vec2 uv;layout(location=3) in vec4 joints;layout(location=4) in vec4 weights;layout(location=5) in vec3 tinta;
-uniform mat4 pose[64],object,pv; uniform float rigid;
+${skin}
+layout(location=1) in vec3 N;
+layout(location=2) in vec2 uv;
+layout(location=5) in vec3 tinta;
 out vec3 tint,pos,nrm;out vec2 lens; out vec2 tc;
 void main(){
- mat4 m=pose[int(joints.x)]*weights.x+pose[int(joints.y)]*weights.y+pose[int(joints.z)]*weights.z+pose[int(joints.w)]*weights.w;
- if(rigid>.5)m=object;
+ mat4 m=transformVertex();
  lens=P.xy-vec2(-.00014,.12081);tint=tinta;pos=(m*vec4(P,1.)).xyz;gl_Position=pv*vec4(pos,1.);
  nrm=mat3(m)*N;tc=uv;
 }`,
   `
 in vec3 nrm;in vec2 tc;uniform sampler2D atlas;uniform float emitting,plain,pulse;uniform vec3 source,exposure;
 in vec3 tint,pos;in vec2 lens; uniform float sight,heat;out vec4 color;
+uniform vec2 transfer;
+${cells}
 void main(){
  if(sight>.5){
  vec2 q=abs(lens);if(max(max(q.x,q.y),.7071*(q.x+q.y))<.0321)discard;
@@ -290,6 +296,13 @@ void main(){
  if(heat>.0){
    vec3 hot=vec3(1.,.984,.92) * (.916+.06*key+.024*rim) + .045*base;
    diffuse=mix(diffuse,hot,heat);
+ }
+ if(transfer.x!=0.){
+   bool building=transfer.x>0.;
+   float age=transfer.x*(transfer.y-cellTime(pos,building));
+   if(age<0.) discard;
+   float rim=1.-smoothstep(0.,building?.055:.18,age);
+   diffuse=mix(diffuse,vec3(.06,.60,1.32)+vec3(.9,.43,.1)*pow(rim,4.),rim);
  }
  color=vec4(diffuse+pulse*vec3(1.,.56,.211)*.132/(.113+dot(pos-source,pos-source)),1.);
 }`,
@@ -463,12 +476,20 @@ function aimFactor() {
 }
 const drawMap = (begin, count) => gl.drawArrays(gl.TRIANGLES, begin, count);
 function renderFrame(w, h) {
+  const stage = game.reconstruction && stageAt(game.reconstruction.time);
+  if (stage?.phase === 'tunnel') {
+    drawTunnel(w, h, stage.progress);
+    distort(w, h, live.life, 0, 1, false, 1 - game.speed);
+    return;
+  }
+  const shot = stage && recoveryCamera(game, stage);
+  const falling = stage?.phase === 'collapse' ? stage.progress : stage?.phase === 'disperse' ? 1 : null;
   const fovShift =
     game.air.vision * (4.69 * Math.sin(1.95 * live.life) + 2.08 * Math.sin(2.72 * live.life));
-  const av = poseAt(game.model, game.mode, game.clock);
-  const ad = aimFactor(),
+  const av = poseAt(game.model, game.mode, game.clock, falling);
+  const ad = shot ? 0 : aimFactor(),
     crouch = live.crouch,
-    fx = Math.max(flare(game.mode, game.clock), game.flashTimer);
+    fx = shot ? 0 : Math.max(flare(game.mode, game.clock), game.flashTimer);
   const eyeY = EYE - 0.318 * crouch + hop(),
     groundMove = live.move * (1 - live.air),
     bob =
@@ -481,7 +502,11 @@ function renderFrame(w, h) {
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
   let [rt, dir] = basisCam(look, tilt);
-  if (game.third) {
+  if (shot) {
+    eye = shot.eye;
+    dir = shot.dir;
+    rt = shot.right;
+  } else if (game.third) {
     let start = [game.player.x, 1.35 - 0.28 * crouch + hop(), game.player.z],
       delta = vadd(
         rt.map((x) => 0.592 * x),
@@ -495,12 +520,12 @@ function renderFrame(w, h) {
       Math.max(0.055, Math.min(Math.hypot(...delta), ray(start, n, 0).t - 0.147)),
     );
   }
-  const lift = game.third ? 1 : live.visor;
+  const lift = game.third || shot ? 1 : live.visor;
   const hybrid = game.hybrid && lift < 1;
-  const fov = lensFov((game.third ? 66 : 68 - 21 * ad) + fovShift, game.magnification);
+  const fov = shot?.fov ?? lensFov((game.third ? 66 : 68 - 21 * ad) + fovShift, game.magnification);
   let up = cross(rt, dir),
     pv = project(eye, dir, rt, fov, w / h),
-    body = actorTransform();
+    body = shot?.body ?? actorTransform();
   let muzzle = Array.from(av.center('Muzzle')),
     hot = trans(body, muzzle);
   gl.viewport(0, 0, w, h);
@@ -509,14 +534,17 @@ function renderFrame(w, h) {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
-  const stationGlow = drawStation(pv, eye, game.stationTime, live.life);
+  const lamps = stage?.phase === 'build' ? [] : null;
+  const stationGlow = drawStation(pv, eye, game.stationTime, live.life, lamps);
   gl.useProgram(scene);
   mat4(scene, 'pv', pv);
   u3(scene, 'eye', eye);
   u3(scene, 'flash', hot);
   u1(scene, 'power', fx);
   u1(scene,'slideDoor',game.deployment.slide);
-  u3(scene, 'player', [game.player.x, game.altitude, game.player.z]);
+  const shadow = falling != null ? trans(body, [0, 1, 0]) : [game.player.x, 0, game.player.z];
+  shadow[1] = stage?.phase === 'open' ? -100 : falling != null ? game.reconstruction.site.y : game.altitude;
+  u3(scene, 'player', shadow);
   u1(
     scene,
     'chamber',
@@ -574,6 +602,25 @@ function renderFrame(w, h) {
     if(e.dead) shade(p.neck,.4,.4);
     for (const foot of [p.leftFoot,p.rightFoot])
       if(foot[1]<ground+.26) shade(foot,.235,.24);
+  }
+  if (shot && stage.phase !== 'open') {
+    const fade = stage.phase === 'disperse' ? 1 - stage.progress :
+      stage.phase === 'build' ? step(.05, .16, stage.progress) : 1;
+    const contact = (bone, size) => {
+      const point = trans(body, av.center(bone));
+      const radius = size * fade;
+      if (point[1] - shadow[1] > .56 || radius <= 0) return;
+      point[1] = shadow[1] + .011;
+      billboard(pv, point, [radius,0,0], [0,0,radius], [.035,.024,.017], 3);
+    };
+    contact('Foot.L', .25);
+    contact('Foot.R', .25);
+    if (falling != null) {
+      contact('Chest', .53);
+      contact('Head', .34);
+      contact('Forearm.L', .28);
+      contact('Forearm.R', .28);
+    }
   }
   for (let mark of game.marks) billboard(pv, ...mark, [0.37, 0.325, 0.249], 2);
   gl.blendFunc(gl.ONE, gl.ONE);
@@ -649,12 +696,19 @@ function renderFrame(w, h) {
     u1(soldier, 'pulse', fx);
     mat4(soldier, 'pose[0]', av.pose);
   }
+  const direction = stage?.phase === 'build' ? 1 : stage?.phase === 'disperse' ? -1 : 0;
+  const transfer = unit(soldier, 'transfer');
   const bodyVP = mul(pv, body);
   for (let d of game.model.draws) {
     if (d.node === game.model.ix.Spent) {
       for (let q of game.drops) draw(d, pv, q);
       if (game.mode === 'Reload' && game.clock >= 0.78)
         draw(d, mul(pv, game.castOff), av.world[d.node]);
+    } else if (shot) {
+      if (stage.phase === 'open') continue;
+      gl.uniform2f(transfer, direction, stage.progress);
+      draw(d, bodyVP, av.world[d.node]);
+      gl.uniform2f(transfer, 0, 0);
     } else if (game.third) draw(d, bodyVP, av.world[d.node]);
     else if (!d.rigid && game.pitch < -0.5) {
       let chest = Array.from(av.center('Chest'));
@@ -663,7 +717,9 @@ function renderFrame(w, h) {
       draw(d, project(chestCam, dd, rr, fov, w / h), I, d.lower);
     }
   }
-  if (!game.third) {
+  if (shot) {
+    drawSquares(game.model, av, body, pv, stage, lamps, h);
+  } else if (!game.third) {
     // The weapon layer uses the animated palms, magazine and barrel of the full body.
     gl.clear(gl.DEPTH_BUFFER_BIT);
     let hstep =
@@ -753,7 +809,9 @@ function renderFrame(w, h) {
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
   gl.depthMask(true);
-  distort(w, h, live.life, game.air.vision, lift, hybrid, 1 - game.speed);
+  if (stage?.phase === 'open' && stage.progress < .24)
+    drawTunnel(w, h, 1 + stage.progress);
+  distort(w, h, live.life, shot ? 0 : game.air.vision, lift, hybrid, 1 - game.speed);
 }
 
 export { aimFactor, renderFrame, loadLevel };

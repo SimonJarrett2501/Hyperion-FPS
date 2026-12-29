@@ -5,9 +5,9 @@ The entry point is index.html. src/main.js shows the title, starts one shared le
 
 | Path | Responsibility |
 | --- | --- |
-| editor/ | Standalone station viewer and baked GLB export. Reconstruction is previewed only here. |
+| editor/ | Standalone station viewer and baked GLB export. |
 | src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
-| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, sample decoding and Web Audio playback. stasis.js integrates the exponential speed curve in real seconds. game.js gates simulation ticks and audio.js suspends world audio at zero speed. Menu cues run on a separate context. acoustics.js mixes room reflections, pressure, wind, ringing and nearby map lights. extraLampPositions in sg1.json covers static emitters without glow sprites |
+| src/core/ | Shared state, math, simulation loop, level reset and player recovery, sample decoding and Web Audio playback. stasis.js integrates the exponential speed curve in real seconds. game.js gates simulation ticks and audio.js suspends world audio at zero speed. Menu cues run on a separate context. acoustics.js mixes room reflections, pressure, wind, ringing and nearby map lights. extraLampPositions in sg1.json covers static emitters without glow sprites |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, ballistics.js for stance spread and bullet sounds, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
@@ -43,8 +43,10 @@ The supplied AKM FBX was converted to `assets/models/akm.bin` with its diffuse m
 
 ### New-You station
 
-The game loads the rig once in rendering/scene.js. rendering/station.js draws all rigid parts in one opaque pass with depth-tested light sprites. The placement in levels/layout.js faces the КД-МО threshold. The level floor and weapon rays follow the stepped plinth in the extended vestibule, separate from the sloping road. The core/game.js tick advances the shared motion track by player distance with reconstruction disabled.
+The game loads the rig once in rendering/scene.js. rendering/station.js draws all rigid parts in one opaque pass with depth-tested light sprites. The placement in levels/layout.js faces the КД-МО threshold. The level floor and weapon rays follow the stepped plinth in the extended vestibule, separate from the sloping road. The core/game.js tick advances the shared motion track by distance or by the recovery sequence in core/reconstruction.js.
+
+During automatic recovery only the player is reset. The combat simulation continues with no live target. Negative sequence times drive the overhead shot and disassembly. At zero the player moves to the station and rendering/transfer.js draws the tunnel while the station wakes. rendering/recovery-camera.js frames the body and the machine. rendering/reassembly.js shares a grid and skin transforms with the soldier shader to synchronize square particles with the dissolving or growing surface. The four sources use the lamp nodes from the current rig pose. Manual level resets cancel recovery and the HUD receipt.
 
 For each instance, pass distance in metres and the reconstruction flag to `target`, advance its local time with `advance` and evaluate `poseAt` with that time and an independent clock in seconds. Pass the frame and optional placement matrix to `matrices`. The root lies at the centre of the plinth, Y is up and +Z faces the player. Node extras identify the light colour in the frame. The two red panels are children of the large wings. All lifts are relative to the body except its own lift from the base.
 
-The runtime asset merges geometry from the supplied assembly by matching each part in its closed position. Hidden guides and duplicate lens surfaces are excluded. Vertex colours replace the large source material maps. The editor exports the adjusted motion as Activate, Reconstruct, Retract, Standby and a looping one-second Idle clip. It stores the settings under `extras.station`. The editor drives only the mechanism. Player death, body reconstruction effects and spawning are not connected.
+The runtime asset merges geometry from the supplied assembly by matching each part in its closed position. Hidden guides and duplicate lens surfaces are excluded. Vertex colours replace the large source material maps. The editor exports the adjusted motion as Activate, Reconstruct, Retract, Standby and a looping one-second Idle clip. It stores the settings under `extras.station`.

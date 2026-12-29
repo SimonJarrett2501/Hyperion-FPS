@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { arrival, reconstruction, stageAt, transit, deployEnd, finish } from '../src/core/reconstruction.js';
+import { defaults } from '../src/station/motion.js';
+import { groundHeight, station } from '../src/levels/layout.js';
+import { initialAtmosphere, survivalTick } from '../src/levels/atmosphere.js';
+
+test('the bridge retains the fatal altitude and skips the body shot', () => {
+  const tick = y => survivalTick(initialAtmosphere(), -11, -37, y, false, 1/60);
+  assert.equal(tick(-19.99), undefined);
+  const death = reconstruction(tick(-20));
+  assert.equal(death.cause, 'fall');
+  assert.deepEqual(stageAt(death.time), { phase: 'tunnel', progress: 0 });
+});
+
+test('gunshot and hypoxia have the same collapse and one-second disassembly', () => {
+  for (const cause of ['shot', 'hypoxia']) {
+    const r = reconstruction(cause);
+    assert.equal(stageAt(r.time).phase, 'collapse');
+    assert.equal(stageAt(-1.001).phase, 'collapse');
+    assert.deepEqual(stageAt(-1), { phase: 'disperse', progress: 0 });
+    assert.deepEqual(stageAt(-.5), { phase: 'disperse', progress: .5 });
+    assert.equal(stageAt(0).phase, 'tunnel');
+  }
+});
+
+test('station wakes during transfer, opens fully before building for three seconds', () => {
+  assert.ok(transit >= defaults.wake);
+  assert.equal(stageAt(transit).phase, 'open');
+  assert.equal(deployEnd, transit + defaults.deploy);
+  assert.deepEqual(stageAt(deployEnd), { phase: 'build', progress: 0 });
+  assert.ok(Math.abs(stageAt(deployEnd + 1.5).progress - .5) < 1e-9);
+  assert.equal(stageAt(deployEnd + 2.999).phase, 'build');
+  assert.equal(stageAt(deployEnd + 3).phase, 'hold');
+  assert.equal(stageAt(finish).phase, 'live');
+});
+
+test('arrival is on the level floor in front of the station, facing the door', () => {
+  const { player: { x, z }, yaw } = arrival();
+  assert.equal(groundHeight(x, z, []), 0);
+  assert.ok(Math.hypot(x - station.x, z - station.z) > station.radius);
+  assert.ok(z > 26.7 && z < station.z);
+  const distance = (z - 26.7) / Math.cos(yaw);
+  assert.ok(distance > 0);
+  assert.ok(Math.abs(x + distance * Math.sin(yaw) - 7.1) < 1e-5);
+});

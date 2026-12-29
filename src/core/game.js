@@ -92,6 +92,7 @@ function loop(t) {
       dt -= 0.0167;
     }
     if (dt > 0) tick(dt);
+    game.mix?.update(game, map, game.altitude + EYE - 0.318 * live.crouch, ray);
   }
   let scale = Math.min(
     devicePixelRatio || 1,

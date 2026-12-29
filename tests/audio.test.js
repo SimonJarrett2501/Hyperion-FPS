@@ -1,3 +1,5 @@
+import { environment, loopEnd } from '../src/core/acoustics.js';
+import { initialAtmosphere } from '../src/levels/atmosphere.js';
 import { flyby, impact } from '../src/combat/ballistics.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,4 +58,52 @@ test('flyby uses the nearest point on the unobstructed forward shot', () => {
     assert.ok(samples[key]);
     assert.equal(point, eye);
   }
+});
+
+test('room tails scale with interior size and a depressurized chamber goes dry', () => {
+  const air = initialAtmosphere();
+  const tail = (x, z) => environment(air, x, z, false, 0).seconds;
+  const times = [[10, 8.5], [-11.18, -3], [7, 16], [0, 12], [0, 71]].map(([x, z]) => tail(x, z));
+  assert.ok(times.every((t, i) => t > (times[i - 1] ?? 0)));
+  assert.equal(tail(-11, -18), 0);
+  assert.equal(tail(0, -24), 0);
+  air.vacuum = true;
+  assert.equal(tail(-11.18, -3), 0);
+  assert.ok(tail(7, 16) > 0);
+});
+
+test('wind follows the outer leaf inside the chamber and remains outside', () => {
+  const air = initialAtmosphere();
+  air.vacuum = true;
+  const wind = (q, z = -3) => environment(air, -11.18, z, false, q).wind;
+  assert.equal(wind(0), 0);
+  assert.ok(wind(0.001) > 0 && wind(0.001) < wind(0.5));
+  assert.ok(wind(0.5) < wind(1));
+  assert.equal(wind(1), 1);
+  assert.equal(wind(0, -20), 1);
+  assert.equal(wind(1, 3), 0);
+  air.cycling = true;
+  assert.equal(wind(0), 0);
+});
+
+test('low pressure muffles all ordinary sound and raises ringing only with the visor open', () => {
+  const air = initialAtmosphere();
+  const mix = (open, z = -25) => environment(air, 0, z, open, 0);
+  assert.equal(mix(true, 5).volume, 1);
+  assert.ok(mix(false).volume < 1 && mix(false).volume > 0.25);
+  assert.equal(mix(true).volume, 0.25);
+  assert.equal(mix(true).ringing, 0);
+  air.exposure = 2;
+  const early = mix(true).ringing;
+  air.exposure = 20;
+  assert.ok(early > 0 && mix(true).ringing > early);
+  assert.equal(mix(false).ringing, 0);
+  assert.equal(mix(true, 5).ringing, 0);
+});
+
+test('both channels wrap into the crossfade at the same sample', () => {
+  const channels = [Float32Array.of(1, 2, 3, 4, 5, 6), Float32Array.of(2, 3, 4, 5, 6, 7)];
+  const end = loopEnd({ length: 6, numberOfChannels: 2, sampleRate: 10, getChannelData: i => channels[i] }, 0.2);
+  assert.equal(end, 0.4);
+  for (const samples of channels) assert.equal(samples[0], samples[4]);
 });

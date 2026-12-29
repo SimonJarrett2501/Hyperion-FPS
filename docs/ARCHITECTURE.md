@@ -7,7 +7,7 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | --- | --- |
 | editor/ | Standalone station viewer and baked GLB export. Reconstruction is previewed only here. |
 | src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
-| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback |
+| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback. acoustics.js mixes room reflections, pressure, wind, ringing and nearby map lights. extraLampPositions in sg1.json covers static emitters without glow sprites |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, ballistics.js for stance spread and bullet sounds, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
 | src/weapons/ | RPK-29 state, shots, magazine handling |

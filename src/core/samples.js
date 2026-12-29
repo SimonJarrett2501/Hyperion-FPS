@@ -15,8 +15,10 @@ export const samples = {
   'bullet-concrete-2': [0.29, 0.128],
   'bullet-concrete-3': [0.21, 0],
   'bullet-flyby': [0.53, 0.47],
-  'delta-shot': [3.1, 0],
-  'rpk-shot': [1.128, 0],
+  'lamp-buzz': [1.2, 0],
+  'mars-wind': [0.36, 0],
+  'delta-shot': [0.76, 0],
+  'rpk-shot': [0.84, 0],
   'aiming-on': [1.95, 0.175],
   'aiming-off': [1.3, 0.105],
   'hud-switch': [3.6, 0],
@@ -48,6 +50,7 @@ export async function loadSamples(clips) {
   await Promise.all(Object.keys(samples).map(async (key) => {
     try {
       const url = new URL('../../assets/audio/' + key + '.mp3', import.meta.url);
+      if (key === 'rpk-shot' || key === 'delta-shot') url.search = '?v=acoustic1';
       const response = await fetch(url);
       if (!response.ok) throw new Error(String(response.status));
       clips[key] = await decoder.decodeAudioData(await response.arrayBuffer());

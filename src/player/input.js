@@ -83,7 +83,7 @@ function toggleCamera() {
 function toggleSound() {
   game.sound = !game.sound;
   if (!game.sound) stopEffects();
-  if (game.airVolume) game.airVolume.gain.value = game.sound ? 0.91 : 0;
+  if (game.mix) game.mix.master.gain.value = game.sound ? 1 : 0;
   text('sounds', game.sound ? 'Включён' : 'Выключен');
   if (game.sound) noise('tap');
 }

@@ -1,3 +1,4 @@
+import { createMix } from './acoustics.js';
 import { samples, footstep } from './samples.js';
 import { game } from './state.js';
 
@@ -126,8 +127,8 @@ function noise(k, volume = 1, point) {
     pan.pan.value = 0.9 * (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(0.25, Math.hypot(dx, dz));
     const distance = Math.hypot(dx, dz, point[1] - game.altitude - 1.6);
     gain.gain.value *= Math.min(1, 5 / distance);
-    gain.connect(pan).connect(game.audio.destination);
-  } else gain.connect(game.audio.destination);
+    gain.connect(pan).connect(game.mix.input);
+  } else gain.connect(game.mix.input);
   if (hits) {
     const index = cursor[k] || 0;
     cursor[k] = (index + 1) % hits.length;
@@ -149,7 +150,7 @@ export function voice(actor, key, rate) {
   node.buffer = game.clips[key];
   node.playbackRate.value = rate;
   node.key = key;
-  node.connect(gain).connect(pan).connect(ctx.destination);
+  node.connect(gain).connect(pan).connect(game.mix.input);
   const playback = {
     actor,
     end: ctx.currentTime + node.buffer.duration / rate,
@@ -185,6 +186,8 @@ function soundOn() {
   try {
     game.audio ??= new (window.AudioContext || window.webkitAudioContext)();
     game.audio.resume();
+    game.mix ??= createMix(game.audio);
+    game.mix.master.gain.value = game.sound ? 1 : 0;
     if (!game.ambient) {
       game.ambient = game.audio.createBufferSource();
       let b = game.audio.createBuffer(1, sr * 3, sr),
@@ -202,12 +205,14 @@ function soundOn() {
       game.ambient.buffer = b;
       game.ambient.loop = true;
       game.airVolume = game.audio.createGain();
+      game.airVolume.gain.value = 0;
       game.ambient.connect(game.airVolume);
-      game.airVolume.connect(game.audio.destination);
+      game.airVolume.connect(game.mix.input);
       game.ambient.start();
     }
-    game.airVolume.gain.value = game.sound ? 0.91 : 0;
-  } catch {}
+  } catch (error) {
+    console.warn('Audio unavailable', error);
+  }
 }
 
 export { events, cues, noise, cue, soundOn };

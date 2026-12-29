@@ -43,7 +43,7 @@ function squad() {
   };
   return { g, log, at };
 }
-test('alternating lines, personal pitches and 10–25 s intervals during patrol and combat', () => {
+test('alternating lines, per-line pitches and 10–25 s intervals during patrol and combat', () => {
   const { g, log, at } = squad();
   for (let i = 0; i < 7200; i++) {
     g.deployment.phase = ['idle', 'attack'][Math.floor(i / 3600)];
@@ -53,14 +53,14 @@ test('alternating lines, personal pitches and 10–25 s intervals during patrol 
   let prev;
   for (const call of log) {
     const { actor: a, rate, key, t } = call;
-    assert.ok(rate >= 1 && rate <= 1.1);
+    assert.ok(rate >= 1 && rate <= 1.25);
     if (prev) {
       assert.notEqual(key, prev.key);
       assert.ok(t > prev.end);
     }
     if (last.has(a)) {
       const before = last.get(a);
-      assert.equal(rate, before.rate);
+      assert.notEqual(rate, before.rate);
       assert.ok(t - before.t >= 10 && t - before.t <= 25);
     }
     prev = call;
@@ -85,7 +85,7 @@ test('a death can interrupt the fallen speaker and overlap only one other voice'
   at(5.03);
   assert.ok(talk.stopped && log[2].stopped);
   assert.equal(log[3].actor, talk.actor);
-  assert.equal(log[3].rate, talk.rate);
+  assert.ok(log.slice(1).every(c => c.rate >= 1 && c.rate <= 1.25));
   g.player.z = 24;
   at(5.04);
   assert.ok(log.every((c) => c.stopped));

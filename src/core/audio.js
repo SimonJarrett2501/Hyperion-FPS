@@ -136,6 +136,12 @@ export function contact(landing = false) {
   noise(footstep(x, z, running), landing ? 1.4 : game.locomotion === 'duck' ? 0.52 : 1);
 }
 
+export function effectPitch(key) {
+  const varied = key === 'rpk-shot' || key === 'delta-shot' || key === 'bang' ||
+    key.startsWith('door-') || key.startsWith('bullet-metal-') || key.startsWith('bullet-concrete-');
+  return varied ? .9 + Math.random() * .2 : 1;
+}
+
 function noise(k, volume = 1, point) {
   if (!game.sound || !game.audio) return;
   const sample = samples[k];
@@ -159,7 +165,8 @@ function noise(k, volume = 1, point) {
   const amplitude = level * volume;
   gain.gain.value = amplitude;
   node.buffer = game.clips[k];
-  node.playbackRate.value = game.speed;
+  node.pitch = effectPitch(k);
+  node.playbackRate.value = node.pitch * game.speed;
   node.connect(gain);
   if (point) {
     const dx = point[0] - game.player.x, dz = point[2] - game.player.z;

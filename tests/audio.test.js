@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { footstep, samples } from '../src/core/samples.js';
-import { events } from '../src/core/audio.js';
+import { events, effectPitch } from '../src/core/audio.js';
 
 test('concrete road, metal grating, crosswalk and vehicle bays select the right contacts', () => {
   for (const running of [false, true]) {
@@ -106,4 +106,15 @@ test('both channels wrap into the crossfade at the same sample', () => {
   const end = loopEnd({ length: 6, numberOfChannels: 2, sampleRate: 10, getChannelData: i => channels[i] }, 0.2);
   assert.equal(end, 0.4);
   for (const samples of channels) assert.equal(samples[0], samples[4]);
+});
+
+test('shots, door sounds and surface impacts vary within ten percent', t => {
+  const rng = t.mock.method(Math, 'random', () => 0);
+  for (const key of Object.keys(samples)) {
+    const varied = /^(rpk-shot|delta-shot|door-|bullet-(metal|concrete)-)/.test(key);
+    rng.mock.mockImplementation(() => 0);
+    assert.equal(effectPitch(key), varied ? .9 : 1);
+    rng.mock.mockImplementation(() => .999);
+    assert.ok(Math.abs(effectPitch(key) - (varied ? 1.0998 : 1)) < 1e-9);
+  }
 });

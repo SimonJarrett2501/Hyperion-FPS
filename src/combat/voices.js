@@ -13,10 +13,10 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const random = (a, b) => a + Math.random() * (b - a);
 
 export function newVoices(count) {
-  const rates = Array.from({ length: count }, (_, i) => 1 + (0.09 * i) / Math.max(1, count - 1));
   return {
     actors: Array.from({ length: count }, () => ({
-      rate: rates.splice(Math.floor(Math.random() * rates.length), 1)[0],
+      // Reserve one pitch per upcoming line so deadline estimates match playback.
+      nextRate: random(1, 1.25),
       last: -Infinity,
       due: random(0, 4),
       previous: '',
@@ -60,7 +60,7 @@ export function updateVoices(g, io) {
     // In a rapid series of kills, keep the newest event, never queue late cries.
     v.death?.stop();
     v.scream = pick(options);
-    v.death = io.voice(e, v.scream, v.actors[e.id].rate);
+    v.death = io.voice(e, v.scream, random(1, 1.25));
   }
   if (!audible) return;
   if (phase !== v.phase) {
@@ -97,15 +97,16 @@ export function updateVoices(g, io) {
   // periodic chatter scheduler favour short clips or send a second reply.
   if (phase === 'ambush') {
     const line = pick(keys);
-    v.speech = io.voice(e, line, a.rate);
+    v.speech = io.voice(e, line, a.nextRate);
     if (v.speech) {
+      a.nextRate = random(1, 1.25);
       v.ambushCalled = true;
       a.last = now;
       a.previous = v.previous = line;
     }
     return;
   }
-  const duration = (k) => g.clips[k].duration / a.rate;
+  const duration = (k) => g.clips[k].duration / a.nextRate;
   // After this line the shortest two recordings can alternate without
   // repetition. Budget for those starts, including a small frame margin.
   function latestFinish(key) {
@@ -116,7 +117,7 @@ export function updateVoices(g, io) {
       const s = actor(other);
       if (Number.isFinite(s.last)) deadline = Math.min(deadline, s.last + 24.8 - reserved);
       previous = keys.find((k) => k !== previous) || keys[0];
-      reserved += g.clips[previous].duration / s.rate + 0.32;
+      reserved += g.clips[previous].duration / s.nextRate + 0.32;
     }
     return deadline;
   }
@@ -131,8 +132,9 @@ export function updateVoices(g, io) {
   const fit = budget.filter((o) => o.free >= gap);
   const fresh = fit.filter((o) => o.key !== a.previous);
   const { key: line, free } = pick(fresh.length ? fresh : fit) || best;
-  v.speech = io.voice(e, line, a.rate);
+  v.speech = io.voice(e, line, a.nextRate);
   if (!v.speech) return;
+  a.nextRate = random(1, 1.25);
   a.previous = v.previous = line;
   a.last = now;
   a.due = now + random(10, 25);

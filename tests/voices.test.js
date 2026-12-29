@@ -2,6 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lines, newVoices, updateVoices } from '../src/combat/voices.js';
 
+test('the six Delta identities keep distinct pitches across restarts', () => {
+  const rates = () => newVoices(6).actors.map(a => a.rate);
+  const initial = rates();
+  assert.deepEqual(initial, [1, 1.08, 1.16, 1.24, 1.32, 1.4]);
+  assert.deepEqual(rates(), initial);
+  assert.equal(newVoices(1).actors[0].rate, 1);
+});
+
 function squad() {
   const enemies = Array.from({ length: 6 }, (_, id) => ({ id }));
   const g = {
@@ -43,7 +51,7 @@ function squad() {
   };
   return { g, log, at };
 }
-test('alternating lines, per-line pitches and 10–25 s intervals during patrol and combat', () => {
+test('alternating lines, fixed personal pitches and 10–25 s intervals during patrol and combat', () => {
   const { g, log, at } = squad();
   for (let i = 0; i < 7200; i++) {
     g.deployment.phase = ['idle', 'attack'][Math.floor(i / 3600)];
@@ -53,14 +61,14 @@ test('alternating lines, per-line pitches and 10–25 s intervals during patrol 
   let prev;
   for (const call of log) {
     const { actor: a, rate, key, t } = call;
-    assert.ok(rate >= 1 && rate <= 1.25);
+    assert.equal(rate, g.voices.actors[a.id].rate);
     if (prev) {
       assert.notEqual(key, prev.key);
       assert.ok(t > prev.end);
     }
     if (last.has(a)) {
       const before = last.get(a);
-      assert.notEqual(rate, before.rate);
+      assert.equal(rate, before.rate);
       assert.ok(t - before.t >= 10 && t - before.t <= 25);
     }
     prev = call;
@@ -85,7 +93,8 @@ test('a death can interrupt the fallen speaker and overlap only one other voice'
   at(5.03);
   assert.ok(talk.stopped && log[2].stopped);
   assert.equal(log[3].actor, talk.actor);
-  assert.ok(log.slice(1).every(c => c.rate >= 1 && c.rate <= 1.25));
+  for (const call of log.slice(1)) assert.equal(call.rate, g.voices.actors[call.actor.id].rate);
+  assert.equal(log[3].rate, talk.rate);
   g.player.z = 24;
   at(5.04);
   assert.ok(log.every((c) => c.stopped));
@@ -100,6 +109,7 @@ test('one ambush call for the whole squad, silence until attack, rearmed by a ne
   for (let i = 6; i < 132; i++) at(i);
   assert.equal(log.length, 2);
   assert.ok(lines.ambush.includes(log[1].key));
+  assert.equal(log[1].rate, g.voices.actors[log[1].actor.id].rate);
   assert.ok(log[1].t > log[0].end);
   g.player.z = 24;
   at(132);

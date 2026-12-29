@@ -2,7 +2,8 @@ import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { live } from './animation.js';
-import { noise, stopEffects } from '../core/audio.js';
+import { menuBack } from '../ui/menu.js';
+import { noise, stopEffects, menuSound } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { release, stopHold, trigger, toggleDraw, reload, decide } from '../weapons/rpk29.js';
 import { text, msg } from '../ui/hud.js';
@@ -25,7 +26,10 @@ window.addEventListener('blur', () => {
 });
 window.addEventListener('resize', () => (game.redraw = true));
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game.active) pause();
+  if (document.hidden) {
+    if (game.active) pause();
+    game.audio?.suspend();
+  }
 });
 document.addEventListener('mousemove', (e) => {
   if (!game.active || (!game.lock && !game.freeMouse)) return;
@@ -83,9 +87,9 @@ function toggleCamera() {
 function toggleSound() {
   game.sound = !game.sound;
   if (!game.sound) stopEffects();
-  if (game.mix) game.mix.master.gain.value = game.sound ? 1 : 0;
+  if (game.mix) game.mix.master.gain.value = game.sound ? Math.sqrt(game.speed) : 0;
   text('sounds', game.sound ? 'Включён' : 'Выключен');
-  if (game.sound) noise('tap');
+  if (game.sound) game.paused ? menuSound('menu-confirm') : noise('tap');
 }
 function full() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -94,18 +98,14 @@ function full() {
 document.addEventListener('keydown', (e) => {
   if (game.first) return;
   let k = e.code;
-  if (!game.active && e.target.closest?.('button, select, input') && k !== 'KeyP') return;
   if (k === 'Escape' || k === 'KeyP') {
     if (!e.repeat) {
       if (game.active) pause();
-      else if (!game.first && k === 'KeyP') start();
+      else if (!$('menu').hidden && (k === 'KeyP' || !menuBack())) start();
     }
     return;
   }
-  if (!game.active) {
-    if (k === 'Enter' && !e.repeat) start();
-    return;
-  }
+  if (!game.active || e.defaultPrevented) return;
   if (!e.metaKey) e.preventDefault();
   game.keys[k] = true;
   if (e.repeat) return;

@@ -31,7 +31,7 @@ export function newVoices(count) {
 }
 
 // One spoken line at a time. A sudden casualty takes the second channel.
-// Use audio time: long frames cannot start a new line over a playing buffer.
+// Use simulation seconds for chatter deadlines, and actual playback for overlap.
 export function updateVoices(g, io) {
   const v = g.voices;
   const phase = g.deployment.phase;
@@ -39,12 +39,13 @@ export function updateVoices(g, io) {
     for (const e of g.enemies) if (e.dead) e.cried = true;
     return;
   }
-  const now = g.audio.currentTime;
+  const now = g.time ?? g.audio.currentTime;
   const audible = onApproach(g.player);
   for (const name of ['speech', 'death']) {
     const playing = v[name];
     if (!playing) continue;
-    if (now >= playing.end || playing.stopped) v[name] = null;
+    // Varispeed dialogue can outlast the original wall-clock estimate.
+    if (playing.stopped ?? (now >= playing.end)) v[name] = null;
     else if (!audible || (name === 'speech' && playing.actor.dead)) {
       playing.stop();
       v[name] = null;

@@ -187,5 +187,10 @@ export function createMix(ctx) {
       updateLamps(game.clips['lamp-buzz'], [x, eyeY, z], game.yaw + (game.third ? game.orbit : 0), ray, now);
     }
   }
-  return { input, master, update };
+  function setSpeed(speed) {
+    tone.frequency.value = 3650 * speed;
+    if (wind) wind.source.playbackRate.value = speed;
+    for (const { source } of lamps.values()) source.playbackRate.value = speed;
+  }
+  return { input, master, update, setSpeed };
 }

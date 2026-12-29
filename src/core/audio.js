@@ -78,7 +78,47 @@ const cues = [
     [5.64, 'rpk-shot'],
   ])
   .sort((a, b) => a[0] - b[0]);
+// Only the simulation's context is suspended. The Black Box keeps real time.
+let uiContext, transition, projection;
+function unlockMenu() {
+  uiContext ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (uiContext.state !== 'running') uiContext.resume();
+}
+export function menuSound(key) {
+  if (key.startsWith('time-')) {
+    transition?.stop();
+    projection?.stop();
+  }
+  if (!game.sound || !game.clips[key]) return;
+  try {
+    unlockMenu();
+    const [level, offset] = samples[key];
+    const node = uiContext.createBufferSource();
+    node.buffer = game.clips[key];
+    const gain = uiContext.createGain();
+    const end = uiContext.currentTime + node.buffer.duration - offset;
+    gain.gain.value = level;
+    gain.gain.setValueAtTime(level, end - .025);
+    gain.gain.linearRampToValueAtTime(0, end);
+    node.connect(gain).connect(uiContext.destination);
+    if (key.startsWith('time-')) transition = node;
+    if (key === 'menu-appears') projection = node;
+    node.start(0, offset);
+  } catch (error) {
+    console.warn('Menu audio unavailable', error);
+  }
+}
+
 const active = new Set();
+export function worldSpeed(speed) {
+  if (!game.mix) return;
+  for (const node of active) node.playbackRate.value = (node.pitch ?? 1) * speed;
+  game.ambient.playbackRate.value = speed;
+  game.mix.setSpeed(speed);
+  game.mix.master.gain.value = game.sound ? Math.sqrt(speed) : 0;
+  if (!speed && game.paused) game.audio.suspend();
+}
+
 const cursor = {};
 export function stopEffects(key) {
   for (const node of active) {
@@ -118,7 +158,7 @@ function noise(k, volume = 1, point) {
   const amplitude = level * volume;
   gain.gain.value = amplitude;
   node.buffer = game.clips[k];
-  node.playbackRate.value = Math.sqrt(game.speed);
+  node.playbackRate.value = game.speed;
   node.connect(gain);
   if (point) {
     const dx = point[0] - game.player.x, dz = point[2] - game.player.z;
@@ -133,7 +173,7 @@ function noise(k, volume = 1, point) {
     const index = cursor[k] || 0;
     cursor[k] = (index + 1) % hits.length;
     const now = game.audio.currentTime;
-    const end = now + length / node.playbackRate.value;
+    const end = now + length / Math.max(.001, node.playbackRate.value);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(amplitude, now + 0.002);
     gain.gain.setValueAtTime(amplitude, end - 0.026);
@@ -148,12 +188,13 @@ export function voice(actor, key, rate) {
   const gain = ctx.createGain();
   const pan = ctx.createStereoPanner();
   node.buffer = game.clips[key];
-  node.playbackRate.value = rate;
+  node.pitch = rate;
+  node.playbackRate.value = rate * game.speed;
   node.key = key;
   node.connect(gain).connect(pan).connect(game.mix.input);
   const playback = {
     actor,
-    end: ctx.currentTime + node.buffer.duration / rate,
+    end: game.time + node.buffer.duration / rate,
     get stopped() {
       return !active.has(node);
     },
@@ -187,7 +228,7 @@ function soundOn() {
     game.audio ??= new (window.AudioContext || window.webkitAudioContext)();
     game.audio.resume();
     game.mix ??= createMix(game.audio);
-    game.mix.master.gain.value = game.sound ? 1 : 0;
+    game.mix.master.gain.value = game.sound ? Math.sqrt(game.speed) : 0;
     if (!game.ambient) {
       game.ambient = game.audio.createBufferSource();
       let b = game.audio.createBuffer(1, sr * 3, sr),
@@ -210,6 +251,7 @@ function soundOn() {
       game.airVolume.connect(game.mix.input);
       game.ambient.start();
     }
+    unlockMenu();
   } catch (error) {
     console.warn('Audio unavailable', error);
   }

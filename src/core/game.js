@@ -2,13 +2,15 @@ import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
 import { playerZones } from '../combat/damage.js';
-import { resetZoom, sampleZoom } from '../player/optics.js';
+import { setZoom, sampleZoom } from '../player/optics.js';
 import { resetLevel } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
-import { contact, soundOn, stopEffects, noise, voice } from './audio.js';
+import { stasis } from './stasis.js';
+import { showMenu } from '../ui/menu.js';
+import { contact, menuSound, worldSpeed, soundOn, stopEffects, noise, voice } from './audio.js';
 import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { msg, ui } from '../ui/hud.js';
@@ -19,6 +21,7 @@ import { steer, speeds } from '../physics/kinematics.js';
 import { live, poseAt } from '../player/animation.js';
 
 function tick(dt) {
+  game.time += dt;
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
   steer(game, dt, aim, low, map.cars);
@@ -82,10 +85,28 @@ function tick(dt) {
   }
   game.sparks = game.sparks.filter((s) => s.life > 0);
 }
+let phase = 0;
 function loop(t) {
-  let dt = Math.max(0, Math.min(0.16, (t - game.last) * 0.001));
+  const elapsed = Math.max(0, (t - game.last) * .001);
   game.last = t;
-  if (game.active) {
+  const transitioning = game.paused ? phase < 1 || $('menu').hidden : phase > 0;
+  let dt = elapsed;
+  if (transitioning) {
+    const step = stasis(phase, game.paused, elapsed);
+    phase = step.phase;
+    game.speed = step.speed;
+    dt = step.seconds;
+    game.redraw = true;
+    cv.style.filter = phase ? `blur(${1 - game.speed}vh)` : '';
+    $('visor').style.opacity = $('helios').style.opacity = game.speed;
+    if (game.paused && phase >= .42 && $('menu').hidden) showMenu();
+  }
+  // Lens motion uses input timestamps. Exclude frozen wall time from its clock.
+  if (transitioning || game.paused) {
+    game.zoomStart += (elapsed - (transitioning ? dt : 0)) * 1000;
+  }
+  if (game.active || transitioning) {
+    dt = Math.min(.16, dt);
     game.magnification = sampleZoom(game, t);
     while (dt > 0.0167) {
       tick(0.0167);
@@ -93,6 +114,7 @@ function loop(t) {
     }
     if (dt > 0) tick(dt);
     game.mix?.update(game, map, game.altitude + EYE - 0.318 * live.crouch, ray);
+    if (transitioning) worldSpeed(game.speed);
   }
   let scale = Math.min(
     devicePixelRatio || 1,
@@ -114,6 +136,7 @@ function loop(t) {
 }
 function start(automatic = false) {
   if (!game.model) return;
+  if (game.paused) menuSound('time-resume');
   game.first = false;
   game.active = true;
   game.paused = false;
@@ -139,17 +162,18 @@ function capture() {
   }
 }
 function pause() {
-  if (game.first) return;
+  if (game.first || game.paused) return;
+  game.last = performance.now();
+  menuSound('time-freeze');
   game.active = false;
   game.paused = true;
   game.redraw = true;
   game.keys = {};
   stopEffects('zoom-in');
   stopEffects('zoom-out');
-  resetZoom(game);
+  setZoom(game, false, game.last);
   release();
-  $('menu').hidden = false;
-  if (game.audio) game.audio.suspend();
+  if (document.hidden) game.audio?.suspend();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 

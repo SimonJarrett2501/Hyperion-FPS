@@ -19,6 +19,7 @@ const types = {
   '.webp': 'image/webp',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
+  '.woff': 'font/woff',
   '.mp3': 'audio/mpeg',
 };
 

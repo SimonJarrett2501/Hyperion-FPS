@@ -753,7 +753,7 @@ function renderFrame(w, h) {
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
   gl.depthMask(true);
-  distort(w, h, live.life, game.air.vision, lift, hybrid);
+  distort(w, h, live.life, game.air.vision, lift, hybrid, 1 - game.speed);
 }
 
 export { aimFactor, renderFrame, loadLevel };

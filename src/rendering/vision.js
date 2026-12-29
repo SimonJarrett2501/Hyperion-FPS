@@ -10,7 +10,7 @@ const optics = program(
    }`,
   `in vec2 uv;
    uniform sampler2D frame;
-   uniform float strength,seconds,lift;
+   uniform float strength,seconds,lift,freeze;
    uniform bool hybrid;
    out vec4 color;
 
@@ -90,19 +90,23 @@ const optics = program(
    void main(){
      vec2 size=vec2(textureSize(frame,0));
      vec2 p=(uv-.5)*vec2(max(size.x/size.y,1.56),1.);
-     if(lift>=1.) {color=vec4(viewAt(uv,0.),1.);return;}
-     vec3 c=display(p,size.y);
-     if(lift>0.) c=mix(c,liner(p,c),smoothstep(0.,.038,lift));
+     vec3 c=lift>=1. ? viewAt(uv,0.) : display(p,size.y);
+     if(lift>0. && lift<1.) c=mix(c,liner(p,c),smoothstep(0.,.038,lift));
+     if(freeze>0.) {
+       float l=dot(c,vec3(.28,.56,.16));
+       vec3 blue=vec3(.09*l+.31*pow(l,4.), .34*l+.29*l*l, 1.46*l);
+       c=mix(c,min(blue,vec3(1.)),freeze);
+     }
      color=vec4(c,1.);
    }`,
 );
 const source = gl.createTexture();
 let width = 0, height = 0;
-const uniforms = Object.fromEntries(['frame','strength','seconds','lift','hybrid']
+const uniforms = Object.fromEntries(['frame','strength','seconds','lift','hybrid','freeze']
   .map(name => [name, unit(optics, name)]));
 
-export function distort(w, h, seconds, strength, lift, hybrid) {
-  if (lift >= 1 && !strength) return;
+export function distort(w, h, seconds, strength, lift, hybrid, freeze = 0) {
+  if (lift >= 1 && !strength && !freeze) return;
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, source);
   if (width !== w || height !== h) {
@@ -122,6 +126,7 @@ export function distort(w, h, seconds, strength, lift, hybrid) {
   gl.uniform1f(uniforms.strength, strength);
   gl.uniform1f(uniforms.seconds, seconds);
   gl.uniform1f(uniforms.lift, lift);
+  gl.uniform1f(uniforms.freeze, freeze);
   gl.uniform1i(uniforms.hybrid, +hybrid);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

@@ -7,15 +7,15 @@ The entry point is index.html. src/main.js loads controls and level resources an
 | --- | --- |
 | editor/ | Standalone station viewer and baked GLB export. Reconstruction is previewed only here. |
 | src/station/ | model.js loads the rig in assets/models/new-you.glb. motion.js evaluates reversible motion, local transforms and lights without the DOM. |
-| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, pause, sample decoding and Web Audio playback. acoustics.js mixes room reflections, pressure, wind, ringing and nearby map lights. extraLampPositions in sg1.json covers static emitters without glow sprites |
+| src/core/ | Shared state, math, simulation loop, shared manual and automatic reset, sample decoding and Web Audio playback. stasis.js integrates the exponential speed curve in real seconds. game.js gates simulation ticks and audio.js suspends world audio at zero speed. Menu cues run on a separate context. acoustics.js mixes room reflections, pressure, wind, ringing and nearby map lights. extraLampPositions in sg1.json covers static emitters without glow sprites |
 | src/player/ | Input, optics.js for zoom timing and projection, and pose blending. stride.js selects leg clips from body-relative velocity and compensates the spine |
 | src/combat/ | balance.js for prototype tuning, arena.js for paths and cover, battle.js for patrol, detection and squad orders, voices.js for speaker timing and voice banks, ballistics.js for stance spread and bullet sounds, damage.js for hits, rig.js for animation, ragdoll.js for falls and settling, selfContact.js for contacts within one skeleton |
 | src/weapons/ | RPK-29 state, shots, magazine handling |
 | src/physics/ | kinematics.js integrates motion in metres and seconds. movement.js resolves collisions and ray tests using the truck surface heights in sg1.js. cargo.js handles oriented crate rims and roof support. sg1.json metalSolids lists indices into solids for impact sounds. Keep them in sync when reordering collision geometry. |
 | src/levels/ | SG-1 resource loader, door interactions, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
 | src/rendering/ | WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for visor optics and hypoxia |
-| src/ui/ | boot.js for loading and reveal, HUD, menu styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
-| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure |
+| src/ui/ | boot.js for loading and reveal, HUD, menu.js and menu.css for pause navigation and hologram styling, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
+| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure. panel.woff and selection.svg draw the pause controls |
 | assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Delta SFX is encoded in delta/ as mono MP3s. core/audio.js tracks the source position, listener orientation and individual rate. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |

@@ -1,4 +1,5 @@
-import { forwardFall, spendStamina, advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
+import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
+import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
 import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
@@ -19,7 +20,7 @@ import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
-import { collapseSite, rememberLid, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
+import { approachingFall, collapseSite, slideRoom, rememberLid, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
 import { live, poseAt } from '../player/animation.js';
@@ -71,13 +72,19 @@ function reconstructTick(dt) {
   }
 }
 
-function loseBalance(kind, wall = false) {
+const suitTargets = () => poseAt(game.model,game.mode,game.clock,null,true);
+
+function loseBalance(kind, wall = false, impact = 0) {
   if (!kind || game.footing?.kind === 'fall') return;
   const fall = kind === 'fall';
   if (!fall && game.footing) return;
   const front = fall && forwardFall(game, wall);
   const turn = fall ? collapseSite(front).turn : 0;
-  game.footing = {kind, time:0, wall, front, turn, side:live.phase < .5 ? 1 : -1};
+  const rag = fall ? beginFall(suitTargets(), {
+    previous:wall ? null : game.flightSample, impact, player:game.player, yaw:game.yaw,
+    front, wall, clearance:wall ? 0 : slideRoom(front,turn),
+  }) : null;
+  game.footing = {kind, time:0, wall, front, turn, rag, side:live.phase < .5 ? 1 : -1};
   spendStamina(game, kind);
   if (fall) stopEffects('stumble');
   else noise('stumble');
@@ -89,6 +96,7 @@ function loseBalance(kind, wall = false) {
     game.player.vz *= .38;
   }
   if (!fall) return;
+  game.recovery = game.impact = 0;
   release();
   game.aimOn = false;
   game.cmd = '';
@@ -110,8 +118,15 @@ function tick(dt) {
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
   advanceFooting(game, dt, noise);
-  const down = game.footing?.kind === 'fall';
+  const f = game.footing;
+  const down = f?.kind === 'fall';
   const p = game.player;
+  if (f?.rag) {
+    const [dx,dz] = advanceFall(f.rag,f.time,suitTargets());
+    const steps = Math.ceil(Math.hypot(dx,dz)/.04);
+    for (let i=0;i<steps;i++) move(dx/steps,dz/steps);
+    if (f.time >= fallSeconds) f.rag = null;
+  }
   if (!down) {
     steer(game, dt, aim, low, map.cars);
     rememberLid();
@@ -129,7 +144,8 @@ function tick(dt) {
       }
     }
   }
-  loseBalance(verticalTick(dt));
+  const landing = verticalTick(dt);
+  if (landing) loseBalance(landing.kind,false,landing.impact);
   const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
   const goal = stationTarget(distance, false);
   if (goal !== game.stationGoal) {
@@ -157,6 +173,10 @@ function tick(dt) {
   game.flashTimer = Math.max(0, game.flashTimer - dt * 20);
   game.kick *= Math.exp(-dt * 21);
   const phase = live.phase;
+  // Sample before the last airborne gait update so the incoming limb
+  // velocities can be recovered even when the next tick lands.
+  game.flightSample = approachingFall() && dt>0
+    ? {pose:sampleJoints(suitTargets()),dt} : null;
   advance(dt);
   worldTick(dt);
   if (!game.vitals.health) return die('shot');

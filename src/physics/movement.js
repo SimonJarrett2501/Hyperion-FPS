@@ -80,6 +80,10 @@ export function rememberLid() {
   const y = z > 54 ? cargoSupport(tops,x,z,game.altitude) : -Infinity;
   game.cargoLaunch = Math.abs(y-game.altitude) < .01 ? y : null;
 }
+export function approachingFall() {
+  return game.airborne && landingReaction(game.cargoLaunch,game.altitude,crateHeight) === 'fall';
+}
+
 function takeOff() {
   if (
     game.airborne ||
@@ -115,7 +119,7 @@ function verticalTick(dt) {
   if (impact > 0) {
     const reaction = landingReaction(game.cargoLaunch, floor, crateHeight);
     game.cargoLaunch = null;
-    return reaction;
+    if (reaction) return {kind:reaction,impact};
   }
 }
 
@@ -318,6 +322,25 @@ function move(dx, dz) {
 }
 
 export { EYE, hop, takeOff, verticalTick, basisCam, actorTransform, ray, move };
+
+// Sweep the whole lying footprint in the direction of travel. The upright
+// movement capsule alone would let the head and pack slide through cargo.
+export function slideRoom(front, turn) {
+  const {x,z,vx,vz} = game.player;
+  if (!vx && !vz) return 0;
+  const d = norm([vx,0,vz]);
+  const angle = game.yaw + turn;
+  const a = Math.sin(angle), b = -Math.cos(angle);
+  let room = Infinity;
+  for (const offset of [-.22,.22]) {
+    for (const reach of [0,.45,.9,1.35,1.85]) {
+      const along = front ? reach : -reach;
+      const from = [x+a*along-b*offset,game.altitude+.34,z+b*along+a*offset];
+      room = Math.min(room,ray(from,d).t-.24);
+    }
+  }
+  return Math.max(0,room);
+}
 
 // Find room to fall in the selected direction without putting the helmet through a crate,
 // wall or railing. Prefer the current facing when there is enough clearance.

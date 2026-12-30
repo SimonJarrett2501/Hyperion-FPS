@@ -16,7 +16,7 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
-import { balancePose } from './balance-pose.js';
+import { balancePose, ragdollPose } from './balance-pose.js';
 import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
 import { sideEffect } from './treatment.js';
@@ -316,7 +316,7 @@ function collapsePose(model, nodes, t, state) {
   turn('Spine', 0, 16 * bend);
 }
 
-function poseAt(model, state, t, fall) {
+function poseAt(model, state, t, fall, targetsOnly = false) {
   let { g, ib, acts } = model,
     nodes;
   if (state === 'Cycle') {
@@ -355,12 +355,19 @@ function poseAt(model, state, t, fall) {
       injectPose(model, nodes, game.injection, clipPose, blend);
     }
   }
-  const world = globals(model, nodes);
+  let world = globals(model, nodes);
+  const center = n => world[model.ix[n]].subarray(12,15);
+  if (targetsOnly) return {center};
+  const rig = game.footing?.rag;
+  if (rig && state !== 'Cycle' && !game.reconstruction && fall == null) {
+    ragdollPose(model,nodes,center,rig,state === 'Carry');
+    world = globals(model,nodes);
+  }
   let pose = new Float32Array(16 * 64);
   g.skins[0].joints.forEach((n, i) =>
     pose.set(mul(world[n], ib.subarray(i * 16, i * 16 + 16)), 16 * i),
   );
-  return { pose, world, center: (n) => world[model.ix[n]].subarray(12, 15) };
+  return { pose, world, center };
 }
 const seq = [
   [0, 'Carry'],

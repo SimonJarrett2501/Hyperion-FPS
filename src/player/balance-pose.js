@@ -50,6 +50,11 @@ function braceArm(bone, chest, side, target, weight) {
   }
 }
 
+function rifleWrist(bone) {
+  return trans(mul(mul(local(bone('Clavicle.R')),local(bone('UpperArm.R'))),
+    local(bone('Forearm.R'))),bone('Hand.R').translation);
+}
+
 function faceDown(bone,idle,p,carry) {
   const {weight,tip,hit,hip,tilt,flat,press,kneel,plant,stand,side} = p;
   const hips = bone('Pelvis');
@@ -65,8 +70,7 @@ function faceDown(bone,idle,p,carry) {
     translation:trans(mul(local(hips),local(spine)),chest.translation),
   };
   const brace = step(.04,.52,tip)*(1-step(.05,.94,stand));
-  const wrist = () => trans(mul(mul(local(bone('Clavicle.R')),local(bone('UpperArm.R'))),
-    local(bone('Forearm.R'))),bone('Hand.R').translation);
+  const wrist = () => rifleWrist(bone);
   const start = !carry && wrist();
   for (const s of ['L','R']) {
     const lead = s === 'L';
@@ -160,4 +164,43 @@ export function balancePose(model,nodes,f,carry,rest) {
   turn('Spine',0,-88*recline+27*push+14*brace+6*hit);
   turn('Head',0,22*recline+8*tuck-10*push);
   turn('Head',1,-14*side*tuck);
+}
+
+// Convert simulated segments to rotations of the existing skeleton. Preserve
+// bone lengths and axial twist, including the boot and hand orientations.
+export function ragdollPose(model,nodes,center,r,carry) {
+  const bone = name => nodes[model.ix[name]];
+  const weight = 1-step(.48,.84,r.elapsed);
+  const pos = name => r.joints[name].p;
+  function swing(a,b) {
+    const u = norm(diff(center(b),center(a))), v = norm(diff(pos(b),pos(a)));
+    const w = 1+dot(u,v);
+    return mixq(iq,w<1e-6 ? axis(0,180) : norm([...cross(u,v),w]),weight);
+  }
+  const hips = bone('Pelvis'), spine = bone('Spine');
+  const torso = swing('Pelvis','Neck');
+  const hipQ = hips.rotation || iq;
+  const chestQ = qmul(qmul(hipQ,spine.rotation),bone('Chest').rotation);
+  hips.translation = mixv(hips.translation,pos('Pelvis'),weight);
+  spine.rotation = qmul(invQ(hipQ),qmul(torso,qmul(hipQ,spine.rotation)));
+  const neckQ = qmul(chestQ,bone('Neck').rotation);
+  bone('Neck').rotation = qmul(invQ(qmul(torso,chestQ)),qmul(swing('Neck','Head'),neckQ));
+
+  function bend(a,b,c,parent,shift) {
+    const upper = qmul(parent,bone(a).rotation), lower = qmul(upper,bone(b).rotation);
+    const u = qmul(swing(a,b),upper), l = qmul(swing(b,c),lower);
+    bone(a).rotation = qmul(invQ(qmul(shift,parent)),u);
+    bone(b).rotation = qmul(invQ(u),l);
+    bone(c).rotation = qmul(invQ(l),qmul(lower,bone(c).rotation));
+  }
+  const start = !carry && rifleWrist(bone);
+  for (const s of ['.L','.R']) {
+    bend('Thigh'+s,'Shin'+s,'Foot'+s,hipQ,iq);
+    bend('UpperArm'+s,'Forearm'+s,'Hand'+s,qmul(chestQ,bone('Clavicle'+s).rotation),torso);
+  }
+  if (!carry) {
+    const gun = bone('RPK-29'), pack = bone('Pack');
+    const offset = trans(local({rotation:invQ(pack.rotation)}),diff(rifleWrist(bone),start),0);
+    gun.translation = vadd(gun.translation,offset);
+  }
 }

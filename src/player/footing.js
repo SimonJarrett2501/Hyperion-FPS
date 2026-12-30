@@ -44,7 +44,8 @@ export function advanceFooting(g, dt, sound) {
     if (fall) {
       // The impact peaks about 0.2 s into the recording. The rising
       // clip starts with the soldier gathering himself on the ground.
-      if (before < .55 && f.time >= .55) sound?.('fall');
+      const cue = f.rag ? (f.wall ? .32 : .18) : .55;
+      if (before < cue && f.time >= cue) sound?.('fall');
       if (before < fallSeconds && f.time >= fallSeconds) sound?.('gets-up');
     }
     if (f.time < end - 1e-8) return;
@@ -71,7 +72,10 @@ export function tiredStep(g, planted) {
 // A short knee buckle, or a fall onto the pack followed by a seated
 // recovery, feet tucked underneath, weight forward, then standing up.
 export function footingPose(f) {
-  const t = f.time, side = f.side;
+  // Lead the falling body with the brace targets. Meet the original
+  // prone pose exactly at the start of the five-second rise.
+  const t = f.rag && f.time < fallSeconds ? f.time + .17*Math.sin(Math.PI*f.time/fallSeconds) : f.time;
+  const side = f.side;
   if (f.kind === 'stumble') {
     const dip = step(0,.21,t) * (1-step(.21,.65,t));
     const catchStep = step(.18,.4,t) * (1-step(.4,stumbleSeconds,t));
@@ -83,6 +87,13 @@ export function footingPose(f) {
     };
   }
   const up = t - fallSeconds;
+  // Keep the eye and enemy sight checks on the descending helmet as
+  // the suit compresses, then hand back to the recovery camera.
+  const drop = nominal => {
+    if (!f.rag) return nominal;
+    const physical = f.rag.headHeight - f.rag.joints.Head.p[1];
+    return physical + (nominal-physical)*step(.36,.76,f.time);
+  };
   if (f.front) {
     // Absorb the impact on the forearms, push the chest up, draw a knee
     // under the pelvis, plant the opposite boot, then stand.
@@ -100,7 +111,7 @@ export function footingPose(f) {
       weight, side, hit, tip, press, kneel, plant, stand, flat, tilt, hip,
       turn:f.turn*weight, roll:rad*side*(6*tip - 10*hit - 12*kneel + 6*stand),
       pitch:rad*(-tilt + 20*flat + 11*(press-stand) - 6*hit),
-      drop:(1.025 - hip + .68*(1-Math.cos(tilt*rad))),
+      drop:drop(1.025 - hip + .68*(1-Math.cos(tilt*rad))),
     };
   }
   const weight = step(0,.34,t) * (1-step(3.9,riseSeconds,up));
@@ -115,6 +126,6 @@ export function footingPose(f) {
     weight, sink, recline, hit, tuck, push, brace, side, wall:f.wall,
     turn:f.turn*weight, roll:rad*roll,
     pitch:rad*(54*recline - 14*brace - 32*push - 9*hit),
-    drop: .72*sink + .72*recline + .05*hit,
+    drop:drop(.72*sink + .72*recline + .05*hit),
   };
 }

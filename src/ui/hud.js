@@ -17,35 +17,6 @@ const text = (key, value) => {
   const v = translate(value);
   if ($(key).textContent !== v) $(key).textContent = v;
 };
-function label(k, t) {
-  if (k === 'Reload')
-    return t < 0.37
-      ? 'Захват магазина'
-      : t < 0.78
-        ? 'Отделение магазина'
-        : t < 1.16
-          ? 'Выброс магазина'
-          : t < 1.63
-            ? 'Подача из ранца слева'
-            : t < 2.4
-              ? 'Перенос магазина'
-              : t < 2.668
-                ? 'Установка магазина'
-                : 'Магазин зафиксирован';
-  if (k === 'Draw')
-    return t < 0.51 ? 'Захват РПК' : t < 1.5 ? 'Снятие РПК справа' : 'Перехват цевья';
-  if (k === 'Stow') return t < 1.29 ? 'Уборка РПК на ранец' : 'РПК на ранце';
-  return {
-    Carry: 'РПК на ранце справа',
-    Hip: 'От бедра',
-    Aimed: 'Прицельная стойка',
-    Aim: 'Вскидка',
-    Lower: 'Переход к стрельбе от бедра',
-    Single: 'Одиночный выстрел',
-    Auto: 'Автоматический огонь',
-  }[k];
-}
-
 function msg(s, d = 1.5) {
   game.hint = s;
   game.remain = d;
@@ -152,9 +123,8 @@ function ui() {
         : toward
           ? 'Е   ·   Потянуть'
           : 'Е   ·   Толкнуть';
-  } else if (['Draw', 'Stow', 'Reload'].includes(game.mode)) s = label(game.mode, game.clock);
-  else if (stored) s = '1   ·   Снять РПК с ранца';
-  else if (game.ammo === 0) s = 'R   ·   Сменить магазин';
+  } else if (!stored && game.mode !== 'Draw' && game.mode !== 'Reload' && game.ammo === 0)
+    s = 'R   ·   Сменить магазин';
   const down = game.footing?.kind === 'fall';
   $('prompt').hidden = down || !s || !game.active;
   text('prompt', s);

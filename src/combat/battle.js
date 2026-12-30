@@ -332,7 +332,7 @@ function enemyShot(e, g, io, eye) {
       ? zones.slice(0, 2)
       : choice < 0.63
         ? zones.filter(([key]) => /chest|abdomen/.test(key))
-        : zones.slice(2);
+        : zones.slice(2).filter(([,bone]) => bone !== 'palm');
   const [, , a, b] = targets[Math.floor(Math.random() * targets.length)];
   const aim = mixv(a, b, Math.random());
   const delta = diff(aim, e.muzzle);

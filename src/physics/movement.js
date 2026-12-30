@@ -18,6 +18,7 @@ import { game } from '../core/state.js';
 import { map } from '../levels/sg1.js';
 import { closestPoint } from '../levels/doors.js';
 import { cargoSupport, exposedTops, lip, facingLip, bodyRadius } from './cargo.js';
+import { strideScale } from '../player/wounds.js';
 import { integrateHeight, launch, wishDirection, speeds } from './kinematics.js';
 
 const EYE = 1.89;
@@ -108,8 +109,9 @@ function verticalTick(dt) {
         // A jump from rest against a wall has no approach momentum.
         const dir = wishDirection(game);
         if (dir.length && facingLip(tops, x, z, game.altitude, dir.x, dir.z)) {
-          game.player.vx = dir.x * speeds.aim;
-          game.player.vz = dir.z * speeds.aim;
+          const reach = speeds.aim * strideScale(game);
+          game.player.vx = dir.x * reach;
+          game.player.vz = dir.z * reach;
         }
       }
     }

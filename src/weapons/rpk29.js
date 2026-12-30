@@ -1,3 +1,4 @@
+import { aimDurationScale, automaticRecoil } from '../player/wounds.js';
 import { footingPose } from '../player/footing.js';
 import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
@@ -108,8 +109,9 @@ function advance(dt) {
       game.clock = 0;
       return;
     }
-    let start = game.clock,
-      end = game.clock + dt;
+    // Scale clip time so the arms, FOV, sensitivity and cues stay in sync.
+    const durationScale = game.mode === 'Aim' ? aimDurationScale(game) : 1;
+    const start = game.clock, end = start + dt / durationScale;
     game.clock = Math.min(end, dur);
     if (game.mode === 'Reload' && start < 0.78 && game.clock >= 0.78) {
       const origin = poseAt(game.model, 'Reload', 0.7799).center('Magazine');
@@ -127,7 +129,7 @@ function advance(dt) {
       game.drops.push(mul(game.castOff, m));
       if (game.drops.length > 8) game.drops.shift();
     }
-    dt = Math.max(0, end - dur);
+    dt = Math.max(0, end - dur) * durationScale;
     play(nextState[game.mode]);
   }
 }
@@ -145,7 +147,13 @@ function shoot() {
     )[1],
     hit = game.shotRay(e, v);
   game.flashTimer = 1;
-  game.kick = Math.min(1.45, game.kick + 0.9);
+  // Resolve this round before the muzzle rises. Half the additional kick
+  // persists into later shots, the other half springs back with the camera.
+  const extra = game.mode === 'Auto' ? automaticRecoil(game) - 1 : 0;
+  const climb = guided ? 0 : .5 * extra;
+  const pulse = 1 + extra - climb;
+  game.kick = Math.min(1.45 * pulse, game.kick + .9 * pulse);
+  if (climb) game.pitch = Math.min(1.415, game.pitch + .9 * .016 * climb);
   if (rpkHit(game, e, v, hit.t)) return;
   if (hit.t < 60) impact(noise, hit.metal, hit.point);
   stamp(game.marks, hit);

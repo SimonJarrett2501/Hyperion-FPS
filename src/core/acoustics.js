@@ -1,3 +1,4 @@
+import { headWound } from '../player/wounds.js';
 import { exposed } from '../levels/atmosphere.js';
 import { inChamber, zoneAt } from '../levels/layout.js';
 import { samples } from './samples.js';
@@ -17,7 +18,7 @@ const decay = {
   'Склад контейнеров': 2.55,
 };
 
-export function environment(air, x, z, open, door) {
+export function environment(air, x, z, open, door, head = 0) {
   const low = exposed(air, x, z);
   const uncovered = low && open;
   return {
@@ -26,7 +27,7 @@ export function environment(air, x, z, open, door) {
     cutoff: low ? 3800 : 22000,
     // A shut outer leaf stops the wind in the chamber even before pressure returns.
     wind: !low ? 0 : inChamber(x, z) ? Math.sqrt(door) : 1,
-    ringing: uncovered ? 0.012 * (1 - Math.exp(-air.exposure / 7)) : 0,
+    ringing: .012 * Math.max(head, uncovered ? 1 - Math.exp(-air.exposure / 7) : 0),
   };
 }
 
@@ -171,7 +172,7 @@ export function createMix(ctx) {
     const now = ctx.currentTime;
     const { x, z } = game.player;
     const outer = map.doors.find(d => d.airlock === 'outer');
-    const env = environment(game.air, x, z, game.open, outer.q);
+    const env = environment(game.air, x, z, game.open, outer.q, game.reconstruction ? 0 : headWound(game));
     const reset = lastAir !== game.air;
     lastAir = game.air;
     setRoom(env.seconds);

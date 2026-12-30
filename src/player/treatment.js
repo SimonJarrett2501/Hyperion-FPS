@@ -1,3 +1,4 @@
+import { abdomenWound, legWound } from './wounds.js';
 import { balance } from '../combat/balance.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { step, tr } from '../core/math.js';
@@ -57,10 +58,14 @@ const healthFraction = g => (g.vitals?.health ?? balance.health)/balance.health;
 export const wounded = g => healthFraction(g) <= .25;
 export const critical = g => healthFraction(g) <= .10;
 
+export const limitedSprint = g => wounded(g) || abdomenWound(g) > 0;
+export const injuryStamina = g => limitedSprint(g) || legWound(g) > 0;
+
 // Seconds of continuous running per full reserve, excluding impacts.
 export function sprintSeconds(g) {
-  if (!wounded(g)) return Infinity;
-  return 5 + 25 * Math.max(0, (healthFraction(g)-.10)/.15);
+  const healthBudget = wounded(g) ? 5 + 25 * Math.max(0, (healthFraction(g)-.10)/.15) : Infinity;
+  const abdomen = abdomenWound(g);
+  return Math.min(healthBudget, abdomen ? 30 / abdomen : Infinity);
 }
 
 // A single strength drives helmet roll, double vision and the visible spine.
@@ -86,13 +91,21 @@ export function stamina(g) {
 export function updateReserve(g,dt) {
   g.criticalReserve = critical(g) ? Math.min(g.criticalReserve ?? 1,reserve(g)) : null;
   const sprintHeld = g.keys?.ShiftLeft || g.keys?.ShiftRight;
-  if (!sprintHeld || !wounded(g) || stamina(g) === 1) g.exhausted = false;
-  if (critical(g)) return;
-  // Avoid switching between walking and sprinting every frame on empty.
-  if (sprintHeld && wounded(g) && !g.airborne && g.locomotion === 'run') {
-    g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g),dt/sprintSeconds(g));
+  if (!sprintHeld || !limitedSprint(g) || stamina(g) === 1) g.exhausted = false;
+  const legs = legWound(g);
+  let cost = 0;
+  if (!g.airborne && g.footing?.kind !== 'fall') {
+    if (legs && g.moving) {
+      // A wounded leg rules out sprinting. Abdominal strain adds to the cost of each stride.
+      cost = (legs + abdomenWound(g)) / 30;
+    } else if (sprintHeld && !critical(g) && g.locomotion === 'run') {
+      cost = 1 / sprintSeconds(g);
+    }
+  }
+  if (cost > 0) {
+    g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g), dt * cost);
     if (!stamina(g)) g.exhausted = true;
-  } else if (!g.footing && g.impactFatigue) {
+  } else if (!critical(g) && !g.footing && g.impactFatigue) {
     g.impactFatigue -= dt * .1;
     if (g.impactFatigue < 1e-8) g.impactFatigue = 0;
   }

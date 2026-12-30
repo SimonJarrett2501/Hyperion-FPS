@@ -5,7 +5,8 @@ Confirmed direction from prior project discussion; details still require impleme
 - Original linear browser FPS on Mars; early-2000s / DirectX 8 visual aesthetic, reddish-brown atmospheric haze outdoors, warm baked-looking interior lighting and simple shadows.
 - High movement speed with heavy braking and strafing inertia; Martian gravity. A direct wall impact at maximum available standing speed causes a fall at 25% stamina or less and a stumble above 25%.
 - Armor and health are separate. Regenerating armor loses airtightness below a threshold. Life support matters.
-- Chiral syringes restore health over 30 seconds with temporary accuracy and speed disadvantages.
+- Arm and hand wounds increase automatic recoil, especially on the right. Right arm wounds also slow aiming. Head wounds cause double vision and tinnitus. Both lower torso halves affect jumps and stamina. Thigh, shin and foot injuries also slow movement and disable sprinting. The leg and abdominal penalties combine.
+- Chiral syringes restore health and treat existing wounds over 20 seconds. Their temporary movement and vision effects last another 30 seconds.
 - Reconstruction at «Новый-ВЫ» restores health and retains inventory except dropped items. Remaining armor and suit damage marks persist until repair.
 - Initial weapon RPK-29; other weapons as the design develops. Maximum five grenades.
 - Delta enemies wear black armor with red markings/lenses; aggressive behavior.

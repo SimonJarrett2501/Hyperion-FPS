@@ -1,4 +1,5 @@
-import { critical, stamina, wounded } from '../player/treatment.js';
+import { jumpHeightScale, legWound, strideScale } from '../player/wounds.js';
+import { critical, stamina, limitedSprint } from '../player/treatment.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { roof, windshield } from './sg1.js';
 
@@ -9,8 +10,8 @@ export const RECOVERY = 0.32;
 const AIR_TURN = Math.PI / 20; // 9°/s at full lateral input
 export const speeds = { duck: 1.43, aim: 2.06, walk: 2.94, run: 6.25 };
 
-export const canSprint = state => !state.treatment && !(state.air?.exposure >= sprintLimit) &&
-  !critical(state) && (!wounded(state) || (!state.exhausted && stamina(state) > 0));
+export const canSprint = state => !legWound(state) && !state.treatment && !(state.air?.exposure >= sprintLimit) &&
+  !critical(state) && (!limitedSprint(state) || (!state.exhausted && stamina(state) > 0));
 
 export function wishDirection({ keys, yaw }) {
   const side = +!!keys.KeyD - +!!keys.KeyA;
@@ -27,6 +28,7 @@ export function steer(state, dt, aim, low, cars = []) {
   const { player, keys } = state;
   const { x, z, length } = wishDirection(state);
   const { vx, vz } = player;
+  const stride = strideScale(state);
 
   if (state.airborne) {
     const speed = Math.hypot(vx, vz);
@@ -36,7 +38,7 @@ export function steer(state, dt, aim, low, cars = []) {
     if (
       state.vertical > 0 &&
       vx <= 0 &&
-      speed < speeds.walk &&
+      speed < speeds.walk * stride &&
       x < -0.55 &&
       cars.some(
         ([cx, cz]) =>
@@ -46,7 +48,7 @@ export function steer(state, dt, aim, low, cars = []) {
           state.altitude < roof,
       )
     ) {
-      const top = aim ? speeds.aim : speeds.walk;
+      const top = (aim ? speeds.aim : speeds.walk) * stride;
       const pull = Math.min(-x * top, Math.sqrt(Math.max(0, top * top - vz * vz)));
       player.vx = Math.min(vx, -pull);
       return;
@@ -61,7 +63,7 @@ export function steer(state, dt, aim, low, cars = []) {
 
   const fatigue = !canSprint(state);
   const sprint = !fatigue && (keys.ShiftLeft || keys.ShiftRight);
-  const top = low ? speeds.duck : aim ? speeds.aim : sprint ? speeds.run : speeds.walk;
+  const top = (low ? speeds.duck : aim ? speeds.aim : sprint ? speeds.run : speeds.walk) * stride;
   const dx = top * x - vx,
     dz = top * z - vz;
   // Boots regain traction over the first planted step.
@@ -79,7 +81,8 @@ export function steer(state, dt, aim, low, cars = []) {
 export function launch(state) {
   if (state.airborne || state.recovery > 0) return;
   state.airborne = true;
-  state.vertical = state.treatment ? LIFT * Math.SQRT1_2 : LIFT;
+  // Height is proportional to the square of the takeoff speed.
+  state.vertical = LIFT * Math.sqrt(jumpHeightScale(state) * (state.treatment ? .5 : 1));
 }
 
 // floor and ceiling are the lower and upper limits for the character's feet.

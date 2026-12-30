@@ -1,3 +1,4 @@
+import { headWound } from '../player/wounds.js';
 import { suitMarks } from './suit-marks.js';
 import { footingPose } from '../player/footing.js';
 import { prepareSupplies } from './supplies.js';
@@ -957,7 +958,9 @@ function renderFrame(w, h) {
   gl.depthMask(true);
   if (stage?.phase === 'open' && stage.progress < .24)
     drawTunnel(w, h, 1 + stage.progress);
-  distort(w, h, live.life, shot ? 0 : Math.max(game.air.vision, .19*fatigue), lift, hybrid, 1 - game.speed);
+  const blur = Math.max(game.air.vision, .19 * fatigue);
+  const doubleVision = blur + (1 - blur) * .48 * headWound(game);
+  distort(w, h, live.life, shot ? 0 : doubleVision, lift, hybrid, 1 - game.speed);
 }
 
 export { aimFactor, renderFrame, loadLevel };

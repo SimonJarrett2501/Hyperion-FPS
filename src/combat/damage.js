@@ -150,6 +150,8 @@ export function playerZones(av, body) {
       ['foot', foot, at('Toe.' + k), 0.088],
     ])
       zones.push([s + '-' + type, type, a, b, r]);
+    // The Hand joint is the wrist. Continue to the knuckles through the glove.
+    zones.push([s + '-hand', 'palm', hand, at('Middle.' + k), .06]);
   }
   return zones;
 }

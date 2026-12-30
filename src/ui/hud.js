@@ -10,7 +10,7 @@ import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
 import { lowStamina } from '../player/footing.js';
-import { stamina, wounded, repairSeconds, healSeconds, effectSeconds } from '../player/treatment.js';
+import { stamina, injuryStamina, repairSeconds, healSeconds, effectSeconds } from '../player/treatment.js';
 import { focusKit, focusDoor, focusPanel, lockHint } from '../levels/doors.js';
 
 const text = (key, value) => {
@@ -75,7 +75,7 @@ function ui() {
   );
   const air = game.air;
   const dose = game.treatment;
-  $('fatigue').hidden = !dose && !air.exposure && !game.impactFatigue && !wounded(game);
+  $('fatigue').hidden = !dose && !air.exposure && !game.impactFatigue && !injuryStamina(game);
   if (!$('fatigue').hidden) {
     const value = stamina(game);
     $('stamina').style.transform = 'scaleX(' + value + ')';

@@ -483,6 +483,17 @@ async function loadLevel() {
   // Identify complete triangles of the control-room leaf within its frame.
   // Keep the jamb, dark recess and balcony in the static wall.
   for (let i=0;i<world.length;i+=42) {
+    // The two painted warehouse gates fully cover steel faces just 9 mm
+    // behind them. They tie in depth from the ramp. Collapse only the
+    // hidden triangles, preserving vertex offsets for every other batch.
+    if (world[i+8] === 3 && world[i+5] < -.999 &&
+        Math.abs(world[i+2]-88.007) < .0001 &&
+        Math.abs(world[i+16]-88.007) < .0001 &&
+        Math.abs(world[i+30]-88.007) < .0001 &&
+        Math.max(Math.abs(world[i]-world[i+14]),Math.abs(world[i]-world[i+28])) > 7.59) {
+      world.copyWithin(i+14,i,i+14);
+      continue;
+    }
     let leaf=true;
     for(let j=i;j<i+42;j+=14){
       const x=world[j], y=world[j+1], z=world[j+2];

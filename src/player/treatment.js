@@ -55,7 +55,8 @@ export function sideEffect(dose) {
 export function stamina(g) {
   const t = g.treatment?.time ?? 0;
   const injection = t < healSeconds ? 1 - t/healSeconds : (t-healSeconds)/(effectSeconds-healSeconds);
-  return Math.min(injection, Math.max(0, 1 - g.air.exposure/sprintLimit));
+  const reserve = Math.min(injection, 1 - g.air.exposure/sprintLimit);
+  return Math.max(0, reserve - (g.impactFatigue || 0));
 }
 
 export function repair(vitals, sound) {

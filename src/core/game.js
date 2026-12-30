@@ -1,4 +1,4 @@
-import { advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
+import { forwardFall, spendStamina, advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
 import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
@@ -40,6 +40,7 @@ function die(cause) {
   game.footing = null;
   game.treatment = game.injection = null;
   stopEffects('heal');
+  for (const key of ['stumble', 'fall', 'gets-up']) stopEffects(key);
   game.flashTimer = 0;
   release();
   stopEffects('zoom-in');
@@ -72,8 +73,12 @@ function loseBalance(kind, wall = false) {
   if (!kind || game.footing?.kind === 'fall') return;
   const fall = kind === 'fall';
   if (!fall && game.footing) return;
-  const turn = fall ? collapseSite().turn : 0;
-  game.footing = {kind, time:0, wall, turn, side:live.phase < .5 ? 1 : -1};
+  const front = fall && forwardFall(game, wall);
+  const turn = fall ? collapseSite(front).turn : 0;
+  game.footing = {kind, time:0, wall, front, turn, side:live.phase < .5 ? 1 : -1};
+  spendStamina(game, kind);
+  if (fall) stopEffects('stumble');
+  else noise('stumble');
   game.tiredSteps = 0;
   game.remain = 0;
   if (fall || wall) game.player.vx = game.player.vz = 0;
@@ -102,7 +107,7 @@ function tick(dt) {
   treatmentTick(game, dt, noise);
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
-  advanceFooting(game, dt);
+  advanceFooting(game, dt, noise);
   const down = game.footing?.kind === 'fall';
   const p = game.player;
   if (!down) {

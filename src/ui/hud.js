@@ -104,7 +104,7 @@ function ui() {
   );
   const air = game.air;
   const dose = game.treatment;
-  $('fatigue').hidden = !dose && !air.exposure;
+  $('fatigue').hidden = !dose && !air.exposure && !game.impactFatigue;
   if (!$('fatigue').hidden) {
     const value = stamina(game);
     $('stamina').style.transform = 'scaleX(' + value + ')';
@@ -113,7 +113,8 @@ function ui() {
       const healing = dose.time < healSeconds;
       const remaining = Math.ceil((healing ? healSeconds : effectSeconds) - dose.time);
       text('condition', translate(healing ? 'Лечение' : 'Восстановление') + ' · ' + remaining);
-    } else text('condition', 'Низкое давление');
+    } else if (air.exposure) text('condition', 'Низкое давление');
+    else text('condition', Math.round(value * 100) + '%');
   }
   text(
     'seal',

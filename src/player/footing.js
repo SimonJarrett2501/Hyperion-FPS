@@ -23,12 +23,38 @@ export function landingReaction(from, to, height) {
   if (levels === 1) return 'stumble';
 }
 
-export function advanceFooting(g, dt) {
+// Use incoming horizontal momentum before the collision clears it. The
+// orbit camera and the direction keys do not determine how the suit lands.
+export function forwardFall({ player, yaw }, wall) {
+  return !wall && player.vx*Math.sin(yaw) - player.vz*Math.cos(yaw) > 1e-6;
+}
+
+export function spendStamina(g, kind) {
+  const cost = kind === 'fall' ? .5 : .1;
+  g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g),cost);
+}
+
+export function advanceFooting(g, dt, sound) {
   const f = g.footing;
-  if (!f) return;
-  f.time += dt;
-  const end = f.kind === 'fall' ? fallSeconds + riseSeconds : stumbleSeconds;
-  if (f.time >= end - 1e-8) g.footing = null;
+  if (f) {
+    const before = f.time;
+    f.time += dt;
+    const fall = f.kind === 'fall';
+    const end = fall ? fallSeconds + riseSeconds : stumbleSeconds;
+    if (fall) {
+      // The impact peaks about 0.2 s into the recording. The rising
+      // clip starts with the soldier gathering himself on the ground.
+      if (before < .55 && f.time >= .55) sound?.('fall');
+      if (before < fallSeconds && f.time >= fallSeconds) sound?.('gets-up');
+    }
+    if (f.time < end - 1e-8) return;
+    g.footing = null;
+    dt = Math.max(0, f.time-end);
+  }
+  if (g.impactFatigue) {
+    g.impactFatigue -= dt * .1;
+    if (g.impactFatigue < 1e-8) g.impactFatigue = 0;
+  }
 }
 
 // Count steps actually taken, so standing still, jumping and pushing against
@@ -57,6 +83,26 @@ export function footingPose(f) {
     };
   }
   const up = t - fallSeconds;
+  if (f.front) {
+    // Absorb the impact on the forearms, push the chest up, draw a knee
+    // under the pelvis, plant the opposite boot, then stand.
+    const weight = step(0,.4,t) * (1-step(3.95,riseSeconds,up));
+    const hit = Math.sin(Math.PI*step(.6,fallSeconds,t));
+    const tip = step(.04,.73,t);
+    const press = step(.35,1.84,up);
+    const kneel = step(1.15,2.75,up);
+    const plant = step(2.15,3.28,up);
+    const stand = step(3.12,4.76,up);
+    const flat = tip * (1-press);
+    const tilt = 90*tip - 32*press - 38*kneel + 11*plant - 31*stand + 3*hit;
+    const hip = 1.025 - .815*tip + .38*kneel + .435*stand - .015*hit;
+    return {
+      weight, side, hit, tip, press, kneel, plant, stand, flat, tilt, hip,
+      turn:f.turn*weight, roll:rad*side*(6*tip - 10*hit - 12*kneel + 6*stand),
+      pitch:rad*(-tilt + 20*flat + 11*(press-stand) - 6*hit),
+      drop:(1.025 - hip + .68*(1-Math.cos(tilt*rad))),
+    };
+  }
   const weight = step(0,.34,t) * (1-step(3.9,riseSeconds,up));
   const hit = Math.sin(Math.PI*step(.62,fallSeconds,t));
   const sink = step(.04,.72,t) * (1-step(2.15,4.64,up));

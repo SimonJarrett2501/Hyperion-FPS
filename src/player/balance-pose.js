@@ -1,4 +1,4 @@
-import { axis, iq, qmul, invQ, mixv, mixq, rad, clamp, step } from '../core/math.js';
+import { cross, dot, diff, norm, vadd, trans, mul, local, axis, iq, qmul, invQ, mixv, mixq, rad, clamp, step } from '../core/math.js';
 import { footingPose } from './footing.js';
 
 // The suit's legs point down along each bone's local Y. Rotate the thigh
@@ -22,6 +22,82 @@ function leg(bone, idle, side, hip, reach, lift, weight) {
   for (const [joint,target] of [[thigh,upper],[shin,qmul(invQ(upper),lower)],[foot,ankle]]) {
     const n = bone(joint);
     n.rotation = mixq(n.rotation || iq,target,weight);
+  }
+}
+
+// Solve a bracing arm from shoulder to wrist in the player's local frame.
+// The elbow pole stays outside the vest as the chest leaves the floor.
+function braceArm(bone, chest, side, target, weight) {
+  const s = side === 'L' ? 1 : -1;
+  const clav = bone('Clavicle.'+side), upper = bone('UpperArm.'+side);
+  const fore = bone('Forearm.'+side), hand = bone('Hand.'+side);
+  const shoulder = trans(mul(local(chest),local(clav)),upper.translation);
+  const delta = diff(target,shoulder), dir = norm(delta);
+  const a = Math.hypot(...fore.translation), b = Math.hypot(...hand.translation);
+  const d = clamp(Math.hypot(...delta),.1,a+b-.001);
+  const along = (a*a-b*b+d*d)/(2*d);
+  const pole = [s,-.25,-.8];
+  const bend = norm(vadd(pole,dir,-dot(pole,dir)));
+  const elbow = vadd(dir.map(v=>v*along),bend,Math.sqrt(Math.max(0,a*a-along*along)));
+  let parent = qmul(chest.rotation,clav.rotation);
+  for (const [part,aim] of [[upper,elbow],[fore,diff(dir.map(v=>v*d),elbow)]]) {
+    const initial = part.rotation || iq;
+    const world = qmul(parent,initial);
+    const u = trans(local({rotation:world}),[0,1,0],0), v = norm(aim);
+    const goal = qmul(norm([...cross(u,v),1+dot(u,v)]),world);
+    part.rotation = mixq(initial,qmul(invQ(parent),goal),weight);
+    parent = goal;
+  }
+}
+
+function faceDown(bone,idle,p,carry) {
+  const {weight,tip,hit,hip,tilt,flat,press,kneel,plant,stand,side} = p;
+  const hips = bone('Pelvis');
+  const advance = .9*tip - .52*kneel - .38*stand;
+  hips.translation = mixv(hips.translation,[side*.062*(kneel-stand),hip,advance],weight);
+  hips.rotation = mixq(hips.rotation || iq,iq,weight);
+  const spine = bone('Spine'), chest = bone('Chest'), head = bone('Head');
+  spine.rotation = mixq(spine.rotation,qmul(axis(0,tilt),axis(2,side*4*(kneel-stand))),weight);
+  chest.rotation = mixq(chest.rotation,iq,weight);
+  head.rotation = qmul(axis(0,-21*flat-14*(press-stand)),qmul(axis(1,side*24*flat),head.rotation));
+  const torso = {
+    rotation:qmul(hips.rotation,qmul(spine.rotation,chest.rotation)),
+    translation:trans(mul(local(hips),local(spine)),chest.translation),
+  };
+  const brace = step(.04,.52,tip)*(1-step(.05,.94,stand));
+  const wrist = () => trans(mul(mul(local(bone('Clavicle.R')),local(bone('UpperArm.R'))),
+    local(bone('Forearm.R'))),bone('Hand.R').translation);
+  const start = !carry && wrist();
+  for (const s of ['L','R']) {
+    const lead = s === 'L';
+    const toe = lead ? tip-plant : tip-stand;
+    const lift = .11*toe + (lead ? .10*Math.sin(Math.PI*plant) : 0);
+    // Slide the boot back when the unconstrained knee would sink into the floor.
+    const thigh = Math.hypot(...idle('Shin.'+s).translation);
+    const shin = Math.hypot(...idle('Foot.'+s).translation);
+    const onKnee = Math.sqrt(Math.max(0,thigh*thigh-(hip-.11)**2)) +
+      Math.sqrt(shin*shin-(lift+.01)**2);
+    const slide = step(.63,.54,hip) * (lead ? 1-plant : 1);
+    const trail = .93*tip - .45*kneel - .48*stand;
+    const reach = -trail - slide*Math.max(0,onKnee-trail) + (lead ? .82*(plant-stand) : 0);
+    leg(bone,idle,s,hip,reach,lift,weight);
+    const foot = bone('Foot.'+s);
+    foot.rotation = qmul(axis(0,76*toe),foot.rotation);
+    const gripping = !carry && !lead;
+    const target = [(lead ? .39 : -.39),.105 + .05*hit,advance+.63-.25*press-.19*kneel];
+    if (gripping) target[1] += .4*kneel;
+    braceArm(bone,torso,s,target,brace);
+  }
+  if (!carry) {
+    // Keep the rifle along the right arm, parallel to the floor on impact.
+    const gun = bone('RPK-29'), pack = bone('Pack');
+    const parent = qmul(torso.rotation,pack.rotation);
+    // Follow the actual wrist even while the arm is only partly extended.
+    const toPack = local({rotation:invQ(pack.rotation)});
+    const grip = diff(gun.translation,trans(toPack,diff(start,pack.translation),0));
+    const flatGrip = trans(local({rotation:invQ(parent)}),[-.045,.035,.03],0);
+    gun.translation = vadd(trans(toPack,diff(wrist(),pack.translation),0),mixv(grip,flatGrip,brace));
+    gun.rotation = mixq(gun.rotation,qmul(invQ(parent),axis(2,76)),brace);
   }
 }
 
@@ -53,6 +129,7 @@ export function balancePose(model,nodes,f,carry,rest) {
     return;
   }
 
+  if (f.front) return faceDown(bone,idle,p,carry);
   const {weight,sink,recline,tuck,push,hit,brace,side} = p;
   const hip = 1.025 - .71*sink - .025*hit - .09*brace;
   const back = (.84*sink - .47*tuck + .11*brace) + (f.wall ? .26*weight : 0);

@@ -22,6 +22,7 @@ const game = {
   footing: null,
   cargoLaunch: null,
   tiredSteps: 0,
+  impactFatigue: 0,
   treatment: null,
   injection: null,
   receipt: null,

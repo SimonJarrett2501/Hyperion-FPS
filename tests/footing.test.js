@@ -6,7 +6,7 @@ import {
   forwardFall, spendStamina, advanceFooting, fallSeconds, footingPose, landingReaction, tiredStep, wallReaction,
 } from '../src/player/footing.js';
 
-test('wall impacts use available standing speed, incidence and the strict half-stamina threshold', () => {
+test('wall impacts use available standing speed, incidence and the inclusive quarter-stamina threshold', () => {
   const g = { air: { exposure: 0 } };
   const hit = (v, approach = v) => wallReaction(g,approach,false,false,v);
   assert.equal(hit(speeds.walk),undefined);
@@ -14,7 +14,9 @@ test('wall impacts use available standing speed, incidence and the strict half-s
   assert.equal(hit(speeds.run),'stumble');
   g.air.exposure = 15;
   assert.equal(hit(speeds.run),'stumble');
-  g.air.exposure = 16;
+  g.air.exposure = 22.49;
+  assert.equal(hit(speeds.run),'stumble');
+  g.air.exposure = 22.5;
   assert.equal(hit(speeds.run),'fall');
   g.air.exposure = 30;
   assert.equal(hit(speeds.walk),'fall');
@@ -24,8 +26,20 @@ test('wall impacts use available standing speed, incidence and the strict half-s
   assert.equal(hit(speeds.walk-.1),undefined);
   assert.equal(wallReaction(g,speeds.walk,true,false,speeds.walk),undefined);
   assert.equal(wallReaction(g,speeds.walk,false,true,speeds.walk),undefined);
+  g.treatment.time = 15;
+  assert.equal(hit(speeds.walk),'fall');
+  g.treatment.time = 14.99;
+  assert.equal(hit(speeds.walk),'stumble');
   g.treatment.time = 35;
   assert.equal(hit(speeds.walk),'stumble');
+  g.treatment = null;
+  g.vitals = {health: 19};
+  g.impactFatigue = .74;
+  assert.equal(hit(speeds.run),'stumble');
+  g.impactFatigue = .75;
+  assert.equal(hit(speeds.run),'fall');
+  g.vitals.health = 10;
+  assert.equal(hit(speeds.walk),'fall');
 });
 
 test('cargo drops compare takeoff and landing supports, independent of stamina and jump arc', () => {

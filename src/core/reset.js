@@ -5,7 +5,6 @@ import { game } from './state.js';
 import { $ } from '../rendering/webgl.js';
 import { live, resetGait } from '../player/animation.js';
 import { play, release } from '../weapons/rpk29.js';
-import { freshVitals } from '../combat/damage.js';
 import { arrival } from './reconstruction.js';
 import { spawn } from '../levels/layout.js';
 import { setupDoors } from '../levels/doors.js';
@@ -26,8 +25,7 @@ export function resetLevel() {
 
 export function returnToStation() {
   const stowed = game.mode === 'Carry' || game.mode === 'Stow';
-  Object.assign(game, arrival());
-  game.vitals = freshVitals();
+  Object.assign(game, arrival(game.vitals));
   game.air.exposure = game.air.vision = 0;
   resetPlayer(stowed ? 'Carry' : 'Hip');
 }

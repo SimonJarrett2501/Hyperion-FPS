@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { freshVitals } from '../src/combat/damage.js';
 import { clearLens } from '../src/physics/camera.js';
 import { arrival, reconstruction, stageAt, transit, deployEnd, finish } from '../src/core/reconstruction.js';
 import { defaults } from '../src/station/motion.js';
@@ -36,8 +37,13 @@ test('station wakes during transfer, opens fully before building for three secon
   assert.equal(stageAt(finish).phase, 'live');
 });
 
-test('arrival is on the level floor in front of the station, facing the door', () => {
-  const { player: { x, z }, yaw } = arrival();
+test('station arrival restores the soldier in front of the door and preserves suit damage', () => {
+  const marks = [[.1,1.8,.2,2,0,0,1,.037]];
+  for (const armour of [0, 17.5, 100]) {
+    const { vitals } = arrival({ health: 0, armour, marks, zones: {head: 4}, exposedFace: true });
+    assert.deepEqual(vitals, { ...freshVitals(), armour, marks });
+  }
+  const { player: { x, z }, yaw } = arrival(freshVitals());
   assert.equal(groundHeight(x, z, []), 0);
   assert.ok(Math.hypot(x - station.x, z - station.z) > station.radius);
   assert.ok(z > 26.7 && z < station.z);

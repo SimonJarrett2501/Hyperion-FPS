@@ -11,7 +11,8 @@ export const lowStamina = g => stamina(g) < .5;
 export function wallReaction(g, approach, crouched, aiming, speed) {
   if (crouched || aiming || g.airborne) return;
   const maximum = canSprint(g) ? speeds.run : speeds.walk;
-  if (speed >= maximum - 1e-6 && approach >= maximum * .8) return lowStamina(g) ? 'fall' : 'stumble';
+  if (speed >= maximum - 1e-6 && approach >= maximum * .8)
+    return stamina(g) <= .25 + 1e-8 ? 'fall' : 'stumble';
 }
 
 // The bevel at the edge can catch a boot below the nominal lid height.

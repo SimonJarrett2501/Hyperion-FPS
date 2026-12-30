@@ -1,3 +1,4 @@
+import { freshVitals } from '../combat/damage.js';
 import { station } from '../levels/layout.js';
 import { defaults } from '../station/motion.js';
 
@@ -26,10 +27,12 @@ export function stageAt(time) {
 }
 
 // Just clear of the plinth, between the station and the door into КД-МО.
-export function arrival() {
+export function arrival({ armour, marks }) {
   const { x, z, yaw, radius } = station;
   const distance = radius + .69;
   return {
+    // Rebuild the soldier, keeping the suit as it was after the last hit.
+    vitals: { ...freshVitals(), armour, marks },
     player: { x: x + distance * Math.sin(yaw), z: z + distance * Math.cos(yaw), vx: 0, vz: 0 },
     yaw: Math.PI - yaw, pitch: 0,
   };

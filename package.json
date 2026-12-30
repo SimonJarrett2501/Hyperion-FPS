@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node scripts/dev.mjs",
-    "test": "node --test"
+    "test": "node --test --test-reporter=dot tests/airlock.test.js tests/assets.test.js tests/cargo.test.js tests/delta.test.js tests/dev-server.test.js tests/footing.test.js tests/injury.test.js tests/movement.test.js tests/reconstruction.test.js tests/surfaces.test.js tests/treatment.test.js",
+    "test:full": "node --test"
   }
 }

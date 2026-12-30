@@ -68,7 +68,7 @@ async function decode(src) {
           lines.set([a, b, b, c, c, a], i * 2);
         }
         let fps = null,
-          lower = null;
+          lower = null, legs = null;
         if (o.skin != null) {
           let j = get(p.attributes.JOINTS_0),
             js = g.skins[0].joints;
@@ -82,12 +82,13 @@ async function decode(src) {
           }
           fps = select(/^(UpperArm|Tip_|Hand|Forearm|Index|Middle|Thumb|Ring|Little|Grip)/);
           lower = select(/^(Chest|Spine|Pelvis)/);
+          legs = select(/^(Thigh|Tasset|Shin|Toe|Foot)/);
         }
         let m = g.materials[p.material],
           tex = m.pbrMetallicRoughness.baseColorTexture;
         draws.push({
           fps,
-          lower,
+          lower, legs,
           node,
           rigid: o.skin == null,
           tex: tex ? textures[g.textures[tex.index].source] : null,

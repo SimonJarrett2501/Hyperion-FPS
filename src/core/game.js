@@ -1,9 +1,10 @@
+import { advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
 import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
 import { playerZones } from '../combat/damage.js';
-import { setZoom, sampleZoom } from '../player/optics.js';
+import { setZoom, sampleZoom, resetZoom } from '../player/optics.js';
 import { reconstruction, finish, transit, deployEnd, build } from './reconstruction.js';
 import { resetLevel, returnToStation } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
@@ -17,7 +18,7 @@ import { game } from './state.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
-import { collapseSite, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
+import { collapseSite, rememberLid, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
 import { live, poseAt } from '../player/animation.js';
@@ -36,6 +37,7 @@ function beginTransfer() {
 function die(cause) {
   game.keys = {};
   game.receipt = null;
+  game.footing = null;
   game.treatment = game.injection = null;
   stopEffects('heal');
   game.flashTimer = 0;
@@ -66,6 +68,28 @@ function reconstructTick(dt) {
   }
 }
 
+function loseBalance(kind, wall = false) {
+  if (!kind || game.footing?.kind === 'fall') return;
+  const fall = kind === 'fall';
+  if (!fall && game.footing) return;
+  const turn = fall ? collapseSite().turn : 0;
+  game.footing = {kind, time:0, wall, turn, side:live.phase < .5 ? 1 : -1};
+  game.tiredSteps = 0;
+  game.remain = 0;
+  if (fall || wall) game.player.vx = game.player.vz = 0;
+  else {
+    game.player.vx *= .38;
+    game.player.vz *= .38;
+  }
+  if (!fall) return;
+  release();
+  game.aimOn = false;
+  game.cmd = '';
+  game.injection = null;
+  resetZoom(game);
+  stopEffects('zoom-in');
+  stopEffects('zoom-out');
+}
 function tick(dt) {
   game.time += dt;
   if (game.receipt && (game.receipt.remaining -= dt) <= 0) game.receipt = null;
@@ -78,11 +102,27 @@ function tick(dt) {
   treatmentTick(game, dt, noise);
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
-  steer(game, dt, aim, low, map.cars);
+  advanceFooting(game, dt);
+  const down = game.footing?.kind === 'fall';
   const p = game.player;
-  const N = Math.ceil((dt * Math.hypot(p.vx, p.vz)) / 0.04) || 1;
-  for (let i = 0; i < N; i++) move((p.vx * dt) / N, (p.vz * dt) / N);
-  verticalTick(dt);
+  if (!down) {
+    steer(game, dt, aim, low, map.cars);
+    rememberLid();
+    const N = Math.ceil((dt * Math.hypot(p.vx, p.vz)) / 0.04) || 1;
+    for (let i = 0; i < N; i++) {
+      // Collision resolution removes the normal velocity. Classify the
+      // incoming velocity, not the speed left after the push.
+      const vx = p.vx, vz = p.vz;
+      const approach = move(vx * dt / N, vz * dt / N);
+      if (!approach) continue;
+      const reaction = wallReaction(game, approach, low || live.crouch > .35, aim, Math.hypot(vx,vz));
+      if (reaction) {
+        loseBalance(reaction, true);
+        break;
+      }
+    }
+  }
+  loseBalance(verticalTick(dt));
   const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
   const goal = stationTarget(distance, false);
   if (goal !== game.stationGoal) {
@@ -100,8 +140,8 @@ function tick(dt) {
       : speed > speeds.walk && !aim
         ? 'run'
         : 'walk';
-  if (game.keys.ArrowLeft) game.yaw -= dt * 1.72;
-  if (game.keys.ArrowRight) game.yaw += dt * 1.72;
+  if (!down && game.keys.ArrowLeft) game.yaw -= dt * 1.72;
+  if (!down && game.keys.ArrowRight) game.yaw += dt * 1.72;
   if (game.keys.ArrowUp) game.pitch = Math.min(1.39, game.pitch + dt * 1.18);
   if (game.keys.ArrowDown) game.pitch = Math.max(-1.39, game.pitch - dt * 1.18);
   doorTick(dt);
@@ -113,14 +153,10 @@ function tick(dt) {
   advance(dt);
   worldTick(dt);
   if (!game.vitals.health) return die('shot');
-  if (
-    game.moving &&
-    !game.airborne &&
-    !live.air &&
-    Math.floor(phase * 2) !== Math.floor(live.phase * 2)
-  ) {
-    contact();
-  }
+  const planted = game.moving && !game.airborne && !live.air &&
+    Math.floor(phase * 2) !== Math.floor(live.phase * 2);
+  if (planted) contact();
+  loseBalance(tiredStep(game, planted && !low && !down));
   game.remain -= dt;
 }
 
@@ -129,7 +165,7 @@ function tick(dt) {
 function worldTick(dt) {
   let zones;
   battleTick(game, dt, {
-    eyeY: game.altitude + EYE - .318 * live.crouch,
+    eyeY: game.altitude + EYE - .318 * live.crouch - (game.footing ? footingPose(game.footing).drop : 0),
     visorOpen: live.visor > .5,
     ray, sound: noise, voice,
     hurt: () => { live.pain = .00001; },

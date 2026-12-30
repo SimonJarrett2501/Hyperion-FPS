@@ -11,6 +11,7 @@ import {
 } from './sg1.js';
 import { metalFloor, station, vestibuleEnd, hasFloorPlan, roofHeight, rampGrade, rampHeight, groundHeight } from '../levels/layout.js';
 import { mul, vadd, dot, diff, norm, rot, tr, clamp } from '../core/math.js';
+import { footingPose, landingReaction } from '../player/footing.js';
 import { live } from '../player/animation.js';
 import { contact } from '../core/audio.js';
 import { game } from '../core/state.js';
@@ -49,7 +50,8 @@ function toHull([x, y, z, a], width, height, depth) {
     bounds: [-width / 2, 0, -depth / 2, width / 2, height, depth / 2],
   };
 }
-const cargo = map.cargo.map((p) => toHull(p, 2.9, 2.604, 7.02));
+const crateHeight = 2.604;
+const cargo = map.cargo.map((p) => toHull(p, 2.9, crateHeight, 7.02));
 const tops = exposedTops(cargo);
 const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
 const propHulls = [...cargo, ...barriers];
@@ -71,6 +73,13 @@ function ceilingAt(x, z) {
   if (x < -4.72 && z > 16.22 && z < 20.28) return 4;
   return Math.min(4.84, 8.57 - Math.abs(x));
 }
+// Capture before horizontal integration to catch walking off the edge too.
+export function rememberLid() {
+  if (game.airborne) return;
+  const { x, z } = game.player;
+  const y = z > 54 ? cargoSupport(tops,x,z,game.altitude) : -Infinity;
+  game.cargoLaunch = Math.abs(y-game.altitude) < .01 ? y : null;
+}
 function takeOff() {
   if (
     game.airborne ||
@@ -79,6 +88,7 @@ function takeOff() {
     map.doors.some((d) => Math.hypot(game.player.x - d.x, game.player.z - d.z) < 0.72)
   )
     return;
+  rememberLid();
   launch(game);
 }
 function verticalTick(dt) {
@@ -102,6 +112,11 @@ function verticalTick(dt) {
   }
   const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
   if (impact > 0.9) contact(true);
+  if (impact > 0) {
+    const reaction = landingReaction(game.cargoLaunch, floor, crateHeight);
+    game.cargoLaunch = null;
+    return reaction;
+  }
 }
 
 function basisCam(y, p) {
@@ -111,7 +126,8 @@ function basisCam(y, p) {
   ];
 }
 function actorTransform() {
-  return mul(tr(game.player.x, game.altitude, game.player.z), rot(1, Math.PI - game.yaw));
+  const turn = game.footing ? footingPose(game.footing).turn : 0;
+  return mul(tr(game.player.x, game.altitude, game.player.z), rot(1, Math.PI - game.yaw - turn));
 }
 function ray(org, v, skip = 0) {
   let near = 60,
@@ -224,9 +240,14 @@ function ray(org, v, skip = 0) {
 function move(dx, dz) {
   let x = game.player.x + dx,
     z = game.player.z + dz;
-  function push(X, Z, r) {
+  let wallSpeed = 0;
+  function push(X, Z, r, wall = false) {
     let dist = Math.hypot(x - X, z - Z);
     if (dist < r && dist > 1e-7) {
+      if (wall) {
+        const {vx,vz} = game.player;
+        wallSpeed = Math.max(wallSpeed, ((X-x)*vx+(Z-z)*vz)/dist);
+      }
       x = X + ((x - X) * r) / dist;
       z = Z + ((z - Z) * r) / dist;
     }
@@ -235,7 +256,7 @@ function move(dx, dz) {
   for (let it = 0; it < 3; it++) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
-      push(clamp(x, a, d), clamp(z, c, f), 0.214);
+      push(clamp(x, a, d), clamp(z, c, f), 0.214, e >= game.altitude + EYE);
     }
     // Rotate into the footprint before resolving a rounded contact.
     const contacts = z > 54 ? tops : z < -50 ? barriers : [];
@@ -293,6 +314,7 @@ function move(dx, dz) {
   }
   game.player.x = x;
   game.player.z = z;
+  return wallSpeed;
 }
 
 export { EYE, hop, takeOff, verticalTick, basisCam, actorTransform, ray, move };

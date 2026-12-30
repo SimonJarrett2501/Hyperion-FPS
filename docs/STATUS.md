@@ -25,6 +25,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - The visor protects the soldier outside. Opening the visor in low pressure builds a high tone alongside double vision and FOV sway. At 30 s sprint stops and the remaining health drains linearly to zero at 120 s. Resealing stops health loss without restoring lost HP.
 - Electrical room floor and ceiling use a single interior surface each. A mesh test checks for duplicate layers.
 - Three reinforced double windows overlook the Martian valley. The electrical room facade is visible in front of the panorama.
+- Below half stamina, eight planted walking or running steps trigger a stumble. At full available standing speed a direct wall impact causes a fall below half stamina and a stumble otherwise. Dropping one cargo level causes a stumble and two cause a fall. The soldier cannot move or fire during the fall and five-second rise. No dedicated impact or recovery samples yet.
 - First- and third-person movement with lateral, backward and crouching strides. Diagonal movement pivots the pelvis under the upper body.
 - Mars jump with conserved horizontal speed in free flight, limited course correction, ground braking and a two-jump climb from the bumper to the hood and then the roof. A planted step is required before another jump.
 - Continuous concrete above both end gates, road markings clear of the drains, and recessed lighting in the SG-1 bays, with the same geometry in the editor scene and game.

@@ -9,6 +9,7 @@ import { $ } from '../rendering/webgl.js';
 import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
+import { lowStamina } from '../player/footing.js';
 import { stamina, healSeconds, effectSeconds } from '../player/treatment.js';
 import { focusKit, focusDoor, focusPanel, lockHint } from '../levels/doors.js';
 
@@ -107,7 +108,7 @@ function ui() {
   if (!$('fatigue').hidden) {
     const value = stamina(game);
     $('stamina').style.transform = 'scaleX(' + value + ')';
-    $('fatigue').classList.toggle('depleted', value < .25);
+    $('fatigue').classList.toggle('depleted', lowStamina(game));
     if (dose) {
       const healing = dose.time < healSeconds;
       const remaining = Math.ceil((healing ? healSeconds : effectSeconds) - dose.time);
@@ -153,9 +154,10 @@ function ui() {
   } else if (['Draw', 'Stow', 'Reload'].includes(game.mode)) s = label(game.mode, game.clock);
   else if (stored) s = '1   ·   Снять РПК с ранца';
   else if (game.ammo === 0) s = 'R   ·   Сменить магазин';
-  $('prompt').hidden = !s || !game.active;
+  const down = game.footing?.kind === 'fall';
+  $('prompt').hidden = down || !s || !game.active;
   text('prompt', s);
-  $('cross').hidden = game.injection != null || (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
+  $('cross').hidden = down || game.injection != null || (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
   $('cross').classList.toggle('ads', ads);
   $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
   $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);

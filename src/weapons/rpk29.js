@@ -1,3 +1,4 @@
+import { footingPose } from '../player/footing.js';
 import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
 import { mul, vadd } from '../core/math.js';
@@ -39,6 +40,7 @@ function stopHold() {
   game.down = false;
 }
 function trigger() {
+  if (game.footing?.kind === 'fall') return;
   if (!game.model || game.paused || game.cmd || game.down || ['Stow', 'Reload'].includes(game.mode))
     return;
   if (!game.ammo) {
@@ -128,11 +130,13 @@ function advance(dt) {
   }
 }
 function shoot() {
-  let e = [game.player.x, EYE - 0.318 * live.crouch + hop(), game.player.z],
+  const stumble = game.footing && footingPose(game.footing);
+  const pitch = game.pitch + (game.third ? 0 : stumble?.pitch || 0);
+  let e = [game.player.x, EYE - 0.318 * live.crouch + hop() - (stumble?.drop || 0), game.player.z],
     spread = game.mode === 'Single' ? 0 : 0.017 + live.move * 0.023;
   let v = basisCam(
       game.yaw + (Math.random() - 0.5) * spread,
-      game.pitch + (Math.random() - 0.5) * spread,
+      Math.max(-1.49, Math.min(1.49, pitch)) + (Math.random() - 0.5) * spread,
     )[1],
     hit = game.shotRay(e, v);
   game.flashTimer = 1;

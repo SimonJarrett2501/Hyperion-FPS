@@ -16,6 +16,8 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
+import { balancePose } from './balance-pose.js';
+import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
 import { sideEffect } from './treatment.js';
 import { advanceGait, restingGait, turnPelvis } from './stride.js';
@@ -329,7 +331,7 @@ function poseAt(model, state, t, fall) {
   else if (game.third && state !== 'Cycle') {
     const spine = nodes[model.ix.Spine];
     spine.rotation = qmul(
-      axis(0, (-clamp(game.pitch, -0.82, 0.75) * 0.87) / rad),
+      axis(0, (-clamp(game.pitch, -0.82, 0.75) * 0.87 * (1 - (game.footing ? footingPose(game.footing).weight : 0))) / rad),
       spine.rotation || iq,
     );
   }
@@ -343,6 +345,10 @@ function poseAt(model, state, t, fall) {
     const spine = nodes[model.ix.Spine];
     if (game.treatment)
       spine.rotation = qmul(axis(2, 2.6 * sideEffect(game.treatment) * Math.sin(live.life*2.23)), spine.rotation || iq);
+    if (game.footing) {
+      const rest = clipPose(model,'Idle',0);
+      balancePose(model,nodes,game.footing,state === 'Carry',rest);
+    }
     if (game.injection != null) {
       const head = nodes[model.ix.Head], look = glance(game.injection);
       head.rotation = qmul(qmul(axis(1, 26*look),axis(0, 32*look)), head.rotation || iq);

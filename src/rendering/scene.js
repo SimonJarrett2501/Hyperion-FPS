@@ -1,3 +1,4 @@
+import { footingPose } from '../player/footing.js';
 import { prepareSupplies } from './supplies.js';
 import { kitPosition, sideEffect } from '../player/treatment.js';
 import { glance, injectorMatrices } from '../player/injection.js';
@@ -555,6 +556,10 @@ function renderFrame(w, h) {
     crouch = live.crouch,
     fx = shot ? 0 : Math.max(flare(game.mode, game.clock), game.flashTimer);
   const fatigue = sideEffect(game.treatment);
+  const motion = game.footing && !shot ? footingPose(game.footing) : null;
+  const down = motion?.weight || 0;
+  const body = shot?.body ?? actorTransform();
+  const head = down && trans(body, av.center('Head'));
   const injecting = game.injection != null && !shot;
   const lean = injecting && !game.third ? glance(game.injection) : 0;
   const eyeY = EYE - 0.318 * crouch + hop(),
@@ -569,16 +574,34 @@ function renderFrame(w, h) {
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
   // A gentle roll leaves the centre of the crosshair on the actual firing ray.
-  const roll = .023 * fatigue * Math.sin(live.life*2.23);
-  let [rt, dir] = basisCam(look - .3*lean, tilt*(1-lean) - 1.23*lean);
+  if (down && game.third) tilt = tilt*(1-.55*down) - .21*down;
+  if (motion && !game.third) {
+    tilt = tilt*(1-down*.85) + motion.pitch;
+    look += motion.turn;
+    eye[1] -= motion.drop;
+    if (down) {
+      const headEye = trans(mul(body,av.world[game.model.ix.Head]),[0,.084,.09]);
+      eye = mixv(eye,headEye,down);
+      const start = [game.player.x,eye[1],game.player.z];
+      const shift = diff(eye,start), length = Math.hypot(...shift);
+      if (length > .10) {
+        const toward = norm(shift);
+        eye = vadd(start,toward,Math.min(length,Math.max(0,ray(start,toward).t-.09)));
+      }
+    }
+  }
+  const roll = .023 * fatigue * Math.sin(live.life*2.23) +
+    (motion && !game.third ? motion.roll : 0);
+  let [rt, dir] = basisCam(look - .3*lean, Math.max(-1.49,Math.min(1.49,tilt*(1-lean) - 1.23*lean)));
   if (roll) rt = norm(vadd(rt,cross(rt,dir),roll));
   if (shot) {
     eye = shot.eye;
     dir = shot.dir;
     rt = shot.right;
   } else if (game.third) {
-    let start = [game.player.x, 1.35 - 0.28 * crouch + hop(), game.player.z],
-      delta = vadd(
+    let start = [game.player.x, 1.35 - 0.28*crouch + hop() - (motion?.drop || 0)*.6, game.player.z];
+    if (down) start = mixv(start,mixv(trans(body,av.center('Pelvis')),head,.39),down);
+    const delta = vadd(
         rt.map((x) => 0.592 * x),
         dir,
         -game.distance,
@@ -594,8 +617,7 @@ function renderFrame(w, h) {
   const hybrid = game.hybrid && lift < 1;
   const fov = shot?.fov ?? lensFov((game.third ? 66 : 68 - 21 * ad) + fovShift, game.magnification);
   let up = cross(rt, dir),
-    pv = project(eye, dir, rt, fov, w / h),
-    body = shot?.body ?? actorTransform();
+    pv = project(eye, dir, rt, fov, w / h);
   let muzzle = Array.from(av.center('Muzzle')),
     hot = trans(body, muzzle);
   gl.viewport(0, 0, w, h);
@@ -612,7 +634,7 @@ function renderFrame(w, h) {
   u3(scene, 'flash', hot);
   u1(scene, 'power', fx);
   u1(scene,'slideDoor',game.deployment.slide);
-  const shadow = falling != null ? trans(body, [0, 1, 0]) : [game.player.x, 0, game.player.z];
+  const shadow = down ? trans(body,av.center("Pelvis")) : falling != null ? trans(body, [0, 1, 0]) : [game.player.x, 0, game.player.z];
   shadow[1] = stage?.phase === 'open' ? -100 : falling != null ? game.reconstruction.site.y : game.altitude;
   u3(scene, 'player', shadow);
   u1(
@@ -797,7 +819,7 @@ function renderFrame(w, h) {
       draw(d, bodyVP, av.world[d.node]);
       gl.uniform2f(transfer, 0, 0);
     } else if (game.third) draw(d, bodyVP, av.world[d.node]);
-    else if (!d.rigid && game.pitch < -0.5 && !lean) {
+    else if (!d.rigid && game.pitch < -0.5 && !lean && !down) {
       let chest = Array.from(av.center('Chest'));
       let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
       let [rr, dd] = basisCam(Math.PI, tilt);
@@ -847,14 +869,22 @@ function renderFrame(w, h) {
       socket[2] += (close[2] - socket[2])*step(0,.58,lean);
       aimdir = norm([.028*(1-lean),-Math.sin(dip)-.056*(1-lean),Math.cos(dip)]);
     }
-    let wr = norm(cross(aimdir, [0, Math.cos(dip), Math.sin(dip)])),
+    let viewDip = dip;
+    if (motion && !lean) {
+      // Keep the rifle and boots in the same frame as the moving helmet.
+      if (down) socket = mixv(socket,trans(av.world[game.model.ix.Head],[0,.095,.17]),down);
+      viewDip = -motion.pitch;
+      const lookWeight = motion.dip == null ? down : Math.max(motion.dip,motion.catchStep);
+      aimdir = norm(mixv(aimdir,[0,-Math.sin(viewDip),Math.cos(viewDip)],lookWeight));
+    }
+    let wr = norm(cross(aimdir, [0, Math.cos(viewDip), Math.sin(viewDip)])),
       wu = cross(wr, aimdir);
     if (roll) wr = norm(vadd(wr,wu,roll));
     let vp = project(socket, aimdir, wr, lensFov(66 - 21 * ad + fovShift, game.magnification), w / h, 0.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
     for (let side of ['L', 'R']) {
-      if (side === 'L' && lean > .42) continue;
+      if (down || (side === 'L' && lean > .42)) continue;
       const get = (n) => Array.from(av.center(n + '.' + side));
       let palm = get('Hand'),
         elbow = get('Forearm'),
@@ -877,7 +907,8 @@ function renderFrame(w, h) {
     for (let d of game.model.draws) {
       if (['Spent', 'Hatch.L', 'Recess.L'].includes(game.model.g.nodes[d.node].name)) continue;
       if (!d.rigid) {
-        if (lean > .54) draw(d, vp, I, d.lower);
+        if (lean > .54 || down > .82) draw(d, vp, I, d.lower);
+        if (down > .45) draw(d,vp,I,d.legs);
         draw(d, vp, I, d.fps);
       }
       else if (game.mode !== 'Carry') draw(d, vp, av.world[d.node]);

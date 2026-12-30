@@ -874,8 +874,11 @@ function renderFrame(w, h) {
     let vp = project(socket, aimdir, wr, lensFov(66 - 21 * ad + fovShift, game.magnification), w / h, 0.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
+    // Restore first-person arm placement as the camera leaves the helmet.
+    // Waiting for the final frame lets the left pauldron cross the lens.
+    const armBlend = game.footing?.front ? 1-step(.4,.98,down) : down ? 0 : 1;
     for (let side of ['L', 'R']) {
-      if (down || (side === 'L' && lean > .42)) continue;
+      if (!armBlend || (side === 'L' && lean > .42)) continue;
       const get = (n) => Array.from(av.center(n + '.' + side));
       let palm = get('Hand'),
         elbow = get('Forearm'),
@@ -883,7 +886,7 @@ function renderFrame(w, h) {
         left = side === 'L' ? 1 : -1;
       function aimSegment(bone, oldStart, oldEnd, newStart, wanted) {
         const a = norm(diff(oldEnd, oldStart)),
-          b = norm(wanted);
+          b = norm(mixv(a, norm(wanted), armBlend));
         const rotation = local({ rotation: norm([...cross(a, b), 1 + dot(a, b)]) });
         const move = mul(tr(...newStart), mul(rotation, tr(...oldStart.map((x) => -x))));
         const at = 16 * game.model.g.skins[0].joints.indexOf(game.model.ix[bone + '.' + side]);

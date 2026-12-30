@@ -105,7 +105,7 @@ function tick(dt) {
   if (game.keys.ArrowUp) game.pitch = Math.min(1.39, game.pitch + dt * 1.18);
   if (game.keys.ArrowDown) game.pitch = Math.max(-1.39, game.pitch - dt * 1.18);
   doorTick(dt);
-  const death = survivalTick(game.air, p.x, p.z, game.altitude, game.open, dt);
+  const death = survivalTick(game.air, p.x, p.z, game.altitude, game.open, dt, game.vitals);
   if (death) return die(death);
   game.flashTimer = Math.max(0, game.flashTimer - dt * 20);
   game.kick *= Math.exp(-dt * 21);

@@ -3,7 +3,7 @@
 The root of main serves the playable SG-1 prototype via GitHub Pages.
 Run locally with `npm start`, check server and runtime resources with `npm test`.
 
-- H draws a reusable injector from the left magazine bay. Contact starts 20 seconds of healing followed by 30 seconds of recovery. Both phases disable sprint and halve jump height. New hits still count. J previews the hit reaction.
+- H draws an injector from the left magazine bay and seats it directly on the original red suit valve. Contact starts 20 seconds of healing followed by 30 seconds of recovery. Both phases disable sprint and halve jump height. New hits still count. J previews the hit reaction.
 - The temporary stamina bar also drains during the first 30 seconds of low-pressure exposure. The lower of the two reserves is shown when both effects apply.
 - Aim at the yellow repair case on the parts-store workbench and press E to refill armour. The case stays in place.
 - Location.blend edits are in both the playable mesh and Hyperion-SG1.glb. The kitchen has a separate baked finish for painted parts and repaired UVs on the worktop and sink. A continuous rear strip meets the backsplash, and all spout segments use the same metal finish.
@@ -22,7 +22,7 @@ Run locally with `npm start`, check server and runtime resources with `npm test`
 - The stepped roof has unequal slopes and two ribs. The switch room projection extends from the foundation up to the roof.
 - Floor support ends at the building footprint, including the recessed window wall. Falling outside cannot trigger indoor labels or airlock pressure.
 - Beyond the barricades the road, service deck and pier rows continue into the valley haze. The extension uses one instanced draw when visible. The playable area and shot tests are unchanged.
-- The visor protects the soldier outside. Opening the visor in low pressure builds a high tone alongside double vision and FOV sway. Sprint stops at 30 s and death occurs at 120 s.
+- The visor protects the soldier outside. Opening the visor in low pressure builds a high tone alongside double vision and FOV sway. At 30 s sprint stops and the remaining health drains linearly to zero at 120 s. Resealing stops health loss without restoring lost HP.
 - Electrical room floor and ceiling use a single interior surface each. A mesh test checks for duplicate layers.
 - Three reinforced double windows overlook the Martian valley. The electrical room facade is visible in front of the panorama.
 - First- and third-person movement with lateral, backward and crouching strides. Diagonal movement pivots the pelvis under the upper body.

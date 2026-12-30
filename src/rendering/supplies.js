@@ -98,8 +98,6 @@ function kit(texture,position,surfaces) {
 export function prepareSupplies(texture,position,surfaces) {
   return {
     kit:kit(texture,position,surfaces),
-    valve:lathe([[0,.023],[.01,.023,rubber],[.014,.021,chrome],[.015,.018,steel],
-      [.023,.018,red],[.026,.015,red],[.026,.007,red],[.025,.005,steel],[.025,0,rubber]]),
     syringe:lathe([[0,0],[0,.002,steel],[.032,.002,chrome],[.034,.008,steel],
       [.046,.009,chrome],[.052,.019,steel],[.059,.019,rubber],[.06,.02,chrome],
       [.088,.02,steel],[.089,.021,chrome],[.10,.021,red],[.105,.022,chrome],

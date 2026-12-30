@@ -6,15 +6,16 @@ export const injectionLength = 3.94;
 export const stroke = t => Math.min(t, injectionLength - t);
 export const glance = t => step(.45,1.42,stroke(t));
 const grip = [-.055,.082,0];
-const port = [.181,.0404,.0816]; // Left red fitting in Spine space.
-const outward = axis(1,60);
+// Centre and normal of the original red valve's outer face in Spine space.
+const port = [.181715,.040499,.082122];
 const rotate = (q,p) => trans(local({rotation:q}),p,0);
 const align = (a,b) => norm([...cross(a,b),1+dot(a,b)]);
+const outward = align([0,0,1], norm([.894,-.027,.446]));
 const palm = qmul(outward,axis(2,96));
 const tipDistance = .147;
 
 export function injectorMatrices(av,ix,t) {
-  const valve=mul(av.world[ix.Spine],local({translation:port,rotation:outward}));
+  const valve=trans(av.world[ix.Spine],port);
   if (stroke(t)<.62) return {valve};
   const syringe=mul(av.world[ix['Hand.L']],tr(grip[0],grip[1],-tipDistance));
   const plunger=mul(syringe,tr(0,0,.224-.033*step(contactTime,2.18,t)));
@@ -37,7 +38,7 @@ export function injectPose(model,nodes,t,clipPose,blend) {
   const upper=at('UpperArm.L'), forearm=at('Forearm.L'), hand=at('Hand.L');
   const shoulder=trans(mul(local(chest),local(clavicle)),upper.translation);
   const wrist=diff(vadd(port,rotate(outward,[0,0,1]),
-    tipDistance+.025+.09*(1-step(1.52,contactTime,u))),rotate(palm,grip));
+    tipDistance+.09*(1-step(1.52,contactTime,u))),rotate(palm,grip));
   const axisToHand=norm(diff(wrist,shoulder)), d=Math.hypot(...diff(wrist,shoulder));
   const a=Math.hypot(...forearm.translation), b=Math.hypot(...hand.translation);
   const along=(a*a-b*b+d*d)/(2*d);

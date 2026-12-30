@@ -779,10 +779,9 @@ function renderFrame(w, h) {
   const direction = stage?.phase === 'build' ? 1 : stage?.phase === 'disperse' ? -1 : 0;
   const transfer = unit(soldier, 'transfer');
   const bodyVP = mul(pv, body);
-  const tools = injectorMatrices(av, game.model.ix, game.injection ?? 0);
+  const tools = injecting ? injectorMatrices(av, game.model.ix, game.injection) : null;
   function drawInjector(vp) {
-    draw(supplies.valve,vp,tools.valve);
-    if (!tools.syringe) return;
+    if (!tools?.syringe) return;
     draw(supplies.syringe,vp,tools.syringe);
     draw(supplies.plunger,vp,tools.plunger);
   }
@@ -842,7 +841,7 @@ function renderFrame(w, h) {
     // axis continuous as the view crosses straight down toward the port.
     const dip = 2.36 * lean;
     if (lean) {
-      const port = trans(tools.valve,[0,0,.025]);
+      const port = tools.valve;
       const close = vadd(port,[.13,.335,.34]);
       socket = mixv(socket,close,lean);
       socket[2] += (close[2] - socket[2])*step(0,.58,lean);

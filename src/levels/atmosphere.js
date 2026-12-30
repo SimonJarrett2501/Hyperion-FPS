@@ -58,10 +58,18 @@ export function exposed(air, x, z) {
   return !hasFloorPlan(x, z) || z < -5.4 || (inChamber(x, z) && air.vacuum);
 }
 
-export function survivalTick(air, x, z, altitude, open, dt) {
+export function survivalTick(air, x, z, altitude, open, dt, vitals) {
   if (altitude <= foundationY) return 'fall';
   if (open && exposed(air, x, z)) {
+    const before = air.exposure;
     air.exposure += dt;
+    // Spread the remaining HP over the remaining breathable time, even if
+    // a wound or injection changed HP since the last simulation tick.
+    if (vitals && air.exposure > sprintLimit) {
+      const left = survivalLimit - air.exposure;
+      vitals.health = left <= 1e-8 ? 0 :
+        vitals.health * (left / (survivalLimit - Math.max(before, sprintLimit)));
+    }
     air.vision = Math.max(air.vision, Math.sqrt(air.exposure / survivalLimit));
   } else {
     air.exposure = 0;

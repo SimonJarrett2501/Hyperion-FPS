@@ -169,3 +169,37 @@ test('the two removed warehouse posts leave no solid or metal collision behind',
   for (const b of map.solids.slice(-map.cars.length))
     assert.ok(map.metalSolids.includes(map.solids.indexOf(b)));
 });
+
+test('low pressure drains current health from 30 to 120 seconds without touching armour', () => {
+  const air = initialAtmosphere();
+  const vitals = { health: 72, armour: 47 };
+  const tick = dt => survivalTick(air, -11, -33, 0, true, dt, vitals);
+  tick(29.5);
+  assert.equal(vitals.health, 72);
+  tick(1.5);
+  assert.ok(Math.abs(vitals.health - 71.2) < 1e-8);
+  tick(44);
+  assert.ok(Math.abs(vitals.health - 36) < 1e-8);
+  for (let i = 0; i < 2699; i++) assert.equal(tick(1/60), undefined);
+  assert.ok(vitals.health > 0);
+  assert.equal(tick(1/60), 'hypoxia');
+  assert.deepEqual(vitals, { health: 0, armour: 47 });
+});
+
+test('sealing halts damage, and healing cannot extend an uninterrupted exposure', () => {
+  const air = initialAtmosphere();
+  const vitals = { health: 100 };
+  const tick = (open, dt) => survivalTick(air, -11, -33, 0, open, dt, vitals);
+  tick(true, 75);
+  tick(false, 10);
+  assert.equal(vitals.health, 50);
+  tick(true, 30);
+  assert.equal(vitals.health, 50);
+  tick(true, 45);
+  assert.equal(vitals.health, 25);
+  vitals.health += 45;
+  tick(true, 22.5);
+  assert.equal(vitals.health, 35);
+  assert.equal(tick(true, 23), 'hypoxia');
+  assert.equal(vitals.health, 0);
+});

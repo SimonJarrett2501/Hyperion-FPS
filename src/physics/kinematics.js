@@ -55,7 +55,7 @@ export function steer(state, dt, aim, low, cars = []) {
     return;
   }
 
-  const fatigue = state.air?.exposure >= sprintLimit;
+  const fatigue = !!state.treatment || state.air?.exposure >= sprintLimit;
   const sprint = !fatigue && (keys.ShiftLeft || keys.ShiftRight);
   const top = low ? speeds.duck : aim ? speeds.aim : sprint ? speeds.run : speeds.walk;
   const dx = top * x - vx,
@@ -75,7 +75,7 @@ export function steer(state, dt, aim, low, cars = []) {
 export function launch(state) {
   if (state.airborne || state.recovery > 0) return;
   state.airborne = true;
-  state.vertical = LIFT;
+  state.vertical = state.treatment ? LIFT * Math.SQRT1_2 : LIFT;
 }
 
 // floor and ceiling are the lower and upper limits for the character's feet.

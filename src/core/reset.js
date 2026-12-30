@@ -33,6 +33,7 @@ export function returnToStation() {
 }
 
 function resetPlayer(mode) {
+  game.treatment = game.injection = null;
   game.keys = {};
   game.remain = 0;
   game.altitude = game.vertical = 0;

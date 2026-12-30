@@ -1,3 +1,4 @@
+import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
@@ -35,6 +36,8 @@ function beginTransfer() {
 function die(cause) {
   game.keys = {};
   game.receipt = null;
+  game.treatment = game.injection = null;
+  stopEffects('heal');
   game.flashTimer = 0;
   release();
   stopEffects('zoom-in');
@@ -72,6 +75,7 @@ function tick(dt) {
     worldTick(dt);
     return;
   }
+  treatmentTick(game, dt, noise);
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
   steer(game, dt, aim, low, map.cars);

@@ -1,6 +1,7 @@
 import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
+import { beginInjection } from './treatment.js';
 import { live } from './animation.js';
 import { menuBack, atTitle, toggleSound } from '../ui/menu.js';
 import { noise, stopEffects } from '../core/audio.js';
@@ -52,7 +53,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
   if (!game.active) return;
   if (!game.lock || !game.audio) capture();
-  if (game.reconstruction) return;
+  if (game.reconstruction || game.injection != null) return;
   if (e.button === 0) {
     trigger();
     decide();
@@ -100,6 +101,7 @@ document.addEventListener('keydown', (e) => {
   game.keys[k] = true;
   if (e.repeat) return;
   if (!game.audio) capture();
+  if (game.injection != null && ['KeyZ','Digit1','Numpad1','KeyR','KeyH','KeyE'].includes(k)) return;
   if (k === 'KeyZ') zoom(true, e.timeStamp);
   if (k === 'KeyT' && !game.open && live.visor === 0) {
     game.hybrid = !game.hybrid;
@@ -119,7 +121,18 @@ document.addEventListener('keydown', (e) => {
   }
   if (k === 'KeyC') game.ducked = !game.ducked;
   if (k === 'Space') takeOff();
-  if (k === 'KeyH') live.pain = 0.00001;
+  if (k === 'KeyH') {
+    if (game.treatment) msg('Дождись восстановления выносливости');
+    else if (game.cmd || !['Hip','Carry','Aimed','Aim','Lower','Auto','Single'].includes(game.mode))
+      msg('Руки заняты');
+    else if (beginInjection(game)) {
+      release();
+      game.aimOn = false;
+      disengage();
+      game.remain = 0;
+    } else msg('Здоровье в норме');
+  }
+  if (k === 'KeyJ') live.pain = 0.00001;
   if (k === 'KeyM') toggleSound();
   if (k === 'KeyG') live.blink = 0;
   if (k === 'KeyY') {

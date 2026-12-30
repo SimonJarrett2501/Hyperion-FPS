@@ -19,6 +19,8 @@ const game = {
   demo: false,
   paused: false,
   reconstruction: null,
+  treatment: null,
+  injection: null,
   receipt: null,
   speed: 1,
   drops: [],

@@ -154,6 +154,29 @@ canvas,
   height:29%;
   background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#1a11196b calc(10% - 1px) 10%);
 }
+#fatigue {
+  position:absolute;
+  bottom:calc(100% + 1.25em);
+  left:3.81em;
+  color:#91f5df;
+  text-shadow:0 1px 4px #000;
+}
+#fatigue > div:first-child {
+  display:flex;
+  justify-content:space-between;
+  gap:.85em;
+  margin-bottom:.34em;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  font:800 clamp(10px,1.21 * var(--u),18px) var(--mono);
+}
+#fatigue .bar { width:31em; height:1.42em; --paint:#67eac5; }
+#fatigue .bar, #fatigue .bar::before, #stamina {
+  clip-path:polygon(0 0,100% 0,calc(100% - 1.4em) 100%,0 100%);
+}
+#fatigue.depleted {color:#ffc56e}
+#fatigue.depleted .bar {--paint:#ffb750}
+#fatigue:not([hidden]) ~ #badge { bottom:calc(100% + 4.5em); }
 #seal, #badge {
   position:absolute;
   left:3.15em;

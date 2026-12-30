@@ -1,3 +1,6 @@
+import { prepareSupplies } from './supplies.js';
+import { kitPosition, sideEffect } from '../player/treatment.js';
+import { glance, injectorMatrices } from '../player/injection.js';
 import { prepareControls } from './controls.js';
 import { warehouseClearance } from '../physics/warehouse.js';
 import { makeMesh, mapSurfaces, traceSurfaces } from '../physics/surfaces.js';
@@ -454,10 +457,10 @@ function mapBuffer(vertices) {
   gl.bindVertexArray(null);
   return vao;
 }
-let drawStation, controls;
+let drawStation, controls, supplies;
 const controlWorld = m => mat4(scene, 'world', m);
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish, delta, rig, switches] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta, rig, switches, kit] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -468,6 +471,7 @@ async function loadLevel() {
     loadDelta(),
     loadStation(),
     resource('models/airlock.bin'),
+    resource('textures/repair-kit.webp', 'image'),
   ]);
 
   game.model = m;
@@ -486,6 +490,8 @@ async function loadLevel() {
   }
   game.warehouseClearance = warehouseClearance(world,map.batches);
   const surfaces = mapSurfaces(world,map,instances,()=>game.deployment);
+  supplies = prepareSupplies(texture(kit,0,0,false,true),kitPosition,surfaces);
+  kit.close();
   controls = prepareControls(switches, mapBuffer, surfaces, game);
   drawStation = prepareStation(rig,surfaces,()=>game.stationTime);
   game.shotRay = (origin, direction, limit) => traceSurfaces(surfaces,origin,direction,limit);
@@ -548,6 +554,9 @@ function renderFrame(w, h) {
   const ad = shot ? 0 : aimFactor(),
     crouch = live.crouch,
     fx = shot ? 0 : Math.max(flare(game.mode, game.clock), game.flashTimer);
+  const fatigue = sideEffect(game.treatment);
+  const injecting = game.injection != null && !shot;
+  const lean = injecting && !game.third ? glance(game.injection) : 0;
   const eyeY = EYE - 0.318 * crouch + hop(),
     groundMove = live.move * (1 - live.air),
     bob =
@@ -559,7 +568,10 @@ function renderFrame(w, h) {
   let eye = [game.player.x, eyeY + bob, game.player.z],
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
-  let [rt, dir] = basisCam(look, tilt);
+  // A gentle roll leaves the centre of the crosshair on the actual firing ray.
+  const roll = .023 * fatigue * Math.sin(live.life*2.23);
+  let [rt, dir] = basisCam(look - .3*lean, tilt*(1-lean) - 1.23*lean);
+  if (roll) rt = norm(vadd(rt,cross(rt,dir),roll));
   if (shot) {
     eye = shot.eye;
     dir = shot.dir;
@@ -747,6 +759,8 @@ function renderFrame(w, h) {
     mat4(soldier, 'object', m);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
+  if (Math.hypot(eye[0]-kitPosition[12],eye[2]-kitPosition[14]) < 20)
+    for (const item of supplies.kit) draw(item,pv,kitPosition);
   // Use the ordinary depth-tested draw for heat returns. A wall hides the
   // same parts in both channels, and the local weapon is never a heat source.
   if (visibleDelta.length) {
@@ -765,6 +779,14 @@ function renderFrame(w, h) {
   const direction = stage?.phase === 'build' ? 1 : stage?.phase === 'disperse' ? -1 : 0;
   const transfer = unit(soldier, 'transfer');
   const bodyVP = mul(pv, body);
+  const tools = injectorMatrices(av, game.model.ix, game.injection ?? 0);
+  function drawInjector(vp) {
+    draw(supplies.valve,vp,tools.valve);
+    if (!tools.syringe) return;
+    draw(supplies.syringe,vp,tools.syringe);
+    draw(supplies.plunger,vp,tools.plunger);
+  }
+  if (game.third && !shot) drawInjector(bodyVP);
   for (let d of game.model.draws) {
     if (d.node === game.model.ix.Spent) {
       for (let q of game.drops) draw(d, pv, q);
@@ -776,7 +798,7 @@ function renderFrame(w, h) {
       draw(d, bodyVP, av.world[d.node]);
       gl.uniform2f(transfer, 0, 0);
     } else if (game.third) draw(d, bodyVP, av.world[d.node]);
-    else if (!d.rigid && game.pitch < -0.5) {
+    else if (!d.rigid && game.pitch < -0.5 && !lean) {
       let chest = Array.from(av.center('Chest'));
       let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
       let [rr, dd] = basisCam(Math.PI, tilt);
@@ -816,12 +838,24 @@ function renderFrame(w, h) {
       track,
     );
     let aimdir = norm(mixv([0.028, -0.056, 1], front, track));
-    let wr = norm(cross(aimdir, [0, 1, 0])),
+    // Move past the chest plate before looking down, keeping the right
+    // axis continuous as the view crosses straight down toward the port.
+    const dip = 2.36 * lean;
+    if (lean) {
+      const port = trans(tools.valve,[0,0,.025]);
+      const close = vadd(port,[.13,.335,.34]);
+      socket = mixv(socket,close,lean);
+      socket[2] += (close[2] - socket[2])*step(0,.58,lean);
+      aimdir = norm([.028*(1-lean),-Math.sin(dip)-.056*(1-lean),Math.cos(dip)]);
+    }
+    let wr = norm(cross(aimdir, [0, Math.cos(dip), Math.sin(dip)])),
       wu = cross(wr, aimdir);
+    if (roll) wr = norm(vadd(wr,wu,roll));
     let vp = project(socket, aimdir, wr, lensFov(66 - 21 * ad + fovShift, game.magnification), w / h, 0.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
     for (let side of ['L', 'R']) {
+      if (side === 'L' && lean > .42) continue;
       const get = (n) => Array.from(av.center(n + '.' + side));
       let palm = get('Hand'),
         elbow = get('Forearm'),
@@ -843,9 +877,13 @@ function renderFrame(w, h) {
     mat4(soldier, 'pose[0]', av.pose);
     for (let d of game.model.draws) {
       if (['Spent', 'Hatch.L', 'Recess.L'].includes(game.model.g.nodes[d.node].name)) continue;
-      if (!d.rigid) draw(d, vp, I, d.fps);
+      if (!d.rigid) {
+        if (lean > .54) draw(d, vp, I, d.lower);
+        draw(d, vp, I, d.fps);
+      }
       else if (game.mode !== 'Carry') draw(d, vp, av.world[d.node]);
     }
+    if (lean) drawInjector(vp);
     if (fx > 0.005) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -877,7 +915,7 @@ function renderFrame(w, h) {
   gl.depthMask(true);
   if (stage?.phase === 'open' && stage.progress < .24)
     drawTunnel(w, h, 1 + stage.progress);
-  distort(w, h, live.life, shot ? 0 : game.air.vision, lift, hybrid, 1 - game.speed);
+  distort(w, h, live.life, shot ? 0 : Math.max(game.air.vision, .19*fatigue), lift, hybrid, 1 - game.speed);
 }
 
 export { aimFactor, renderFrame, loadLevel };

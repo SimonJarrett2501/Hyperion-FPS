@@ -16,6 +16,8 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
+import { injectPose, glance } from './injection.js';
+import { sideEffect } from './treatment.js';
 import { advanceGait, restingGait, turnPelvis } from './stride.js';
 import { wantAim } from '../weapons/rpk29.js';
 
@@ -337,6 +339,16 @@ function poseAt(model, state, t, fall) {
       nodes[model.ix.Spine],
       live.turn * live.move * (1 - live.air),
     );
+  if (state !== 'Cycle' && !game.reconstruction) {
+    const spine = nodes[model.ix.Spine];
+    if (game.treatment)
+      spine.rotation = qmul(axis(2, 2.6 * sideEffect(game.treatment) * Math.sin(live.life*2.23)), spine.rotation || iq);
+    if (game.injection != null) {
+      const head = nodes[model.ix.Head], look = glance(game.injection);
+      head.rotation = qmul(qmul(axis(1, 26*look),axis(0, 32*look)), head.rotation || iq);
+      injectPose(model, nodes, game.injection, clipPose, blend);
+    }
+  }
   const world = globals(model, nodes);
   let pose = new Float32Array(16 * 64);
   g.skins[0].joints.forEach((n, i) =>

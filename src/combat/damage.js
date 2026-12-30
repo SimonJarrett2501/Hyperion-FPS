@@ -16,7 +16,8 @@ export function takeHit(vitals, zone, open) {
     // The last intact point still absorbs this shot. Only wounds update Helios.
     if (plate || armour === balance.armour) return false;
   }
-  vitals.zones[part] = Math.min(4, (vitals.zones[part] || 0) + 1);
+  // Cap the HUD colour only. A new hit on a red zone must survive an earlier dose.
+  vitals.zones[part] = (vitals.zones[part] || 0) + 1;
   vitals.flash = 0.32;
   if (exposed) {
     vitals.exposedFace = true;

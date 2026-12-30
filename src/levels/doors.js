@@ -1,3 +1,4 @@
+import { repair, kitPosition } from '../player/treatment.js';
 import { live } from '../player/animation.js';
 import { cycleSeconds, initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
 import { inChamber } from './layout.js';
@@ -54,7 +55,17 @@ function lockHint(d) {
     ? 'Выровняй давление на панели'
     : 'Вызови шлюз кнопкой у двери';
 }
+export function focusKit() {
+  const {x,z} = game.player;
+  const y = EYE - live.crouch * .318 + game.altitude;
+  if (Math.hypot(x-kitPosition[12], y-kitPosition[13], z-kitPosition[14]) > 1.86) return false;
+  return !!game.shotRay([x,y,z], basisCam(game.yaw, game.pitch)[1], 1.86).object?.repairKit;
+}
 function interact() {
+  if (focusKit()) {
+    msg(repair(game.vitals, noise) ? 'Броня восстановлена' : 'Броня в норме');
+    return;
+  }
   const control = focusPanel();
   if (control) {
     game.remain = 0;

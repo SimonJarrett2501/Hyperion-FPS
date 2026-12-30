@@ -9,7 +9,8 @@ import { $ } from '../rendering/webgl.js';
 import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
-import { focusDoor, focusPanel, lockHint } from '../levels/doors.js';
+import { stamina, healSeconds, effectSeconds } from '../player/treatment.js';
+import { focusKit, focusDoor, focusPanel, lockHint } from '../levels/doors.js';
 
 const text = (key, value) => {
   const v = translate(value);
@@ -70,7 +71,7 @@ function ui() {
   $('confirmHit').hidden=v.hit<=0;
   $('damage').style.opacity=String(v.flash/.32);
   for(const node of $('helios').querySelectorAll('g[id]:not(#left-side)')) {
-    node.style.color=damageColors[v.zones[node.id]||0];
+    node.style.color=damageColors[Math.min(damageColors.length - 1, v.zones[node.id] || 0)];
   }
   text('zone', zoneAt(x, z));
   $('optics').hidden = game.third || live.visor >= .28;
@@ -101,6 +102,18 @@ function ui() {
             : 'A',
   );
   const air = game.air;
+  const dose = game.treatment;
+  $('fatigue').hidden = !dose && !air.exposure;
+  if (!$('fatigue').hidden) {
+    const value = stamina(game);
+    $('stamina').style.transform = 'scaleX(' + value + ')';
+    $('fatigue').classList.toggle('depleted', value < .25);
+    if (dose) {
+      const healing = dose.time < healSeconds;
+      const remaining = Math.ceil((healing ? healSeconds : effectSeconds) - dose.time);
+      text('condition', translate(healing ? 'Лечение' : 'Восстановление') + ' · ' + remaining);
+    } else text('condition', 'Низкое давление');
+  }
   text(
     'seal',
     air.exposure >= sprintLimit
@@ -117,6 +130,8 @@ function ui() {
   let d = focusDoor(),
     s = '';
   if (game.remain > 0) s = game.hint;
+  else if (game.injection != null) s = 'Инъекция';
+  else if (focusKit()) s = v.armour < balance.armour ? 'E   ·   Восстановить броню' : 'Броня в норме';
   else if (air.cycling)
     s = map.doors.some((d) => d.airlock && d.q > 0)
       ? 'Закрытие дверей'
@@ -140,7 +155,7 @@ function ui() {
   else if (game.ammo === 0) s = 'R   ·   Сменить магазин';
   $('prompt').hidden = !s || !game.active;
   text('prompt', s);
-  $('cross').hidden = (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
+  $('cross').hidden = game.injection != null || (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
   $('cross').classList.toggle('ads', ads);
   $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
   $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);

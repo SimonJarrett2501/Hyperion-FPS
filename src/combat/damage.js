@@ -7,13 +7,14 @@ export function freshVitals() {
 export const damageColors = ['#78b9fa', '#53f389', '#ffdf3d', '#ff8b25', '#ff333e'];
 export function takeHit(vitals, zone, open) {
   const group = category(zone);
-  const shielded = vitals.armour > 0;
+  const armour = vitals.armour;
   const exposed = zone === 'face' && open;
   const part = group === 'head' ? 'head' : zone;
-  if (shielded && !exposed) {
+  const plate = zone.endsWith('chest');
+  if (armour > 0 && !exposed) {
     vitals.armour = Math.max(0, vitals.armour - balance.wear[group]);
     // The last intact point still absorbs this shot. Only wounds update Helios.
-    if (part.endsWith('chest')) return false;
+    if (plate || armour === balance.armour) return false;
   }
   vitals.zones[part] = Math.min(4, (vitals.zones[part] || 0) + 1);
   vitals.flash = 0.32;
@@ -23,7 +24,10 @@ export function takeHit(vitals, zone, open) {
     vitals.health = 0;
     return true;
   }
-  const amount = balance.ak[group] * (shielded ? balance.protectedFraction : 1);
+  // Use the armour before this shot. Normalize the curve to 0 at full and 1 at empty.
+  const wear = 1 - armour / balance.armour;
+  const fraction = (balance.damageBase ** wear - 1) / (balance.damageBase - 1);
+  const amount = balance.ak[plate ? 'chest' : group] * fraction;
   vitals.health = Math.max(0, vitals.health - amount);
   return true;
 }

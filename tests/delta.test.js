@@ -29,6 +29,10 @@ function advance(g, t) {
 
 test('localized damage stages, last point of chest protection and exposed face', () => {
   const v = freshVitals();
+  assert.equal(takeHit(v, 'left-thigh', false), false);
+  assert.equal(v.health, 100);
+  assert.equal(v.armour, 94);
+  assert.deepEqual(v.zones, {});
   for (let i = 1; i <= 4; i++) {
     takeHit(v, 'left-thigh', false);
     assert.equal(v.zones['left-thigh'], i);
@@ -288,4 +292,86 @@ test('a distant stop settles into a tighter crouched burst, a close one stays up
     }
   }
   assert.ok(balance.crouchedSpread < balance.spread && balance.spread > 0.033);
+});
+
+test('armour before impact controls exponential damage except for the plate and open face', () => {
+  function loss(zone, armour, open = false) {
+    const v = { ...freshVitals(), armour };
+    takeHit(v, zone, open);
+    return 100 - v.health;
+  }
+  for (const zone of ['head', 'face', 'right-abdomen', 'left-foot']) {
+    assert.equal(loss(zone, 100), 0);
+    const hits = [100, 75, 50, 25, 0].map(a => loss(zone, a));
+    for (let i = 2; i < hits.length; i++) {
+      assert.ok(hits[i] - hits[i - 1] > hits[i - 1] - hits[i - 2]);
+    }
+  }
+  assert.ok(Math.abs(loss('left-abdomen', 50) - 2) < .2);
+  assert.ok(Math.abs(loss('left-abdomen', 5) - 20) < .5);
+  assert.equal(loss('right-chest', 5), 0);
+  assert.equal(loss('face', 100, true), 100);
+});
+
+function kill(g, id) {
+  const e = g.enemies[id];
+  const origin = [...e.points.skull];
+  origin[1] += .4;
+  assert.ok(rpkHit(g, origin, [0, -1, 0], .5));
+  assert.ok(e.dead);
+}
+
+test('one minute from first casualty replaces only lost slots, even across reconstruction', () => {
+  const g = scene();
+  g.player.z = 24;
+  advance(g, 11);
+  const original = [...g.enemies];
+  original[1].hp = 8;
+  g.vitals.health = 61;
+  kill(g, 4);
+  advance(g, 55);
+  kill(g, 2);
+  g.reconstruction = { time: 0 };
+  advance(g, 5 - 1/60);
+  assert.equal(g.enemies.filter(e => !e.dead).length, 4);
+  assert.ok(g.deployment.slide > .9);
+  battleTick(g, 0, {});
+  assert.equal(g.enemies[2], original[2]);
+  advance(g, 1/60);
+  assert.equal(g.enemies[2].mode, 'drop');
+  assert.equal(g.enemies[2].hp, 25);
+  assert.equal(g.enemies[4], original[4]);
+  g.reconstruction = null;
+  kill(g, 2);
+  advance(g, 2);
+  assert.equal(g.enemies[4].hp, 25);
+  assert.notEqual(g.enemies[4], original[4]);
+  assert.equal(g.enemies[1], original[1]);
+  assert.equal(g.enemies[1].hp, 8);
+  assert.equal(g.deployment.phase, 'attack');
+  assert.equal(g.vitals.health, 61);
+  assert.ok(g.enemies[2].dead);
+  advance(g, 58);
+  assert.equal(g.enemies.filter(e => !e.dead).length, 6);
+  assert.deepEqual(g.enemies.map(e => e.id), [0, 1, 2, 3, 4, 5]);
+  kill(g, 2);
+  restartBattle(g);
+  assert.equal(g.deployment.refill, null);
+});
+
+test('wiped team redeploys through the booth and can patrol and call an ambush again', () => {
+  const g = scene();
+  g.player.z = 24;
+  advance(g, 12);
+  g.voices.ambushCalled = true;
+  for (let i = 0; i < 6; i++) kill(g, i);
+  advance(g, 60);
+  assert.equal(g.enemies.filter(e => !e.dead).length, 1);
+  assert.equal(g.enemies[0].mode, 'drop');
+  assert.equal(g.deployment.phase, 'idle');
+  assert.equal(g.voices.ambushCalled, false);
+  advance(g, 12);
+  assert.equal(g.enemies.length, 6);
+  assert.ok(g.enemies.every(e => e.hp === 25 && e.patrol && e.y === ground));
+  assert.equal(g.deployment.slide, 0);
 });

@@ -22,7 +22,10 @@ export function initBattle(g, cargo) {
 export function restartBattle(g) {
   g.enemies = [];
   g.vitals = freshVitals();
-  g.deployment = { phase: 'idle', clock: 0, sent: 0, slide: 0, posts: [] };
+  g.deployment = {
+    phase: 'idle', clock: 0, sent: 0, slide: 0, posts: [], refill: null,
+    wave: Array.from({ length: balance.count }, (_, i) => i),
+  };
   g.voices = newVoices(balance.count);
 }
 function arrive(g, i) {
@@ -61,7 +64,8 @@ function arrive(g, i) {
     wait: 0,
   };
   animate(e);
-  g.enemies.push(e);
+  // Reuse the casualty's slot and voice ID, retiring its ragdoll and rifle.
+  g.enemies[i] = e;
   return e;
 }
 function run(e, path, mode) {
@@ -361,23 +365,43 @@ function enemyShot(e, g, io, eye) {
       });
   }
 }
+const opening = .43;
+function advanceDeployment(g, dt) {
+  const dep = g.deployment;
+  dep.clock += dt;
+  if (dep.refill !== null) {
+    dep.refill -= dt;
+    if (dep.refill <= 1e-8) {
+      // Snapshot the vacancies only at expiry. A casualty during this entry
+      // sequence starts the next minute, even if that slot just came back.
+      dep.wave = g.enemies.filter(e => e.dead).map(e => e.id);
+      dep.sent = 0;
+      dep.clock = opening + Math.max(0, -dep.refill);
+      dep.refill = null;
+      if (dep.wave.length === balance.count) {
+        dep.phase = 'idle';
+        dep.hit = false;
+        dep.posts = [];
+        g.voices.ambushCalled = false;
+      }
+    }
+  }
+  // Open in advance so the first replacement steps out at exactly 60 s.
+  const close = dep.wave.length * balance.spacing;
+  dep.slide = dep.refill !== null && dep.refill < opening
+    ? step(0, opening, opening - dep.refill)
+    : step(0, opening, dep.clock) * (1 - step(close + .4, close + .87, dep.clock));
+  if (dep.sent < dep.wave.length && dep.clock >= opening + dep.sent * balance.spacing)
+    arrive(g, dep.wave[dep.sent++]);
+}
+
 export function battleTick(g, dt, io) {
   const v = g.vitals;
   v.flash = Math.max(0, v.flash - dt);
   v.hit = Math.max(0, v.hit - dt);
   const dep = g.deployment;
   if (dt < 1e-6) return;
-  dep.clock += dt;
-  dep.slide =
-    step(0, 0.43, dep.clock) *
-    (1 -
-      step(
-        balance.count * balance.spacing + 0.4,
-        balance.count * balance.spacing + 0.87,
-        dep.clock,
-      ));
-  if (dep.sent < balance.count && dep.clock >= 0.43 + dep.sent * balance.spacing)
-    arrive(g, dep.sent++);
+  advanceDeployment(g, dt);
   const eye = [g.player.x, io.eyeY, g.player.z];
   if (!g.reconstruction) orders(g, dt, io, eye);
   updateVoices(g, io);
@@ -450,6 +474,9 @@ export function rpkHit(g, origin, dir, limit) {
   target.hurt = 1;
   target.seen = 6;
   g.vitals.hit = 0.15;
-  if (!target.hp) collapse(target, dir, hit.bone);
+  if (!target.hp) {
+    collapse(target, dir, hit.bone);
+    g.deployment.refill ??= balance.reinforcementDelay;
+  }
   return true;
 }

@@ -166,6 +166,8 @@ export function translate(value) {
 // keyboard hints, focus, form state and all attached event listeners.
 export function initLanguage() {
   const picker = document.getElementById('language');
+  const [toggle, option] = picker.children;
+  const names = { ru: 'Русский', en: 'English' };
   const canvas = document.getElementById('screen');
   const description = canvas.getAttribute('aria-label');
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -179,9 +181,10 @@ export function initLanguage() {
   }
   function apply(next) {
     language = next;
-    for (const button of picker.children) {
-      button.setAttribute('aria-pressed', String(button.value === language));
-    }
+    toggle.value = language;
+    toggle.setAttribute('aria-label', translate('Язык') + ' · ' + names[language]);
+    option.lang = option.value = language === 'ru' ? 'en' : 'ru';
+    option.setAttribute('aria-label', names[option.value]);
     document.documentElement.lang = language;
     canvas.setAttribute('aria-label', translate(description));
     for (const { node, original, key } of labels) {
@@ -194,9 +197,8 @@ export function initLanguage() {
     /* Private browsing may disable storage. */
   }
   apply(language);
-  picker.addEventListener('click', ({ target }) => {
-    if (target.value !== 'en' && target.value !== 'ru') return;
-    apply(target.value);
+  option.addEventListener('click', () => {
+    apply(option.value);
     picker.dispatchEvent(new Event('change'));
     try {
       localStorage.setItem(preference, language);

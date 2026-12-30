@@ -5,14 +5,13 @@ import { initLanguage, translate } from '../src/ui/language.js';
 
 test('language changes immediately and survives an unavailable storage backend', () => {
   let choose;
-  const picker = {
-    value: 'ru',
-    children: [],
-    dispatchEvent() {},
-    addEventListener: (_, fn) => {
-      choose = fn;
-    },
+  const button = () => ({ setAttribute(name, value) { this[name] = value; } });
+  const toggle = button(), option = button();
+  option.addEventListener = (event, fn) => {
+    assert.equal(event, 'click');
+    choose = fn;
   };
+  const picker = { children: [toggle, option], dispatchEvent() {} };
   const canvas = {
     getAttribute: () => 'Гиперион. Горно-литейный комплекс на Марсе',
     setAttribute() {},
@@ -33,8 +32,13 @@ test('language changes immediately and survives an unavailable storage backend',
   try {
     initLanguage();
     assert.equal(translate('Заперто'), 'Заперто');
-    picker.value = 'en';
-    choose({ target: picker });
+    assert.equal(toggle.value, 'ru');
+    assert.equal(option.value, 'en');
+    assert.equal(option['aria-label'], 'English');
+    choose();
+    assert.equal(toggle.value, 'en');
+    assert.equal(option.lang, 'ru');
+    assert.equal(option['aria-label'], 'Русский');
     assert.equal(translate('Заперто'), 'Locked');
     assert.equal(translate('45'), '45');
     for (const path of ['core/game', 'levels/layout', 'levels/doors', 'player/input', 'ui/hud']) {
@@ -42,8 +46,9 @@ test('language changes immediately and survives an unavailable storage backend',
       for (const [, label] of code.matchAll(/'([^'\n]*[а-яё][^'\n]*)'/gi))
         assert.doesNotMatch(translate(label), /[а-яё]/i);
     }
-    picker.value = 'ru';
-    choose({ target: picker });
+    choose();
+    assert.equal(toggle.value, 'ru');
+    assert.equal(option.lang, 'en');
     assert.equal(translate('Перезарядка'), 'Перезарядка');
   } finally {
     delete globalThis.document;

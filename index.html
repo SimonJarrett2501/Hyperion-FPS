@@ -8,8 +8,8 @@
 <link rel="preload" href="./assets/ui/helios.svg" as="fetch" crossorigin>
 <link rel="stylesheet" href="./src/ui/game.css?v=care1">
 <link rel="preload" href="./assets/ui/panel.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="./src/ui/menu.css?v=stasis1">
-<link rel="stylesheet" href="./src/ui/title.css?v=radio1">
+<link rel="stylesheet" href="./src/ui/menu.css?v=flags1">
+<link rel="stylesheet" href="./src/ui/title.css?v=flags1">
 </head>
 <body>
 <canvas id="screen" tabindex="0" aria-label="Гиперион. Горно-литейный комплекс на Марсе"></canvas>
@@ -105,6 +105,10 @@
    <button id="continueGame" hidden>Продолжить</button>
    <button id="newGame" class="chosen">Новая игра</button>
    <button id="titleConfig">Конфигурация</button>
+   <div id="language">
+    <button id="languageToggle" type="button" value="ru" aria-label="Язык · Русский" aria-expanded="false" aria-controls="languageOption"></button>
+    <button id="languageOption" type="button" value="en" aria-label="English" hidden></button>
+   </div>
   </nav>
  </section>
  <section id="mainPanel" class="holo" hidden>
@@ -135,12 +139,6 @@
   <header><h2>Конфигурация</h2><span id="zone"></span></header>
   <div class="settings">
    <label>Звук <button id="sounds">Включён</button></label>
-   <div class="languages"><span id="language-title">Язык</span>
-    <div id="language" role="group" aria-labelledby="language-title">
-     <button type="button" lang="ru" value="ru" aria-pressed="true">Русский</button>
-     <button type="button" lang="en" value="en" aria-pressed="false">English</button>
-    </div>
-   </div>
    <label for="sens">Чувствительность мыши <span class="slider"><input id="sens" type="range" min="2" max="24" value="9"><output id="sensValue" for="sens">9</output></span></label>
    <div><span>Управление</span><button id="bindings">Клавиши</button></div>
    <label id="expressionRow">Мимика <select id="expression"><option value="auto">Авто</option><option value="still">Покой</option><option value="frown">Хмурится</option><option value="talk">Речь</option><option value="manual">Вручную</option></select></label>
@@ -220,7 +218,7 @@
     "./src/core/reset.js": "./src/core/reset.js?v=footing1",
     "./src/core/acoustics.js": "./src/core/acoustics.js?v=stasis1",
     "./src/core/stasis.js": "./src/core/stasis.js?v=stasis1",
-    "./src/ui/menu.js": "./src/ui/menu.js?v=radio1",
+    "./src/ui/menu.js": "./src/ui/menu.js?v=flags1",
     "./src/core/audio.js": "./src/core/audio.js?v=pitch1",
     "./src/core/math.js": "./src/core/math.js?v=bridge5",
     "./src/levels/layout.js": "./src/levels/layout.js?v=stationfx1",
@@ -235,7 +233,7 @@
     "./src/physics/kinematics.js": "./src/physics/kinematics.js?v=footing1",
     "./src/physics/movement.js": "./src/physics/movement.js?v=footing1",
 
-    "./src/ui/language.js": "./src/ui/language.js?v=care1",
+    "./src/ui/language.js": "./src/ui/language.js?v=flags1",
     "./src/ui/hud.js": "./src/ui/hud.js?v=footing1",
     "./src/player/input.js": "./src/player/input.js?v=footing1",
     "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=bridge5"

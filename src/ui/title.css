@@ -148,3 +148,61 @@
   background:radial-gradient(ellipse 71% 77% at 52% 45%,transparent 40%,#09000840 78%,#0500049e 100%);
   box-shadow:inset 0 0 6vmin #12000945;
 }
+
+/* The second flag opens horizontally, leaving the title and saved game in place. */
+#language {
+  display:flex;
+  align-items:center;
+  width:max-content;
+  margin-top:1.2cqw;
+  gap:.7cqw;
+}
+#language button {
+  --flag:linear-gradient(#fff 33.33%,#1645ac 33.33% 66.67%,#e22b34 66.67%);
+  width:21.4cqw;
+  height:8cqw;
+  padding:0;
+  color:var(--gold);
+  background:var(--gold);
+  clip-path:polygon(0 0,93% 0,81% 100%,0 100%,0 0,96% 0,84% 100%,88% 100%,100% 0);
+}
+#language button[value="en"] {
+  --flag:url(../../assets/ui/english.svg);
+}
+#language button::before {
+  inset:.32cqw;
+  background:var(--flag) 1.7cqw center / 9cqw 5.4cqw no-repeat, #320311;
+  clip-path:polygon(0 0,92.4% 0,81% 100%,0 100%);
+  opacity:1;
+  transform:none;
+  transition:background-color .12s;
+}
+#language button.chosen {color:#21040c}
+#language button.chosen::before {background-color:var(--gold)}
+#language #languageToggle::after {
+  opacity:1;
+  left:13.5cqw;
+  top:32%;
+  height:36%;
+  width:1.9cqw;
+  clip-path:polygon(0 0,35% 0,100% 50%,35% 100%,0 100%,65% 50%);
+  transition:transform .16s;
+}
+#language #languageToggle[aria-expanded=true]::after {transform:rotate(180deg)}
+#language #languageOption {width:16.5cqw;animation:unfold-flag .16s ease-out}
+#language #languageOption::after {display:none}
+@keyframes unfold-flag {
+  from {opacity:0;transform:translateX(-2.4cqw)}
+  to {opacity:1;transform:none}
+}
+@media (max-width:720px) {
+  #language {font-size:max(4.6px,1cqw)}
+  #language button {width:21.4em;height:8em;font-size:inherit}
+  #language button::before {background-size:9em 5.4em;background-position:1.7em center}
+  #language #languageToggle::after {left:13.5em;width:1.9em}
+  #language #languageOption {width:16.5em}
+}
+@media (prefers-reduced-motion:reduce) {
+  #language #languageOption {animation:none}
+  #language #languageToggle::after {transition:none}
+}

@@ -140,7 +140,7 @@
   background:#99f4ff; color:#002334;text-shadow:none;
   box-shadow:0 0 14px #51e7ff50;
 }
-#language,.slider {display:flex;align-items:center}
+.slider {display:flex;align-items:center}
 .slider output {font:1em var(--mono);width:2em;text-align:right}
 .subpanel input {accent-color:#67ebff;width:min(26vw,190px);cursor:pointer}
 #menu .subpanel .back {margin-top:1em; padding:.68em 1.8em;font:1em var(--display);text-transform:uppercase}

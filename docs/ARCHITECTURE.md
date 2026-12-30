@@ -15,7 +15,7 @@ The entry point is index.html. src/main.js shows the title, starts one shared le
 | src/levels/ | SG-1 resource loader, door interactions, controls.js for switch placements and aiming, atmosphere.js for pressure and hypoxia, layout.js for spawn, zone names, ramp, bridge and roof heights |
 | src/rendering/ | supplies.js builds the injector and repair case with shared interaction and impact geometry. WebGL 2, GLB decoding, shaders, camera, world, character rendering and vision.js for visor optics and hypoxia |
 | src/ui/ | boot.js for loading and reveal, HUD, menu.js for shared navigation, menu.css for the pause hologram, title.js and title.css for the poster, radio.js for the menu audio and interference meter, Russian source labels and English translations (language.js, versioned via the import map in index.html) |
-| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure. title.webp is the background poster. panel.woff and selection.svg draw the pause controls |
+| assets/ui/ | helios.svg provides the SMIL tracks and the final HUD figure. title.webp is the background poster. english.svg combines the US and UK flags for the title language selector. panel.woff and selection.svg draw the pause controls |
 | assets/audio/ | Original MP3 effects. samples.js lists runtime clips, gain and per-step offsets. Delta SFX is encoded in delta/ as mono MP3s. core/audio.js tracks the source position, listener orientation and individual rate. Walk and run dirt are excluded from loading. |
 | assets/maps/ | sg1.json (collision, doors, lights and draw ranges), sg1.mesh.bin (56 bytes per vertex) |
 | assets/textures/ | Baked JPEG lightmap, door.jpg, labels, Hyperion stencil and mars.jpg panorama |

@@ -16,7 +16,33 @@ function highlight(item) {
   choices.querySelector('.chosen')?.classList.remove('chosen');
   item.classList.add('chosen');
 }
+const picker = $('language');
+const toggle = $('languageToggle');
+const option = $('languageOption');
+function expandLanguages(open, restoreFocus = false) {
+  toggle.setAttribute('aria-expanded', String(open));
+  if (!open && option.classList.contains('chosen')) highlight(toggle);
+  option.hidden = !open;
+  if (restoreFocus) {
+    silent = true;
+    highlight(toggle);
+    toggle.focus();
+    silent = false;
+  }
+}
+toggle.onclick = () => expandLanguages(option.hidden);
+picker.addEventListener('change', () => {
+  expandLanguages(false, true);
+  refreshLanguage();
+});
+document.addEventListener('pointerdown', e => {
+  if (!option.hidden && !picker.contains(e.target)) expandLanguages(false);
+});
+picker.addEventListener('focusout', e => {
+  if (!picker.contains(e.relatedTarget)) expandLanguages(false);
+});
 function panel(index, id) {
+  expandLanguages(false);
   panels.forEach((el, i) => el.hidden = i !== index);
   silent = true;
   highlight($(id));
@@ -33,6 +59,7 @@ export function showTitle() {
   projectTitle();
 }
 export function leaveTitle() {
+  expandLanguages(false);
   dismissTitle();
   menu.hidden = true;
   menu.classList.remove('title');
@@ -44,7 +71,8 @@ export function showMenu() {
   menuSound('menu-appears');
 }
 export function menuBack() {
-  if (!$('keysPanel').hidden) panel(1, 'bindings');
+  if (!option.hidden) expandLanguages(false, true);
+  else if (!$('keysPanel').hidden) panel(1, 'bindings');
   else if (!$('configPanel').hidden) backMain();
   else return false;
   menuSound('menu-confirm');
@@ -78,7 +106,6 @@ export function refreshLanguage() {
   $('sounds').textContent = translate(game.sound ? 'Включён' : 'Выключен');
   game.redraw = true;
 }
-$('language').addEventListener('change', refreshLanguage);
 $('sounds').onclick = toggleSound;
 $('full').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -105,6 +132,14 @@ menu.addEventListener('click', e => {
   if (e.target.closest(enabled)) menuSound('menu-confirm');
 }, true);
 menu.addEventListener('keydown', e => {
+  if (picker.contains(e.target) && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault();
+    if (e.key === 'ArrowRight') {
+      expandLanguages(true);
+      option.focus();
+    } else expandLanguages(false, true);
+    return;
+  }
   if (e.key === 'Tab') {
     const current = panels.find(el => !el.hidden);
     const items = [...current.querySelectorAll(enabled)].filter(item => item.getClientRects().length);

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 54">
+  <defs>
+    <clipPath id="us"><path d="M0 0H90L0 54Z"/></clipPath>
+    <clipPath id="saltire"><path d="M0 0H45V54H90V27H0Z"/></clipPath>
+    <path id="star" d="M0-1.42 .32-.44 1.35-.44 .52.17 .83 1.15 0 .55-.83 1.15-.52.17-1.35-.44-.32-.44Z"/>
+    <g id="five">
+      <use href="#star"/><use href="#star" x="6"/><use href="#star" x="12"/>
+      <use href="#star" x="18"/><use href="#star" x="24"/>
+    </g>
+    <g id="six"><use href="#five"/><use href="#star" x="30"/></g>
+    <g id="rows"><use href="#six"/><use href="#five" x="3" y="3.15"/></g>
+  </defs>
+  <path fill="#012169" d="M0 0H90V54H0Z"/>
+  <!-- Offset the cross to keep the red upright visible in the right half. -->
+  <g transform="translate(14)" fill="none" stroke="white">
+    <path stroke-width="11" d="M0 0L90 54M0 54L90 0"/>
+    <path clip-path="url(#saltire)" stroke="#c8102e" stroke-width="7" d="M0 0L90 54M0 54L90 0"/>
+    <path stroke-width="18" d="M45 0V54M0 27H90"/>
+    <path stroke="#c8102e" stroke-width="10.8" d="M45 0V54M0 27H90"/>
+  </g>
+  <g clip-path="url(#us)" fill="white">
+    <path d="M0 0H90V54H0Z"/>
+    <path stroke="#b31942" stroke-width="4.16" d="M0 2.077H90M0 10.385H90M0 18.692H90M0 27H90M0 35.308H90M0 43.615H90M0 51.923H90"/>
+    <path fill="#24396b" d="M0 0H36V29.08H0Z"/>
+    <g transform="translate(3 1.94)">
+      <use href="#rows"/><use href="#rows" y="6.3"/><use href="#rows" y="12.6"/>
+      <use href="#rows" y="18.9"/><use href="#six" y="25.2"/>
+    </g>
+  </g>
+  <path stroke="#210913" stroke-width="2" d="M0 54L90 0"/>
+</svg>

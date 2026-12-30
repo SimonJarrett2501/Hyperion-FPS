@@ -17,8 +17,12 @@ test('dev server serves the entry and ES module, but not project docs', async t 
   assert.match(html, /id="continueGame" hidden/);
   assert.match(html, /id="newGame"[^>]*>Новая игра/);
   assert.match(html, /id="exit">Выход/);
+  const title = html.match(/<nav id="titleChoices">([\s\S]*?)<\/nav>/)[1];
+  assert.match(title, /id="titleConfig".*id="languageToggle".*aria-expanded="false".*id="languageOption"[^>]* hidden/s);
+  assert.doesNotMatch(html.split('id="configPanel"')[1], /id="language"/);
   for (const [asset, type] of [
     ['assets/ui/title.webp', 'image/webp'],
+    ['assets/ui/english.svg', 'image/svg+xml'],
     ['assets/audio/constant-statics.mp3', 'audio/mpeg'],
     ['assets/audio/temporary-statics.mp3', 'audio/mpeg'],
     ['src/ui/title.css', 'text/css'],

@@ -5,7 +5,7 @@ import { GRAVITY } from '../physics/kinematics.js';
 import { warehouse, ground, onApproach } from './arena.js';
 import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
-import { category, trace, deltaZones, takeHit, freshVitals } from './damage.js';
+import { category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
 import { newVoices, updateVoices } from './voices.js';
 import { balance } from './balance.js';
 
@@ -457,17 +457,7 @@ export function battleTick(g, dt, io) {
 }
 
 export function rpkHit(g, origin, dir, limit) {
-  let target = null,
-    hit = null;
-  for (const e of g.enemies) {
-    if (e.dead) continue;
-    const h = trace(deltaZones(e.points), origin, dir, limit);
-    if (h) {
-      limit = h.t;
-      hit = h;
-      target = e;
-    }
-  }
+  const { target, hit } = firstDeltaHit(g.enemies, origin, dir, limit);
   if (!target) return false;
   g.deployment.hit = true;
   target.hp = Math.max(0, target.hp - balance.rpk[category(hit.zone)]);

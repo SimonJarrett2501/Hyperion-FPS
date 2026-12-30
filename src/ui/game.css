@@ -356,3 +356,28 @@ canvas,
   55% { opacity:.66; }
   to { transform:none; filter:none; }
 }
+
+#targets {
+  position:absolute;
+  inset:0;
+  clip-path:ellipse(min(72.6vh,46.54vw) 72.6vh);
+}
+#targets > div {
+  position:absolute;
+  color:#fff1be;
+  border:1px solid #fff0b975;
+  filter:drop-shadow(0 1px 1px #450400);
+}
+#targets > .locked {
+  color:#ffe231;
+  border-color:#ffd126ca;
+}
+#targets > div::before {
+  content:"";
+  position:absolute;
+  inset:-1px;
+  border:2px solid;
+  clip-path:polygon(0 0, 16% 0, 16% 17%, 84% 17%, 84% 0, 100% 0,
+    100% 16%, 83% 16%, 83% 84%, 100% 84%, 100% 100%, 84% 100%, 84% 83%,
+    16% 83%, 16% 100%, 0 100%, 0 84%, 17% 84%, 17% 16%, 0 16%);
+}

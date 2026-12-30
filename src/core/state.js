@@ -19,6 +19,7 @@ const game = {
   demo: false,
   paused: false,
   reconstruction: null,
+  targetLock: null,
   footing: null,
   cargoLaunch: null,
   tiredSteps: 0,

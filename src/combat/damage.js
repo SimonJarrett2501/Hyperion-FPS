@@ -76,6 +76,21 @@ export function trace(zones, o, d, limit = Infinity) {
   return hit;
 }
 
+export function firstDeltaHit(enemies, origin, dir, limit) {
+  let target = null,
+    hit = null;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const h = trace(deltaZones(e.points), origin, dir, limit);
+    if (h) {
+      limit = h.t;
+      hit = h;
+      target = e;
+    }
+  }
+  return { target, hit };
+}
+
 export function deltaZones(p) {
   const zones = [
     ['head', 'skull', mixv(p.neck, p.skull, 0.35), p.skull, 0.132],

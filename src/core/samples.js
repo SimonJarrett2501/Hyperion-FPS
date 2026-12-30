@@ -28,6 +28,7 @@ export const samples = {
   'rpk-shot': [0.84, 0],
   'aiming-on': [1.95, 0.175],
   'aiming-off': [1.3, 0.105],
+  'target-locked': [.57, 0],
   'hud-switch': [3.6, 0],
   'zoom-in': [6.2, 0],
   'zoom-out': [6.2, 0],

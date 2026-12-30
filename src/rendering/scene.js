@@ -13,9 +13,10 @@ import { recoveryCamera } from './recovery-camera.js';
 import { loadStation } from '../station/model.js';
 import { prepareStation } from './station.js';
 import { ground } from '../combat/arena.js';
+import { drawTargets } from '../ui/targets.js';
 import { loadDelta } from './delta.js';
 import { initBattle } from '../combat/battle.js';
-import { lensFov } from '../player/optics.js';
+import { lensFov, aimBlend, sightView } from '../player/optics.js';
 import { distort } from './vision.js';
 import { bridgeMesh, bridgeVisibility, pitch, repeatLength, pairs, fadeEnd } from './bridge.js';
 import { staticRanges, drawVisible, inView } from './visibility.js';
@@ -533,11 +534,7 @@ function billboard(pv, c, a, b, col, s) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 function aimFactor() {
-  return game.mode === 'Aim'
-    ? step(0, 0.55, game.clock)
-    : game.mode === 'Lower'
-      ? 1 - step(0, 0.55, game.clock)
-      : +(game.mode === 'Single' || game.mode === 'Aimed');
+  return aimBlend(game);
 }
 const drawMap = (begin, count) => gl.drawArrays(gl.TRIANGLES, begin, count);
 function renderFrame(w, h) {
@@ -549,8 +546,6 @@ function renderFrame(w, h) {
   }
   const shot = stage && recoveryCamera(game, stage, w / h);
   const falling = stage?.phase === 'collapse' ? stage.progress : stage?.phase === 'disperse' ? 1 : null;
-  const fovShift =
-    game.air.vision * (4.69 * Math.sin(1.95 * live.life) + 2.08 * Math.sin(2.72 * live.life));
   const av = poseAt(game.model, game.mode, game.clock, falling);
   const ad = shot ? 0 : aimFactor(),
     crouch = live.crouch,
@@ -562,15 +557,9 @@ function renderFrame(w, h) {
   const head = down && trans(body, av.center('Head'));
   const injecting = game.injection != null && !shot;
   const lean = injecting && !game.third ? glance(game.injection) : 0;
-  const eyeY = EYE - 0.318 * crouch + hop(),
-    groundMove = live.move * (1 - live.air),
-    bob =
-      -0.045 * live.compression +
-      groundMove *
-        (0.016 + 0.015 * live.run) *
-        (1 - ad * 0.86) *
-        Math.sin(live.phase * 4 * Math.PI);
-  let eye = [game.player.x, eyeY + bob, game.player.z],
+  const view = sightView(game,live,EYE,motion,ad);
+  const { eyeY, bob, groundMove, fovShift } = view;
+  let eye = view.eye,
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
   // A gentle roll leaves the centre of the crosshair on the actual firing ray.
@@ -578,7 +567,6 @@ function renderFrame(w, h) {
   if (motion && !game.third) {
     tilt = tilt*(1-down*.85) + motion.pitch;
     look += motion.turn;
-    eye[1] -= motion.drop;
     if (down) {
       const headEye = trans(mul(body,av.world[game.model.ix.Head]),[0,.084,.09]);
       eye = mixv(eye,headEye,down);
@@ -615,7 +603,7 @@ function renderFrame(w, h) {
   }
   const lift = game.third || shot ? 1 : live.visor;
   const hybrid = game.hybrid && lift < 1;
-  const fov = shot?.fov ?? lensFov((game.third ? 66 : 68 - 21 * ad) + fovShift, game.magnification);
+  const fov = shot?.fov ?? view.fov;
   let up = cross(rt, dir),
     pv = project(eye, dir, rt, fov, w / h);
   let muzzle = Array.from(av.center('Muzzle')),
@@ -688,6 +676,9 @@ function renderFrame(w, h) {
     const [x,y,z]=e.points.pelvis;
     return inView(pv,[x-2,y-2,z-2,x+2,y+2,z+2]);
   });
+  const layer = $('targets');
+  if (hybrid && !game.open && lift === 0) drawTargets(layer,game,visibleDelta,eye,pv);
+  else if (!layer.hidden) layer.hidden = true;
   for (const e of visibleDelta) {
     const p=e.points;
     if(p.pelvis[1]>ground+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;

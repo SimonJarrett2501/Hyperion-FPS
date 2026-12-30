@@ -4,7 +4,8 @@ import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
 import { playerZones } from '../combat/damage.js';
-import { setZoom, sampleZoom, resetZoom } from '../player/optics.js';
+import { canTrack, trackHead } from '../player/targeting.js';
+import { sightView, setZoom, sampleZoom, resetZoom } from '../player/optics.js';
 import { reconstruction, finish, transit, deployEnd, build } from './reconstruction.js';
 import { resetLevel, returnToStation } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
@@ -38,6 +39,7 @@ function die(cause) {
   game.keys = {};
   game.receipt = null;
   game.footing = null;
+  game.targetLock = null;
   game.treatment = game.injection = null;
   stopEffects('heal');
   for (const key of ['stumble', 'fall', 'gets-up']) stopEffects(key);
@@ -205,12 +207,18 @@ function loop(t) {
   }
   if (game.active || transitioning) {
     dt = Math.min(.16, dt);
+    const frameTime = dt;
     game.magnification = sampleZoom(game, t);
     while (dt > 0.0167) {
       tick(0.0167);
       dt -= 0.0167;
     }
     if (dt > 0) tick(dt);
+    if (game.player.z < 26.5 || !canTrack(game,live.visor)) game.targetLock = null;
+    else if (game.active && frameTime > 0) {
+      const motion = game.footing && footingPose(game.footing);
+      trackHead(game,sightView(game,live,EYE,motion),innerHeight,frameTime,noise);
+    }
     game.mix?.update(game, map, game.altitude + EYE - 0.318 * live.crouch, ray);
     if (transitioning) worldSpeed(game.speed);
   }

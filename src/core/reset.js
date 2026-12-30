@@ -33,6 +33,7 @@ export function returnToStation() {
 }
 
 function resetPlayer(mode) {
+  game.targetLock = null;
   game.footing = game.cargoLaunch = null;
   game.tiredSteps = game.impactFatigue = 0;
   game.treatment = game.injection = null;

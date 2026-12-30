@@ -1,7 +1,9 @@
 import { footingPose } from '../player/footing.js';
 import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
-import { mul, vadd } from '../core/math.js';
+import { canTrack, clearHead } from '../player/targeting.js';
+import { sightView } from '../player/optics.js';
+import { diff, norm, mul, vadd } from '../core/math.js';
 import { clipPose, live, poseAt, moveTick } from '../player/animation.js';
 import { events, noise, cue } from '../core/audio.js';
 import { game } from '../core/state.js';
@@ -132,9 +134,12 @@ function advance(dt) {
 function shoot() {
   const stumble = game.footing && footingPose(game.footing);
   const pitch = game.pitch + (game.third ? 0 : stumble?.pitch || 0);
-  let e = [game.player.x, EYE - 0.318 * live.crouch + hop() - (stumble?.drop || 0), game.player.z],
-    spread = game.mode === 'Single' ? 0 : 0.017 + live.move * 0.023;
-  let v = basisCam(
+  const target = game.targetLock?.target;
+  const eye = target && canTrack(game,live.visor) && sightView(game,live,EYE,stumble).eye;
+  const guided = eye && clearHead(game,eye,target);
+  const e = guided ? eye : [game.player.x, EYE - 0.318 * live.crouch + hop() - (stumble?.drop || 0), game.player.z];
+  const spread = game.mode === 'Single' ? 0 : 0.017 + live.move * 0.023;
+  const v = guided ? norm(diff(target.points.skull,e)) : basisCam(
       game.yaw + (Math.random() - 0.5) * spread,
       Math.max(-1.49, Math.min(1.49, pitch)) + (Math.random() - 0.5) * spread,
     )[1],

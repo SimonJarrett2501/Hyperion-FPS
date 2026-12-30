@@ -1,6 +1,7 @@
 import { gl, createBuffer } from './webgl.js';
 import { diff, cross, norm } from '../core/math.js';
 import { resource } from '../levels/sg1.js';
+import { includeMesh } from '../ui/targets.js';
 import { joints } from '../combat/rig.js';
 
 // The supplied orthographic sheet doubles as the atlas. Each section carries
@@ -428,7 +429,9 @@ export async function loadDelta() {
     image.close();
     return tex;
   });
+  const bounds = [];
   function mesh(node, vertices, indices, tex, emit) {
+    includeMesh(bounds,vertices);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     createBuffer(new Float32Array(vertices));
@@ -456,5 +459,5 @@ export async function loadDelta() {
     ),
   );
   body.push(mesh(2, ...rifle(gun), textures[1], 0));
-  return { draws: body, textures, ix: {} };
+  return { draws: body, bounds, textures, ix: {} };
 }

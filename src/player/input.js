@@ -75,6 +75,7 @@ function zoom(down, now) {
   noise(down ? 'zoom-in' : 'zoom-out');
 }
 function disengage() {
+  game.targetLock = null;
   resetZoom(game);
   stopEffects('zoom-in');
   stopEffects('zoom-out');
@@ -107,6 +108,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'KeyZ') zoom(true, e.timeStamp);
   if (k === 'KeyT' && !game.open && live.visor === 0) {
     game.hybrid = !game.hybrid;
+    game.targetLock = null;
     stopEffects('hud-switch');
     noise('hud-switch');
   }

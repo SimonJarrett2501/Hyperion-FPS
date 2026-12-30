@@ -22,7 +22,6 @@ const game = {
   targetLock: null,
   footing: null,
   cargoLaunch: null,
-  tiredSteps: 0,
   impactFatigue: 0,
   criticalReserve: null,
   exhausted: false,

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { speeds } from '../src/physics/kinematics.js';
 import {
-  forwardFall, spendStamina, advanceFooting, fallSeconds, footingPose, landingReaction, tiredStep, wallReaction,
+  forwardFall, spendStamina, advanceFooting, fallSeconds, footingPose, landingReaction, wallReaction,
 } from '../src/player/footing.js';
 
 test('wall impacts use available standing speed, incidence and the inclusive quarter-stamina threshold', () => {
@@ -51,18 +51,6 @@ test('cargo drops compare takeoff and landing supports, independent of stamina a
   assert.equal(landingReaction(single,ground,h),'stumble');
   assert.equal(landingReaction(pair,single,h),'stumble');
   assert.equal(landingReaction(pair,ground,h),'fall');
-});
-
-test('only planted steps count towards a fatigue stumble', () => {
-  const g = { air:{exposure:20}, mode:'Hip', tiredSteps:0 };
-  for (let i=0;i<60;i++) assert.equal(tiredStep(g,false),undefined);
-  for (let i=0;i<7;i++) assert.equal(tiredStep(g,true),undefined);
-  assert.equal(tiredStep(g,true),'stumble');
-  assert.equal(g.tiredSteps,0);
-  g.tiredSteps = 7;
-  g.air.exposure = 0;
-  assert.equal(tiredStep(g,true),undefined);
-  assert.equal(g.tiredSteps,0);
 });
 
 test('fall reaches the floor before five seconds of recovery, pausing preserves the pose', () => {

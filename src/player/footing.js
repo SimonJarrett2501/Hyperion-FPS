@@ -59,17 +59,6 @@ export function advanceFooting(g, dt, sound) {
   updateReserve(g,dt);
 }
 
-// Count steps actually taken, so standing still, jumping and pushing against
-// a wall cannot trigger another misstep. Use the current gait phase for the catching foot.
-export function tiredStep(g, planted) {
-  if (!lowStamina(g)) g.tiredSteps = 0;
-  else if (planted && !g.footing && !g.ducked && !g.aimLock && g.injection == null &&
-    (g.mode === 'Hip' || g.mode === 'Carry') && ++g.tiredSteps >= 8) {
-    g.tiredSteps = 0;
-    return 'stumble';
-  }
-}
-
 // A short knee buckle, or a fall onto the pack followed by a seated
 // recovery, feet tucked underneath, weight forward, then standing up.
 export function footingPose(f) {

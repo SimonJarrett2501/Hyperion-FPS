@@ -1,5 +1,5 @@
 import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
-import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, tiredStep, wallReaction } from '../player/footing.js';
+import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
 import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
@@ -90,7 +90,6 @@ function loseBalance(kind, wall = false, impact = 0) {
   spendStamina(game, kind);
   if (fall) stopEffects('stumble');
   else noise('stumble');
-  game.tiredSteps = 0;
   game.remain = 0;
   if (fall || wall) game.player.vx = game.player.vz = 0;
   else {
@@ -185,7 +184,6 @@ function tick(dt) {
   const planted = game.moving && !game.airborne && !live.air &&
     Math.floor(phase * 2) !== Math.floor(live.phase * 2);
   if (planted) contact();
-  loseBalance(tiredStep(game, planted && !low && !down));
   game.remain -= dt;
 }
 

@@ -19,7 +19,7 @@ import { game } from '../core/state.js';
 import { balancePose, ragdollPose } from './balance-pose.js';
 import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
-import { sideEffect } from './treatment.js';
+import { impairment } from './treatment.js';
 import { advanceGait, restingGait, turnPelvis } from './stride.js';
 import { wantAim } from '../weapons/rpk29.js';
 
@@ -343,8 +343,9 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
     );
   if (state !== 'Cycle' && !game.reconstruction) {
     const spine = nodes[model.ix.Spine];
-    if (game.treatment)
-      spine.rotation = qmul(axis(2, 2.6 * sideEffect(game.treatment) * Math.sin(live.life*2.23)), spine.rotation || iq);
+    const sway = impairment(game);
+    if (sway)
+      spine.rotation = qmul(axis(2, 2.6 * sway * Math.sin(live.life*2.23)), spine.rotation || iq);
     if (game.footing) {
       const rest = clipPose(model,'Idle',0);
       balancePose(model,nodes,game.footing,state === 'Carry',rest);

@@ -351,6 +351,7 @@ function enemyShot(e, g, io, eye) {
   e.flash = 0.067;
   if (hit) {
     if (g.vitals.armour > 0 && !(hit.zone === 'face' && io.visorOpen)) impact(io.sound, true);
+    io.suitHit?.(e.muzzle, dir, wall.t);
     if (takeHit(g.vitals, hit.zone, io.visorOpen)) io.hurt();
   } else {
     flyby(io.sound, eye, e.muzzle, dir, wall.t);

@@ -1,3 +1,4 @@
+import { suitSurface } from '../physics/suit.js';
 import { gl, createBuffer } from './webgl.js';
 
 async function decode(src) {
@@ -37,7 +38,7 @@ async function decode(src) {
     for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
   }
-  let draws = [],
+  let suit, draws = [],
     tris = 0;
   for (const [node, o] of g.nodes.entries())
     if (o.mesh != null)
@@ -72,6 +73,10 @@ async function decode(src) {
         if (o.skin != null) {
           let j = get(p.attributes.JOINTS_0),
             js = g.skins[0].joints;
+          if (!g.materials[p.material].emissiveFactor) {
+            suit = suitSurface(get(p.attributes.POSITION), indices, j, get(p.attributes.WEIGHTS_0),
+              js.map(id=>g.nodes[id].name));
+          }
           function select(re) {
             let ids = [];
             for (let i = 0; i < indices.length; i += 3) {
@@ -117,7 +122,7 @@ async function decode(src) {
     (c) => g.nodes[c.node].name === 'Pelvis' && c.path === 'translation',
   );
   return {
-    lowerJoints,
+    suit, lowerJoints,
     upperJoints: g.skins[0].joints.filter((i) => !lowerJoints.includes(i)),
     idlePosition: Array.from(idleHip.v.subarray(0, 3)),
     g,

@@ -57,10 +57,10 @@ function intersects(node, o, d, far) {
 
 // Two-sided Möller–Trumbore intersection. Avoid allocating vectors in
 // the inner loop, especially for shots along an entire warehouse aisle.
-function distance(v,i,o,d) {
+export function triangleDistance(v,i,o,d,j=i+14,k=i+28,uv=null) {
   const ax=v[i], ay=v[i+1], az=v[i+2];
-  const bx=v[i+14]-ax, by=v[i+15]-ay, bz=v[i+16]-az;
-  const cx=v[i+28]-ax, cy=v[i+29]-ay, cz=v[i+30]-az;
+  const bx=v[j]-ax, by=v[j+1]-ay, bz=v[j+2]-az;
+  const cx=v[k]-ax, cy=v[k+1]-ay, cz=v[k+2]-az;
   const px=d[1]*cz-d[2]*cy, py=d[2]*cx-d[0]*cz, pz=d[0]*cy-d[1]*cx;
   const det=bx*px+by*py+bz*pz;
   if (Math.abs(det)<1e-10) return Infinity;
@@ -70,6 +70,7 @@ function distance(v,i,o,d) {
   const qx=y*bz-z*by, qy=z*bx-x*bz, qz=x*by-y*bx;
   const w=(d[0]*qx+d[1]*qy+d[2]*qz)/det;
   if (w< -1e-7 || u+w>1.0000001) return Infinity;
+  if (uv) { uv[0]=u; uv[1]=w; }
   return (cx*qx+cy*qy+cz*qz)/det;
 }
 
@@ -79,7 +80,7 @@ function gratingHole([x,,z]) {
   return Math.abs(a*13.5-Math.round(a*13.5))>.085 && Math.abs(b*8-Math.round(b*8))>.081;
 }
 
-function inverseDir(m,v) {
+export function inverseDir(m,v) {
   return [0,4,8].map(i => m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 }
 
@@ -103,7 +104,7 @@ export function traceSurfaces(objects, origin, direction, limit = 60) {
         return;
       }
       for (let j=node.lo;j<node.hi;j++) {
-        const i=ids[j], t=distance(data,i,o,d);
+        const i=ids[j], t=triangleDistance(data,i,o,d);
         if (t<=.0001 || t>=hit.t) continue;
         const point=vadd(origin,direction,t);
         if (object.sliding && point[0]< -7.531) continue;

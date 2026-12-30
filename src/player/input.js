@@ -153,6 +153,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => {
   if (game.active && !game.reconstruction && e.code === 'KeyZ') zoom(false, e.timeStamp);
+  if (e.code === 'KeyE') game.repairTime = null;
   delete game.keys[e.code];
 });
 $('go').onclick = start;

@@ -10,7 +10,7 @@ import { live } from '../player/animation.js';
 import { game } from '../core/state.js';
 import { aimFactor } from '../rendering/scene.js';
 import { lowStamina } from '../player/footing.js';
-import { stamina, healSeconds, effectSeconds } from '../player/treatment.js';
+import { stamina, wounded, repairSeconds, healSeconds, effectSeconds } from '../player/treatment.js';
 import { focusKit, focusDoor, focusPanel, lockHint } from '../levels/doors.js';
 
 const text = (key, value) => {
@@ -75,7 +75,7 @@ function ui() {
   );
   const air = game.air;
   const dose = game.treatment;
-  $('fatigue').hidden = !dose && !air.exposure && !game.impactFatigue;
+  $('fatigue').hidden = !dose && !air.exposure && !game.impactFatigue && !wounded(game);
   if (!$('fatigue').hidden) {
     const value = stamina(game);
     $('stamina').style.transform = 'scaleX(' + value + ')';
@@ -104,7 +104,7 @@ function ui() {
     s = '';
   if (game.remain > 0) s = game.hint;
   else if (game.injection != null) s = 'Инъекция';
-  else if (focusKit()) s = v.armour < balance.armour ? 'E   ·   Восстановить броню' : 'Броня в норме';
+  else if (focusKit()) s = v.armour < balance.armour ? 'Удерживай E   ·   Ремонт 3 с' : 'Броня в норме';
   else if (air.cycling)
     s = map.doors.some((d) => d.airlock && d.q > 0)
       ? 'Закрытие дверей'
@@ -125,6 +125,10 @@ function ui() {
           : 'Е   ·   Толкнуть';
   } else if (!stored && game.mode !== 'Draw' && game.mode !== 'Reload' && game.ammo === 0)
     s = 'R   ·   Сменить магазин';
+  const ring = $('repairRing');
+  const repairing = game.repairTime != null && game.active;
+  ring.toggleAttribute('hidden', !repairing);
+  if (repairing) $('repairFill').style.strokeDashoffset = 100*(1-game.repairTime/repairSeconds);
   const down = game.footing?.kind === 'fall';
   $('prompt').hidden = down || !s || !game.active;
   text('prompt', s);

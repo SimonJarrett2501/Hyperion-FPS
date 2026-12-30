@@ -1,6 +1,7 @@
+import { suitMarks } from './suit-marks.js';
 import { footingPose } from '../player/footing.js';
 import { prepareSupplies } from './supplies.js';
-import { kitPosition, sideEffect } from '../player/treatment.js';
+import { kitPosition, impairment } from '../player/treatment.js';
 import { glance, injectorMatrices } from '../player/injection.js';
 import { prepareControls } from './controls.js';
 import { warehouseClearance } from '../physics/warehouse.js';
@@ -303,9 +304,9 @@ ${skin}
 layout(location=1) in vec3 N;
 layout(location=2) in vec2 uv;
 layout(location=5) in vec3 tinta;
-out vec3 tint,pos,nrm;out vec2 lens; out vec2 tc;
+out vec3 restPoint; out vec3 tint,pos,nrm;out vec2 lens; out vec2 tc;
 void main(){
- mat4 m=transformVertex();
+ mat4 m=transformVertex();restPoint=P;
  lens=P.xy-vec2(-.00014,.12081);tint=tinta;pos=(m*vec4(P,1.)).xyz;gl_Position=pv*vec4(pos,1.);
  nrm=mat3(m)*N;tc=uv;
 }`,
@@ -314,12 +315,14 @@ in vec3 nrm;in vec2 tc;uniform sampler2D atlas;uniform float emitting,plain,puls
 in vec3 tint,pos;in vec2 lens; uniform float sight,heat;out vec4 color;
 uniform vec2 transfer;
 ${cells}
+${suitMarks}
 void main(){
  if(sight>.5){
  vec2 q=abs(lens);if(max(max(q.x,q.y),.7071*(q.x+q.y))<.0321)discard;
  }
  vec3 n=normalize(nrm);
  vec3 base=texture(atlas,tc,-.46).rgb;if(plain>.5)base=sqrt(tint);
+ if(markCount>0)wearSuit(base,n,pos);
  float key=max(0.,dot(n,normalize(vec3(.59,.93,.33))));
  float rim=max(0.,dot(n,normalize(vec3(-.46,.56,-.81))));
  vec3 light=vec3(.51,.503,.49)+.126*n.y+key*vec3(.49,.445,.375)+rim*vec3(.292,.284,.285);
@@ -561,7 +564,7 @@ function renderFrame(w, h) {
   const ad = shot ? 0 : aimFactor(),
     crouch = live.crouch,
     fx = shot ? 0 : Math.max(flare(game.mode, game.clock), game.flashTimer);
-  const fatigue = sideEffect(game.treatment);
+  const fatigue = shot ? 0 : impairment(game);
   const motion = game.footing && !shot ? footingPose(game.footing) : null;
   const down = motion?.weight || 0;
   const body = shot?.body ?? actorTransform();
@@ -769,12 +772,16 @@ function renderFrame(w, h) {
       ? [0.974, 1.032, 1.088]
       : [lit * 1.066, lit * 0.96, lit * 0.852],
   );
+  const scars = game.vitals.marks;
+  const markCount = unit(soldier,'markCount');
+  if (scars?.length) gl.uniform4fv(unit(soldier,'scars[0]'), scars.flat());
   function draw(d, vp, m, part = null, actor = null) {
     let [idx, count] = part || [d.elements, d.count];
     if (!count) return;
     gl.bindVertexArray(d.vao);
     mat4(soldier, 'pv', vp);
     u1(soldier, 'sight', !actor && d.node === game.model.ix.Optic && !game.third && ad > 0.73 ? 1 : 0);
+    gl.uniform1i(markCount, !actor && !d.rigid && !d.emit ? scars?.length || 0 : 0);
     u1(soldier, 'emitting', d.emit);
     u1(soldier, 'plain', d.tex ? 0 : 1);
     u1(soldier, 'rigid', d.rigid ? 1 : 0);

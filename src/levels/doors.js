@@ -1,4 +1,5 @@
-import { repair, kitPosition } from '../player/treatment.js';
+import { balance } from '../combat/balance.js';
+import { repairTick, kitPosition } from '../player/treatment.js';
 import { live } from '../player/animation.js';
 import { cycleSeconds, initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
 import { inChamber } from './layout.js';
@@ -63,7 +64,11 @@ export function focusKit() {
 }
 function interact() {
   if (focusKit()) {
-    msg(repair(game.vitals, noise) ? 'Броня восстановлена' : 'Броня в норме');
+    if (game.vitals.armour >= balance.armour) msg('Броня в норме');
+    else {
+      game.repairTime = 0;
+      game.remain = 0;
+    }
     return;
   }
   const control = focusPanel();
@@ -118,6 +123,7 @@ function focusDoor() {
   return near;
 }
 function doorTick(dt) {
+  if (game.repairTime != null && repairTick(game,dt,focusKit(),noise)) msg('Броня восстановлена');
   const before = game.air.remaining;
   cycleTick(game.air, map.doors, game.player.x, game.player.z, dt);
   if (before === cycleSeconds && game.air.cycling && game.air.remaining < before) noise('airlock');

@@ -1,6 +1,6 @@
 import { step, rad } from '../core/math.js';
 import { speeds, canSprint } from '../physics/kinematics.js';
-import { stamina } from './treatment.js';
+import { stamina, updateReserve } from './treatment.js';
 
 export const fallSeconds = .86;
 export const riseSeconds = 5;
@@ -48,14 +48,14 @@ export function advanceFooting(g, dt, sound) {
       if (before < cue && f.time >= cue) sound?.('fall');
       if (before < fallSeconds && f.time >= fallSeconds) sound?.('gets-up');
     }
-    if (f.time < end - 1e-8) return;
+    if (f.time < end - 1e-8) {
+      updateReserve(g,dt);
+      return;
+    }
     g.footing = null;
     dt = Math.max(0, f.time-end);
   }
-  if (g.impactFatigue) {
-    g.impactFatigue -= dt * .1;
-    if (g.impactFatigue < 1e-8) g.impactFatigue = 0;
-  }
+  updateReserve(g,dt);
 }
 
 // Count steps actually taken, so standing still, jumping and pushing against

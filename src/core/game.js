@@ -4,6 +4,7 @@ import { treatmentTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
+import { stampSuit } from '../physics/suit.js';
 import { playerZones } from '../combat/damage.js';
 import { canTrack, trackHead } from '../player/targeting.js';
 import { sightView, setZoom, sampleZoom, resetZoom } from '../player/optics.js';
@@ -38,6 +39,7 @@ function beginTransfer() {
 
 function die(cause) {
   game.keys = {};
+  game.repairTime = null;
   game.receipt = null;
   game.footing = null;
   game.targetLock = null;
@@ -190,13 +192,21 @@ function tick(dt) {
 // Keep doors, the squad, ragdolls and impacts on the simulation clock.
 // While the player is absent the squad has no target to fire at.
 function worldTick(dt) {
-  let zones;
+  let zones, avatar, body;
   battleTick(game, dt, {
     eyeY: game.altitude + EYE - .318 * live.crouch - (game.footing ? footingPose(game.footing).drop : 0),
     visorOpen: live.visor > .5,
     ray, sound: noise, voice,
     hurt: () => { live.pain = .00001; },
-    player: () => zones ??= playerZones(poseAt(game.model,game.mode,game.clock),actorTransform()),
+    player: () => {
+      if (!zones) {
+        avatar = poseAt(game.model,game.mode,game.clock);
+        body = actorTransform();
+        zones = playerZones(avatar,body);
+      }
+      return zones;
+    },
+    suitHit: (o,d,limit) => stampSuit(game.vitals,game.model.suit,avatar.pose,body,o,d,limit),
   });
   for (let s of game.sparks) {
     s.life -= dt;
@@ -295,6 +305,7 @@ function pause() {
   game.paused = true;
   game.redraw = true;
   game.keys = {};
+  game.repairTime = null;
   stopEffects('zoom-in');
   stopEffects('zoom-out');
   setZoom(game, false, game.last);

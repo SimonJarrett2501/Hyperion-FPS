@@ -5,6 +5,7 @@ import { contactTime, injectionLength } from './injection.js';
 
 export const healSeconds = 20;
 export const effectSeconds = healSeconds + 30;
+export const repairSeconds = 3;
 export const kitPosition = tr(-8.031, 1.470, 23.01);
 
 export function beginInjection(g) {
@@ -52,16 +53,68 @@ export function sideEffect(dose) {
   return step(0, 2, dose.time) * (1 - step(effectSeconds - 3, effectSeconds, dose.time));
 }
 
-export function stamina(g) {
+const healthFraction = g => (g.vitals?.health ?? balance.health)/balance.health;
+export const wounded = g => healthFraction(g) <= .25;
+export const critical = g => healthFraction(g) <= .10;
+
+// Seconds of continuous running per full reserve, excluding impacts.
+export function sprintSeconds(g) {
+  if (!wounded(g)) return Infinity;
+  return 5 + 25 * Math.max(0, (healthFraction(g)-.10)/.15);
+}
+
+// A single strength drives helmet roll, double vision and the visible spine.
+// Avoid abruptly losing the injury effect when an injection begins.
+export function impairment(g) {
+  const injury = wounded(g) ? .44 + 2.12*(1-healthFraction(g)/.25) : 0;
+  return Math.max(injury, sideEffect(g.treatment));
+}
+
+function reserve(g) {
   const t = g.treatment?.time ?? 0;
   const injection = t < healSeconds ? 1 - t/healSeconds : (t-healSeconds)/(effectSeconds-healSeconds);
-  const reserve = Math.min(injection, 1 - g.air.exposure/sprintLimit);
-  return Math.max(0, reserve - (g.impactFatigue || 0));
+  return Math.max(0, Math.min(injection, 1 - (g.air?.exposure || 0)/sprintLimit));
+}
+
+export function stamina(g) {
+  const available = critical(g) ? Math.min(reserve(g), g.criticalReserve ?? 1) : reserve(g);
+  const remaining = available - (g.impactFatigue || 0);
+  return remaining < 1e-8 ? 0 : remaining;
+}
+
+// Closing the visor or outlasting a dose must not refill a critical patient.
+export function updateReserve(g,dt) {
+  g.criticalReserve = critical(g) ? Math.min(g.criticalReserve ?? 1,reserve(g)) : null;
+  const sprintHeld = g.keys?.ShiftLeft || g.keys?.ShiftRight;
+  if (!sprintHeld || !wounded(g) || stamina(g) === 1) g.exhausted = false;
+  if (critical(g)) return;
+  // Avoid switching between walking and sprinting every frame on empty.
+  if (sprintHeld && wounded(g) && !g.airborne && g.locomotion === 'run') {
+    g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g),dt/sprintSeconds(g));
+    if (!stamina(g)) g.exhausted = true;
+  } else if (!g.footing && g.impactFatigue) {
+    g.impactFatigue -= dt * .1;
+    if (g.impactFatigue < 1e-8) g.impactFatigue = 0;
+  }
+}
+
+export function repairTick(g, dt, focused, sound) {
+  if (g.repairTime == null) return false;
+  if (!focused || !g.keys.KeyE || !g.active || g.reconstruction || g.injection != null ||
+      g.footing?.kind === 'fall' || g.vitals.health <= 0) {
+    g.repairTime = null;
+    return false;
+  }
+  g.repairTime += dt;
+  if (g.repairTime < repairSeconds - 1e-8) return false;
+  g.repairTime = null;
+  return repair(g.vitals, sound);
 }
 
 export function repair(vitals, sound) {
   if (vitals.armour >= balance.armour) return false;
   vitals.armour = balance.armour;
+  vitals.marks = [];
   sound('repair');
   return true;
 }

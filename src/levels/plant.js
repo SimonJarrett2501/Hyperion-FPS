@@ -325,9 +325,9 @@ for(const s of [-1,1]) {
   box(16.62*s,-.32,123.875,8,.32,.25,'floor');
   box(16.8*s,-.32,174.125,8,.32,.25,'floor');
 }
-// Structural end walls and the lower casting floor are in the imported mesh.
+// The imported mesh supplies the side walls and casting floor. Close the far end here.
 box(0,pit-1,344,100,1,250,null);
 box(0,28.765,344,100,1,250,null);
-box(0,pit,468.5,100,89,1,null);
+box(0,pit,468.5,100,89,1,'wall');
 for(const s of [-1,1]) box(s*49.5,pit,344,1,89,250,null);
 for(const g of gates) solids.push(g.bounds);

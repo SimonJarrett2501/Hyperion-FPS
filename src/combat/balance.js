@@ -6,8 +6,6 @@ export const balance = {
   deltaFraction: 0.25,
   height: 1.88,
   speed: 5.75,
-  spacing: 1.15,
-  reinforcementDelay: 60,
   // Metres down the ramp, in a low stance, and low alongside cover.
   sight: { upright: 52, crouched: 23, concealed: 7, halfAngle: (58 * Math.PI) / 180 },
   attackRange: 8,

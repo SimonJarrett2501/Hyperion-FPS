@@ -101,6 +101,10 @@ export function integrateHeight(state, dt, floor, ceiling) {
     state.altitude = floor;
     return 0;
   }
+  // Exact apex even when it lies between two integration ticks.
+  const t = Math.min(dt,Math.max(0,state.vertical/GRAVITY));
+  state.apex = Math.max(state.apex ?? state.altitude,
+    Math.min(ceiling,state.altitude+state.vertical*t-.5*GRAVITY*t*t));
   state.altitude += state.vertical * dt - 0.5 * GRAVITY * dt * dt;
   state.vertical -= GRAVITY * dt;
   if (state.altitude >= ceiling) {

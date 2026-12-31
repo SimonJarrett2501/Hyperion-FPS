@@ -21,10 +21,13 @@ import { cargoSupport, exposedTops, lip, facingLip, bodyRadius } from './cargo.j
 import { strideScale } from '../player/wounds.js';
 import { integrateHeight, launch, wishDirection, speeds } from './kinematics.js';
 
+import { nearbyPlant, plantFloor, plantRoof } from './plant.js';
+import { land } from './landing.js';
 const EYE = 1.89;
 const hop = () => game.altitude;
 const hulls = map.solids.slice(-map.cars.length);
-const fixedSolids = map.solids.slice(0, -map.cars.length);
+const fixedSolids = map.solids.slice(0, -map.cars.length)
+  .filter(b=>Math.abs(b[2]-88.007)>.0001); // the two leaves now move
 const metalSolids = new Set(map.metalSolids.map((i) => map.solids[i]));
 // Body and swept hatch. The low circular base is a walkable floor.
 fixedSolids.push([station.x - 0.24, 0, station.z - 0.65, station.x + 0.25, 1.65, station.z + 0.15]);
@@ -57,6 +60,17 @@ const tops = exposedTops(cargo);
 const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
 const propHulls = [...cargo, ...barriers];
 function floorY(x, z) {
+  if(z>86.5 && z<=88 && game.altitude>4.08 && x>=-8.17 && x<=-3.082)
+    return Math.max(groundHeight(x,z,map.deck,game.altitude),plantFloor(x,z,game.altitude,.14));
+  if(z>88) {
+    let y=plantFloor(x,z,game.altitude,game.airborne ? .025 : .21);
+    // Below the road deck the first surface can be a furnace, pipe or transfer platform.
+    if (z>=219 && game.altitude<rampHeight(88)-.1 && game.plantRay) {
+      const hit=game.plantRay([x,game.altitude+.025,z],[0,-1,0],65);
+      if(hit.point) y=Math.max(y,hit.point[1]);
+    }
+    return y;
+  }
   for (const [cx, cz] of map.cars) {
     const h = support(x - cx, Math.abs(z - cz));
     // A ledge overhead cannot be a landing surface.
@@ -65,6 +79,9 @@ function floorY(x, z) {
   return groundHeight(x, z, map.deck, game.altitude);
 }
 function ceilingAt(x, z) {
+  if(z>86.5 && z<=88 && game.altitude>3.9 && x>=-8.18 && x<=-3.08)
+    return Math.min(roofHeight(x,z),plantRoof(x,z,game.altitude));
+  if(z>88) return plantRoof(x,z,game.altitude);
   if (!hasFloorPlan(x, z)) return Infinity;
   if (z >= 58) return Math.min(roofHeight(x,z), game.warehouseClearance(x,z));
   if (z > 26.9 && x < 5.65) return rampHeight(z) + 5.163;
@@ -77,12 +94,14 @@ function ceilingAt(x, z) {
 // Capture before horizontal integration to catch walking off the edge too.
 export function rememberLid() {
   if (game.airborne) return;
+  game.apex=game.altitude;
   const { x, z } = game.player;
   const y = z > 54 ? cargoSupport(tops,x,z,game.altitude) : -Infinity;
   game.cargoLaunch = Math.abs(y-game.altitude) < .01 ? y : null;
 }
 export function approachingFall() {
-  return game.airborne && landingReaction(game.cargoLaunch,game.altitude,crateHeight) === 'fall';
+  return game.airborne && (game.apex-game.altitude>6 ||
+    landingReaction(game.cargoLaunch,game.altitude,crateHeight) === 'fall');
 }
 
 function takeOff() {
@@ -119,7 +138,8 @@ function verticalTick(dt) {
   const impact = integrateHeight(game, dt, floor, ceilingAt(x, z) - 2.004);
   if (impact > 0.9) contact(true);
   if (impact > 0) {
-    const reaction = landingReaction(game.cargoLaunch, floor, crateHeight);
+    const damage = land(game,floor);
+    const reaction = damage ? 'fall' : landingReaction(game.cargoLaunch, floor, crateHeight);
     game.cargoLaunch = null;
     if (reaction) return {kind:reaction,impact};
   }
@@ -237,6 +257,10 @@ function ray(org, v, skip = 0) {
     if (org[2] >= 30.5 && org[2] <= 56.5 && org[0] < 5.65) plane(6 - 30.5 * rampGrade, rampGrade, 30.5, 56.5, -1);
     else plane(roofHeight(org[0], org[2]), 0, -10.7, Infinity, -1);
   }
+  if (org[2]+near*Math.max(0,v[2])>87.5 && game.plantRay) {
+    const surface=game.plantRay(org,v,near);
+    if(surface.t>skip && surface.t<near) return {...surface,obj:surface.object};
+  }
   const point = vadd(org, v, near);
   const metal = obj
     ? !Array.isArray(obj) || metalSolids.has(obj)
@@ -263,6 +287,10 @@ function move(dx, dz) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
       push(clamp(x, a, d), clamp(z, c, f), 0.214, e >= game.altitude + EYE);
+    }
+    if(z>86.25) for(const [a,b,c,d,e,f] of nearbyPlant(x,z)) {
+      if(b>game.altitude+2.004 || e<=game.altitude+(game.airborne ? .007 : .21)) continue;
+      push(clamp(x,a,d),clamp(z,c,f),.214,e>=game.altitude+EYE);
     }
     // Rotate into the footprint before resolving a rounded contact.
     const contacts = z > 54 ? tops : z < -50 ? barriers : [];
@@ -303,7 +331,7 @@ function move(dx, dz) {
   }
   // Never snap a player down through a crate when moving sideways under
   // a truss. Include the next step on the bevel and allow sliding along it.
-  if (z >= 58 && game.altitude > -.1) {
+  if (z>88 || (z >= 58 && game.altitude > -.1)) {
     const fits = (px,pz) =>
       Math.max(game.altitude, cargoSupport(tops,px,pz,game.altitude)) + 2.004 <= ceilingAt(px,pz) + 1e-6;
     if (!fits(x,z)) {

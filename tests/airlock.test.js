@@ -43,7 +43,8 @@ test('recall after a fall and from the bridge seals the far side and unlocks wit
 });
 
 test('gate presses cannot change either pressure state', () => {
-  assert.equal(gates.length, 8);
+  assert.equal(gates.filter(g=>!g.gate).length, 6);
+  assert.equal(gates.filter(g=>g.gate).length, 16);
   for (const vacuum of [false, true]) {
     const air = { ...initialAtmosphere(), vacuum };
     for (const gate of gates) assert.equal(beginCycle(air, [], gate.type), false);

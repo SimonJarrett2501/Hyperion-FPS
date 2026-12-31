@@ -1,3 +1,4 @@
+import { advanceGates, resetGates, switchGate } from './gates.js';
 import { balance } from '../combat/balance.js';
 import { repairTick, kitPosition } from '../player/treatment.js';
 import { live } from '../player/animation.js';
@@ -29,6 +30,7 @@ function handle(d, k) {
   );
 }
 function setupDoors() {
+  resetGates();
   game.air = initialAtmosphere();
   syncLocks(game.air, map.doors);
   map.doors.forEach((d, i) => {
@@ -74,7 +76,7 @@ function interact() {
   const control = focusPanel();
   if (control) {
     game.remain = 0;
-    const accepted = beginCycle(game.air, map.doors, control.type);
+    const accepted = control.gate ? switchGate(control.gate,game.player,noise) : beginCycle(game.air, map.doors, control.type);
     game.air.press = { control, time: game.time, accepted };
     noise(accepted ? 'button-granted' : 'button-denied', 1, control.center);
     return;
@@ -123,6 +125,7 @@ function focusDoor() {
   return near;
 }
 function doorTick(dt) {
+  advanceGates(dt,game.player);
   if (game.repairTime != null && repairTick(game,dt,focusKit(),noise)) msg('Броня восстановлена');
   const before = game.air.remaining;
   cycleTick(game.air, map.doors, game.player.x, game.player.z, dt);

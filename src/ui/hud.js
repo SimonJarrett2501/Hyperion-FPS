@@ -110,6 +110,8 @@ function ui() {
       ? 'Закрытие дверей'
       : translate('Выравнивание давления') + ' · ' + Math.ceil(air.remaining);
   else if (control?.type === 'panel') s = air.vacuum ? 'Е   ·   Впустить воздух' : 'Е   ·   Откачать воздух';
+  else if (control?.gate) s = control.gate.moving ? '' :
+    control.gate.open ? 'Е   ·   Закрыть ворота' : 'Е   ·   Открыть ворота';
   else if (control) s = control.type === 'gate' ? 'Е   ·   Нажать кнопку' : 'Е   ·   Вызвать шлюз';
   else if (d && !d.busy) {
     let toward =

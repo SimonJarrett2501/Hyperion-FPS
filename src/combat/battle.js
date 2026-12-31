@@ -1,7 +1,9 @@
 import { stamp } from '../physics/decals.js';
 import { flyby, impact, shotSpread } from './ballistics.js';
-import { clamp, diff, mixv, norm, step, vadd } from '../core/math.js';
-import { GRAVITY } from '../physics/kinematics.js';
+import { clamp, diff, mixv, norm, vadd } from '../core/math.js';
+import { plantFloor } from '../physics/plant.js';
+import { gallery } from '../levels/plant.js';
+import { combatants } from './roster.js';
 import { warehouse, ground, onApproach } from './arena.js';
 import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
@@ -13,30 +15,38 @@ const rand = (a, b) => a + (b - a) * Math.random();
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const door = { x: -7.036, z: 87.67, y: 4.225 };
-const rail = { z: 86.68, y: 5.348 };
 export function initBattle(g, cargo) {
   g.arena = warehouse(cargo);
   restartBattle(g);
 }
 export function restartBattle(g) {
-  g.enemies = [];
   g.vitals = freshVitals();
-  g.deployment = {
-    phase: 'idle', clock: 0, sent: 0, slide: 0, posts: [], refill: null,
-    wave: Array.from({ length: balance.count }, (_, i) => i),
-  };
-  g.voices = newVoices(balance.count);
+  g.deployment = {phase:'idle',slide:1,posts:[]};
+  g.enemies = [[-14,62],[14,62],[-18,70],[10,70],[-12,79],[12,79]].map(([x,z],i)=>{
+    const e=soldier(i,x,ground,z);
+    const path=g.arena.wander(e);
+    run(e,path.length ? path : g.arena.route(e,{x:0,z:70}),'run');
+    return e;
+  });
+  g.guards = [];
+  for (const upper of [false,true]) {
+    const posts=upper ? [-4,-.6,3.2,7.5] : [-4.2,-1.6,1.6,5.6];
+    for(const x of posts) {
+      const e=soldier(balance.count+g.guards.length,x,ground+(upper?gallery:0),upper?92.24:94.8);
+      Object.assign(e,{office:true,home:x,mode:'aim',yaw:0,scan:0});
+      animate(e);
+      g.guards.push(e);
+    }
+  }
+  g.voices = newVoices(balance.count,g.guards.length);
 }
-function arrive(g, i) {
+function soldier(i,x,y,z) {
   const e = {
     id: i,
     notice: 0,
     forward: 1,
     lateral: 0,
-    x: door.x,
-    y: door.y,
-    z: door.z,
+    x,y,z,
     yaw: Math.PI,
     pitch: 0,
     phase: 0,
@@ -50,22 +60,18 @@ function arrive(g, i) {
     hurt: 0,
     recoil: 0,
     flash: 0,
-    mode: 'drop',
+    mode: 'run',
     timer: 0,
     burst: 0,
     reload: balance.reaction,
     seen: 0,
     rollDelay: 0,
-    lane: -7.36 + (i % 3) * 0.79,
-    landing: { x: -4.65 + i * 1.36, z: 80.51 + (i % 3) * 0.395 },
     path: [],
     scan: 0,
     visible: false,
     wait: 0,
   };
   animate(e);
-  // Reuse the casualty's slot and voice ID, retiring its ragdoll and rifle.
-  g.enemies[i] = e;
   return e;
 }
 function run(e, path, mode) {
@@ -74,43 +80,6 @@ function run(e, path, mode) {
   e.wait = 0;
   e.travel = 0;
 }
-function deploy(e, dt, arena) {
-  const t = (e.timer += dt),
-    a = step(0, 0.62, t);
-  const before = [e.x, e.z];
-  e.x = door.x + (e.lane - door.x) * a;
-  e.z = door.z + (rail.z - door.z) * step(0.16, 0.62, t);
-  e.y = door.y + (rail.y - door.y) * step(0.21, 0.63, t);
-  e.duck = 0.45 + 0.48 * step(0.23, 0.58, t);
-  e.stride = 0.58;
-  e.phase += dt * 11;
-  if (t > 0.64) {
-    // Start the ballistic part on the handrail with a small upward impulse.
-    const lift = 0.86,
-      flight = (lift + Math.sqrt(lift * lift + 2 * GRAVITY * (rail.y - ground))) / GRAVITY;
-    const seconds = Math.min(t - 0.64, flight),
-      u = seconds / flight;
-    e.x = e.lane + (e.landing.x - e.lane) * u;
-    e.z = rail.z + (e.landing.z - rail.z) * u;
-    e.y = rail.y + lift * seconds - 0.5 * GRAVITY * seconds * seconds;
-    e.vy = lift - GRAVITY * seconds;
-    e.yaw = bearing({ x: e.lane, z: rail.z }, e.landing);
-    e.duck = 0.38 + 0.49 * (1 - step(0, 0.23, u)) + 0.42 * step(0.82, 1, u);
-    e.stride = 0.22;
-    if (seconds === flight) {
-      e.y = ground;
-      e.vy = 0;
-      e.duck = 0.94;
-      e.rollProgress = 0.001;
-      e.rollDelay = rand(2.5, 5);
-      const end = { x: e.x + Math.sin(e.yaw) * 3.9, z: e.z + Math.cos(e.yaw) * 3.9 };
-      run(e, arena.free(end) && arena.clear(e, end) ? [end] : arena.wander(e), 'run');
-    }
-  }
-  e.vx = (e.x - before[0]) / dt;
-  e.vz = (e.z - before[1]) / dt;
-}
-
 // Do not acquire a target through a wall, from a map-zone trigger or behind the
 // patrol. A short exposure is sufficient in the open, longer when crouching.
 function spot(e, g, io, eye) {
@@ -140,7 +109,7 @@ function signalAttack(g) {
   const dep = g.deployment;
   dep.phase = 'attack';
   for (const e of g.enemies) {
-    if (e.dead || e.mode === 'drop') continue;
+    if (e.dead) continue;
     e.seen = 6;
     e.scan = 0;
     e.reload = balance.reaction;
@@ -160,7 +129,7 @@ function orders(g, dt, io, eye) {
     return;
   }
   if (!onApproach(g.player)) return;
-  const team = g.enemies.filter((e) => !e.dead && e.mode !== 'drop');
+  const team = g.enemies.filter((e) => !e.dead);
   if (dep.phase === 'idle') {
     let spotter;
     for (const e of team) {
@@ -299,7 +268,7 @@ function manoeuvre(e, g, dt, hidden) {
   // Separation is local. A short replan recovers if a neighbour pushed a
   // runner into a different aisle.
   for (const b of [...g.enemies, g.player]) {
-    if (b === e || b.dead || b.mode === 'drop' || (b === g.player && g.altitude > ground + 1.9))
+    if (b === e || b.dead || (b === g.player && g.altitude > ground + 1.9))
       continue;
     const len = distance(e, b);
     if (len > 0.001 && len < 0.67) {
@@ -342,7 +311,7 @@ function enemyShot(e, g, io, eye) {
   const hit = trace(zones, e.muzzle, dir, wall.t);
   // Do not fire through a teammate or extend a rifle through a crate.
   if (!lineClear(io.ray, e.points.neck, e.muzzle)) return;
-  for (const f of g.enemies) {
+  for (const f of combatants(g)) {
     if (f === e || f.dead) continue;
     if (trace(deltaZones(f.points), e.muzzle, dir, hit?.t ?? wall.t)) return;
   }
@@ -366,34 +335,37 @@ function enemyShot(e, g, io, eye) {
       });
   }
 }
-const opening = .43;
-function advanceDeployment(g, dt) {
-  const dep = g.deployment;
-  dep.clock += dt;
-  if (dep.refill !== null) {
-    dep.refill -= dt;
-    if (dep.refill <= 1e-8) {
-      // Snapshot the vacancies only at expiry. A casualty during this entry
-      // sequence starts the next minute, even if that slot just came back.
-      dep.wave = g.enemies.filter(e => e.dead).map(e => e.id);
-      dep.sent = 0;
-      dep.clock = opening + Math.max(0, -dep.refill);
-      dep.refill = null;
-      if (dep.wave.length === balance.count) {
-        dep.phase = 'idle';
-        dep.hit = false;
-        dep.posts = [];
-        g.voices.ambushCalled = false;
-      }
-    }
+const controlRoom = {
+  surface:(x,z,y)=>plantFloor(x,z,y,.2),
+  contact(p,r) {
+    p.x=clamp(p.x,-9.72+r,9.72-r);
+    p.z=clamp(p.z,88.85+r,96.34-r);
   }
-  // Open in advance so the first replacement steps out at exactly 60 s.
-  const close = dep.wave.length * balance.spacing;
-  dep.slide = dep.refill !== null && dep.refill < opening
-    ? step(0, opening, opening - dep.refill)
-    : step(0, opening, dep.clock) * (1 - step(close + .4, close + .87, dep.clock));
-  if (dep.sent < dep.wave.length && dep.clock >= opening + dep.sent * balance.spacing)
-    arrive(g, dep.wave[dep.sent++]);
+};
+// Independent two-level fire team. Each sentry covers a short lane on its
+// own floor. Sight lines use the actual gallery edge, consoles and portals.
+function guard(e,g,dt,eye) {
+  e.scan-=dt;
+  if(g.reconstruction || g.player.z<54 || g.player.z>139) e.visible=false;
+  else if(e.scan<=0) {
+    e.scan=.12;
+    e.visible=!!g.shotRay && lineClear(g.shotRay,e.points.skull,eye);
+  }
+  if(e.visible) {
+    g.officeAlert=true;
+    e.yaw+=clamp(turn(e.yaw,bearing(e,g.player)),-dt*8,dt*8);
+  }
+  e.timer+=dt;
+  const before=e.x;
+  const target=e.home+(e.visible ? .25 : .73)*Math.sin(e.timer*1.35+e.id*2);
+  e.x+=clamp(target-e.x,-dt,dt);
+  e.vx=(e.x-before)/dt;
+  e.lateral=Math.sign(e.vx)*Math.cos(e.yaw);
+  e.forward=Math.sign(e.vx)*Math.sin(e.yaw);
+  e.stride=Math.abs(e.vx)/balance.speed;
+  e.phase+=Math.abs(e.x-before)*3.45;
+  e.crouchAim=e.visible && distance(e,g.player)>balance.crouchRange && e.y===ground;
+  e.duck+=clamp(Number(e.crouchAim)-e.duck,-dt*4,dt*4);
 }
 
 export function battleTick(g, dt, io) {
@@ -402,26 +374,24 @@ export function battleTick(g, dt, io) {
   v.hit = Math.max(0, v.hit - dt);
   const dep = g.deployment;
   if (dt < 1e-6) return;
-  advanceDeployment(g, dt);
+  g.officeAlert=false;
   const eye = [g.player.x, io.eyeY, g.player.z];
   if (!g.reconstruction) orders(g, dt, io, eye);
   updateVoices(g, io);
   const fighting = dep.phase === 'attack';
   const hidden = (p) => g.arena.concealed(p, g.player, io.eyeY);
-  for (const e of g.enemies) {
+  for (const e of combatants(g)) {
     if (e.dead) {
-      simulate(e, g.arena, dt);
+      simulate(e, e.office ? controlRoom : g.arena, dt);
       continue;
     }
     e.hurt = Math.max(0, e.hurt - dt * 5);
     e.recoil = Math.max(0, e.recoil - dt * 8);
     e.flash = Math.max(0, e.flash - dt);
-    if (e.mode === 'drop') {
-      deploy(e, dt, g.arena);
-      animate(e);
-      continue;
-    }
-    if (fighting) {
+    if (e.office) {
+      if (!e.visible && (g.player.z<54 || g.player.z>139)) continue;
+      guard(e,g,dt,eye);
+    } else if (fighting) {
       e.scan -= dt;
       if (g.reconstruction) e.visible = false;
       else if (e.scan <= 0) {
@@ -430,13 +400,13 @@ export function battleTick(g, dt, io) {
       }
       e.seen = e.visible ? 6 : Math.max(0, e.seen - dt);
     }
-    manoeuvre(e, g, dt, hidden);
+    if (!e.office) manoeuvre(e, g, dt, hidden);
     const range = distance(g.player, e);
     const pitch = Math.atan2(eye[1] - 0.4 - (e.y + 1.45 - e.duck * 0.35), range);
     e.pitch = e.visible ? clamp(pitch, -0.68, 0.93) : 0;
     animate(e);
     if (
-      !fighting ||
+      (!e.office && !fighting) ||
       !e.visible ||
       e.rollProgress ||
       e.mode === 'hide' ||
@@ -458,16 +428,15 @@ export function battleTick(g, dt, io) {
 }
 
 export function rpkHit(g, origin, dir, limit) {
-  const { target, hit } = firstDeltaHit(g.enemies, origin, dir, limit);
+  const { target, hit } = firstDeltaHit(combatants(g), origin, dir, limit);
   if (!target) return false;
-  g.deployment.hit = true;
+  if (!target.office) g.deployment.hit = true;
   target.hp = Math.max(0, target.hp - balance.rpk[category(hit.zone)]);
   target.hurt = 1;
   target.seen = 6;
   g.vitals.hit = 0.15;
   if (!target.hp) {
     collapse(target, dir, hit.bone);
-    g.deployment.refill ??= balance.reinforcementDelay;
   }
   return true;
 }

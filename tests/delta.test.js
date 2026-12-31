@@ -63,32 +63,19 @@ test('nearest capsule wins up to the scenery distance', () => {
   assert.equal(trace(zones, [0, 1, 0], [0, 0, 1], 4), null);
 });
 
-test('deployment starts at level reset, clears rail, rolls and patrols without player entry', () => {
-  const g = scene();
-  g.player.z = 24.75;
-  advance(g, 0.5);
-  const first = g.enemies[0];
-  assert.equal(first.hp, 25);
-  assert.ok(first.z > 87.3 && first.y >= 4.22);
-  advance(g, 0.61);
-  assert.ok(first.y > 5.3 && first.z < 86.7);
-  advance(g, 2.32);
-  assert.ok(first.rollProgress > 0 && first.rollProgress < 1);
-  advance(g, 8);
-  assert.equal(g.deployment.phase, 'idle');
-  assert.equal(g.enemies.length, 6);
-  assert.ok(
-    g.enemies.every((e) => e.y === ground && e.z > 58 && e.z < 88 && e.pose.every(Number.isFinite)),
-  );
-  g.player.z = 63;
-  advance(g, 1);
-  assert.equal(g.enemies.length, 6);
-  restartBattle(g);
-  assert.equal(g.enemies.length, 0);
-  assert.equal(g.vitals.health, 100);
-  g.player.z = 24.75;
-  advance(g, 0.52);
-  assert.equal(g.enemies[0].mode, 'drop');
+test('six start patrolling, four guard each dispatcher level by the open balcony', () => {
+  const g=scene();
+  assert.equal(g.deployment.slide,1);
+  assert.equal(g.enemies.length,6);
+  assert.ok(g.enemies.every(e=>e.y===ground && g.arena.free(e) && e.path.length));
+  assert.equal(new Set(g.voices.actors.map(a=>a.rate)).size,14);
+  assert.equal(g.guards.filter(e=>e.y===ground).length,4);
+  assert.equal(g.guards.filter(e=>Math.abs(e.y-4.225)<1e-5).length,4);
+  assert.equal(new Set([...g.enemies,...g.guards].map(e=>e.id)).size,14);
+  const start=g.enemies.map(e=>[e.x,e.z]);
+  g.player.z=24;
+  advance(g,1);
+  assert.ok(g.enemies.every((e,i)=>Math.hypot(e.x-start[i][0],e.z-start[i][1])>0));
 });
 
 test('ambush route has concealed endpoint and connected peek position', () => {
@@ -120,8 +107,10 @@ test('midair ragdoll and released rifle settle on the actual floor', () => {
   g.player.z = 60;
   advance(g, 2.33);
   const e = g.enemies[0];
+  Object.assign(e,{x:0,z:70,y:ground+4,vy:-1,vx:0,vz:0,stride:0,yaw:0,phase:0,rollProgress:0});
+  animate(e);
   collapse(e, [0, 0, 1], 'neck');
-  for (let i = 0; i < 360; i++) simulate(e, g.arena, 1 / 60);
+  for (let i = 0; i < 480 && !e.physics.asleep; i++) simulate(e, g.arena, 1 / 60);
   for (const key of ['skull', 'pelvis', 'gun'])
     assert.ok(e.points[key][1] >= ground && e.points[key][1] < ground + 0.5);
   assert.ok(e.physics.asleep);
@@ -219,7 +208,7 @@ test('a rifle against the wall and a rolling casualty do not launch on short fra
     { z: 70, pitch: 0, rollProgress: 0.55 },
   ]) {
     const e = structuredClone(g.enemies[0]);
-    Object.assign(e, { x: 0, y: ground, yaw: 0, vx: 0, vy: 0, vz: 0, duck: 0.35, ...pose });
+    Object.assign(e, { x: 0, y: ground, yaw: 0, vx: 0, vy: 0, vz: 0, duck: 0.35, stride:0, forward:1, lateral:0, ...pose });
     animate(e);
     const top = e.points.pelvis[1];
     collapse(e, [0, 0.1, -0.995], 'neck');
@@ -334,57 +323,25 @@ function kill(g, id) {
   assert.ok(e.dead);
 }
 
-test('one minute from first casualty replaces only lost slots, even across reconstruction', () => {
-  const g = scene();
-  g.player.z = 24;
-  advance(g, 11);
-  const original = [...g.enemies];
-  original[1].hp = 8;
-  g.vitals.health = 61;
-  kill(g, 4);
-  advance(g, 55);
-  kill(g, 2);
-  g.reconstruction = { time: 0 };
-  advance(g, 5 - 1/60);
-  assert.equal(g.enemies.filter(e => !e.dead).length, 4);
-  assert.ok(g.deployment.slide > .9);
-  battleTick(g, 0, {});
-  assert.equal(g.enemies[2], original[2]);
-  advance(g, 1/60);
-  assert.equal(g.enemies[2].mode, 'drop');
-  assert.equal(g.enemies[2].hp, 25);
-  assert.equal(g.enemies[4], original[4]);
-  g.reconstruction = null;
-  kill(g, 2);
-  advance(g, 2);
-  assert.equal(g.enemies[4].hp, 25);
-  assert.notEqual(g.enemies[4], original[4]);
-  assert.equal(g.enemies[1], original[1]);
-  assert.equal(g.enemies[1].hp, 8);
-  assert.equal(g.deployment.phase, 'attack');
-  assert.equal(g.vitals.health, 61);
-  assert.ok(g.enemies[2].dead);
-  advance(g, 58);
-  assert.equal(g.enemies.filter(e => !e.dead).length, 6);
-  assert.deepEqual(g.enemies.map(e => e.id), [0, 1, 2, 3, 4, 5]);
-  kill(g, 2);
+test('casualties on both teams persist beyond a minute and through reconstruction', () => {
+  const g=scene();
+  g.player.z=24;
+  const guard=g.guards[5];
+  const origin=[...guard.points.skull];
+  origin[1]+=.4;
+  assert.ok(rpkHit(g,origin,[0,-1,0],.5) && guard.dead);
+  assert.ok(!g.deployment.hit);
+  kill(g,4);
+  const fallen=g.enemies[4];
+  advance(g,3);
+  g.reconstruction={time:0};
+  for(let i=0;i<610;i++) battleTick(g,.1,{eyeY:ground+1.8,ray:()=>({t:.01})});
+  g.reconstruction=null;
+  advance(g,.5);
+  assert.equal(g.guards.filter(e=>!e.dead).length,7);
+  assert.equal(g.enemies.filter(e=>!e.dead).length,5);
+  assert.equal(g.guards[5],guard);
+  assert.equal(g.enemies[4],fallen);
   restartBattle(g);
-  assert.equal(g.deployment.refill, null);
-});
-
-test('wiped team redeploys through the booth and can patrol and call an ambush again', () => {
-  const g = scene();
-  g.player.z = 24;
-  advance(g, 12);
-  g.voices.ambushCalled = true;
-  for (let i = 0; i < 6; i++) kill(g, i);
-  advance(g, 60);
-  assert.equal(g.enemies.filter(e => !e.dead).length, 1);
-  assert.equal(g.enemies[0].mode, 'drop');
-  assert.equal(g.deployment.phase, 'idle');
-  assert.equal(g.voices.ambushCalled, false);
-  advance(g, 12);
-  assert.equal(g.enemies.length, 6);
-  assert.ok(g.enemies.every(e => e.hp === 25 && e.patrol && e.y === ground));
-  assert.equal(g.deployment.slide, 0);
+  assert.equal([...g.guards,...g.enemies].filter(e=>!e.dead).length,14);
 });

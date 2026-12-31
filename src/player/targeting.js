@@ -1,3 +1,4 @@
+import { combatants } from '../combat/roster.js';
 import { clamp, diff, norm, rad, step } from '../core/math.js';
 import { firstDeltaHit } from '../combat/damage.js';
 
@@ -30,7 +31,7 @@ export function clearHead(g, eye, target) {
   if (d > 60 || d < .14) return false;
   const dir = norm(offset);
   if (g.shotRay(eye,dir,d).t < d) return false;
-  const first = firstDeltaHit(g.enemies,eye,dir,d);
+  const first = firstDeltaHit(combatants(g),eye,dir,d);
   return first?.target === target && first.hit.zone === 'head';
 }
 
@@ -50,7 +51,7 @@ export function trackHead(g, view, height, dt, sound) {
   }
   if (!lock) {
     let nearest = lockRadius, target;
-    for (const enemy of g.enemies) {
+    for (const enemy of combatants(g)) {
       if (enemy.dead) continue;
       const distance = headDistance(diff(enemy.points.skull,eye),g.yaw,g.pitch+pitchOffset,focal);
       if (distance <= nearest && clearHead(g,eye,enemy)) {

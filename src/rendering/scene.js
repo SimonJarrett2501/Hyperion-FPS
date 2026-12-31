@@ -1,3 +1,5 @@
+import { combatants } from '../combat/roster.js';
+import { preparePlant, signAtlas } from './plant.js';
 import { headWound } from '../player/wounds.js';
 import { suitMarks } from './suit-marks.js';
 import { footingPose } from '../player/footing.js';
@@ -85,7 +87,7 @@ void main(){
 }`,
   `
 flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
-uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs;
+uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs,plantLabels;
 uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -118,6 +120,7 @@ void main(){
    line=mix(line,vec2(.020),smoothstep(.34,.94,footprint));
    color=vec4(base,.87*(line.x+line.y-line.x*line.y));return;
  }
+ if(kind==47){color=vec4(texture(plantLabels,tc).rgb,1.);return;}
  if(kind==44){
    float ink=texture(glyphs,tc,-.45).r;
    if(ink<.5)discard;
@@ -265,6 +268,31 @@ void main(){
    lit=vec3(.86+.28*N.y+.1*abs(N.z));
    spec+=.26*pow(max(0.,dot(refl,normalize(vec3(.76,.53,.38)))),17.);
  }
+ // Unbaked expansion: warm pools beneath each bay, darker beam seats,
+ // cold overhead light and reflected furnace glow above the casting floor.
+ if(p.z>87.5 && st.x<0.){
+   float level=p.y+1.818097;
+   float key=.73+.19*N.y+.115*dot(N,normalize(vec3(.35,.6,-.8)));
+   float pool=.5+.5*cos((p.z-91.)*1.0472);
+   float falloff=.7+.3*smoothstep(0.,.58,abs(level));
+   lit=vec3((key+.18*pool)*falloff);
+   if(p.z>124. && p.z<174.){
+     float run=.5+.5*cos((p.z-130.)*.69813);
+     float bay=.5+.5*cos(p.x*.62832);
+     lit=vec3((key+.27*run*bay)*(.77+.23*smoothstep(0.,4.,min(p.z-124.,174.-p.z))));
+     if(level<.3) {
+       lit*=.66+.34*smoothstep(1.,3.,abs(p.x-33.));
+       // Soft contact shadows below the two parked SG-1s.
+       vec2 delta=vec2(abs(p.x-79.),min(abs(p.z-138.),abs(p.z-145.)));
+       lit*=.42+.58*smoothstep(0.,.95,length(max(delta-vec2(3.6,1.1),0.)));
+     }
+   }
+   if(p.z>219.){
+     float orange=exp(-abs(level+59.2)*.055);
+     float row=.5+.5*cos((p.z-344.)*.20944);
+     lit=vec3(.84,.9,1.)*(key*.79+.19*row)+vec3(1.,.26,.044)*orange;
+   }
+ }
  vec3 col=d*lit+spec*lit*vec3(1.,.89,.77);
  // Dust-softened shadows cast across the roadway by the west pier line.
  if(p.z < -10.7 && abs(p.x)<5.91 && height<.14 && height>-.02){
@@ -293,6 +321,8 @@ void main(){
  if(p.z< -10.69 || kind==19 || (eye.z< -10.6 && p.z> -10.69 && p.z<30.)){
    float dust=1.-exp(-.0123*dist-.011*max(0.,-p.y-4.));
    col=mix(col*vec3(1.094,1.,.93),vec3(.766,.543,.401),dust);
+ }else if(p.z>219.) {
+   col=mix(col,mix(vec3(.55,.235,.086),vec3(.16,.174,.19),smoothstep(-60.,4.,p.y)),1.-exp(-.0058*dist));
  }else col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
  col=max(vec3(0.),(col-.068)*1.074+.046);
  if(p.z< -140.)col=mix(col,valley(V),smoothstep(140.,${fadeEnd.toFixed(1)},-p.z));
@@ -463,10 +493,10 @@ function mapBuffer(vertices) {
   gl.bindVertexArray(null);
   return vao;
 }
-let drawStation, controls, supplies;
+let drawStation, controls, supplies, drawPlant;
 const controlWorld = m => mat4(scene, 'world', m);
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish, delta, rig, switches, kit] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta, rig, switches, kit, foundry] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -478,6 +508,7 @@ async function loadLevel() {
     loadStation(),
     resource('models/airlock.bin'),
     resource('textures/repair-kit.webp', 'image'),
+    resource('maps/foundry.bin'),
   ]);
 
   game.model = m;
@@ -487,17 +518,6 @@ async function loadLevel() {
   // Identify complete triangles of the control-room leaf within its frame.
   // Keep the jamb, dark recess and balcony in the static wall.
   for (let i=0;i<world.length;i+=42) {
-    // The two painted warehouse gates fully cover steel faces just 9 mm
-    // behind them. They tie in depth from the ramp. Collapse only the
-    // hidden triangles, preserving vertex offsets for every other batch.
-    if (world[i+8] === 3 && world[i+5] < -.999 &&
-        Math.abs(world[i+2]-88.007) < .0001 &&
-        Math.abs(world[i+16]-88.007) < .0001 &&
-        Math.abs(world[i+30]-88.007) < .0001 &&
-        Math.max(Math.abs(world[i]-world[i+14]),Math.abs(world[i]-world[i+28])) > 7.59) {
-      world.copyWithin(i+14,i,i+14);
-      continue;
-    }
     let leaf=true;
     for(let j=i;j<i+42;j+=14){
       const x=world[j], y=world[j+1], z=world[j+2];
@@ -505,8 +525,11 @@ async function loadLevel() {
     }
     if(leaf) for(let j=i;j<i+42;j+=14) world[j+8]+=1000;
   }
+  const extra=[];
+  drawPlant=preparePlant(world,map,foundry,mapBuffer,extra,game);
   game.warehouseClearance = warehouseClearance(world,map.batches);
   const surfaces = mapSurfaces(world,map,instances,()=>game.deployment);
+  surfaces.push(...extra);
   supplies = prepareSupplies(texture(kit,0,0,false,true),kitPosition,surfaces);
   kit.close();
   controls = prepareControls(switches, mapBuffer, surfaces, game);
@@ -532,6 +555,7 @@ async function loadLevel() {
     texture(sky),
     texture(finish, 0, 0, false, true),
     texture(controls.glyphs, 1024, 64),
+    texture(signAtlas(),0,0,false,true),
   ];
   finish.close?.();
   sky.close?.();
@@ -648,8 +672,9 @@ function renderFrame(w, h) {
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs'][i]), i);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs', 'plantLabels'][i]), i);
   });
+  drawPlant(gl,pv,eye,controlWorld,drawMap);
   controls.render(pv,controlWorld,false);
   gl.bindVertexArray(mapVAO);
   let glass = false;
@@ -686,7 +711,7 @@ function renderFrame(w, h) {
   controls.render(pv,controlWorld,true);
   // The squad now patrols from level start. Skip the entire group behind
   // the passage gate, then cull individuals outside the camera frustum.
-  const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : game.enemies.filter(e=>{
+  const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : combatants(game).filter(e=>{
     if (e.dead) return true; // the dropped rifle can lie beyond the body
     const [x,y,z]=e.points.pelvis;
     return inView(pv,[x-2,y-2,z-2,x+2,y+2,z+2]);
@@ -696,12 +721,13 @@ function renderFrame(w, h) {
   else if (!layer.hidden) layer.hidden = true;
   for (const e of visibleDelta) {
     const p=e.points;
-    if(p.pelvis[1]>ground+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;
-    const shade=(v,w,d)=>billboard(pv,[v[0],ground+.012,v[2]],[w,0,0],[0,0,d],[.035,.024,.017],3);
+    const floor=e.office && p.pelvis[1]>4.1 ? 4.225 : ground;
+    if(p.pelvis[1]>floor+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;
+    const shade=(v,w,d)=>billboard(pv,[v[0],floor+.012,v[2]],[w,0,0],[0,0,d],[.035,.024,.017],3);
     shade(p.pelvis,.52,.48);
     if(e.dead) shade(p.neck,.4,.4);
     for (const foot of [p.leftFoot,p.rightFoot])
-      if(foot[1]<ground+.26) shade(foot,.235,.24);
+      if(foot[1]<floor+.26) shade(foot,.235,.24);
   }
   if (shot && stage.phase !== 'open') {
     const fade = stage.phase === 'disperse' ? 1 - stage.progress :

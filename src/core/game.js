@@ -3,6 +3,7 @@ import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wa
 import { treatmentTick, symptomTick } from '../player/treatment.js';
 import { station, rampHeight } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
+import { plantFloor } from '../physics/plant.js';
 import { battleTick } from '../combat/battle.js';
 import { stampSuit } from '../physics/suit.js';
 import { playerZones } from '../combat/damage.js';
@@ -52,6 +53,7 @@ function deathArena(yaw, floor) {
   return {
     surface(u,w,feet) {
       const wz = z-s*u-c*w;
+      if (wz>88) return plantFloor(x-c*u+s*w,wz,feet+altitude,.15)-altitude;
       if (wz>=58) return game.arena.surface(x-c*u+s*w,wz,feet+altitude)-altitude;
       if (wz>26.9 && z>26.9) return rampHeight(wz)-altitude;
       return floor-altitude;
@@ -191,6 +193,7 @@ function tick(dt) {
     }
   }
   const landing = verticalTick(dt);
+  if (landing && !game.vitals.health) return die('fall');
   if (landing) loseBalance(landing.kind,false,landing.impact);
   const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
   const goal = stationTarget(distance, false);
@@ -227,7 +230,7 @@ function tick(dt) {
   const fatalShot = worldTick(dt);
   if (!game.vitals.health) return die('shot',fatalShot);
   // Consecutive ticks can differ in length at a render frame boundary.
-  game.lastBody = dt > 0 && (game.deployment.phase === 'attack' || game.air.exposure > survivalLimit - 1)
+  game.lastBody = dt > 0 && (game.deployment.phase === 'attack' || game.officeAlert || game.air.exposure > survivalLimit - 1)
     ? {pose:sampleBody(game.footing?.rag ? poseAt(game.model,game.mode,game.clock) : suitTargets()),time:game.time}
     : null;
   const planted = game.moving && !game.airborne && !live.air &&

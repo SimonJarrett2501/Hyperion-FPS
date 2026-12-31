@@ -59,7 +59,7 @@ export function exposed(air, x, z) {
 }
 
 export function survivalTick(air, x, z, altitude, open, dt, vitals) {
-  if (altitude <= foundationY) return 'fall';
+  if (z < 219 && altitude <= foundationY) return 'fall';
   if (open && exposed(air, x, z)) {
     const before = air.exposure;
     air.exposure += dt;

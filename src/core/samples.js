@@ -40,6 +40,7 @@ export const samples = {
   'door-handle-close': [0.43, 0.14],
   'door-handle-blocked': [0.52, 0.025],
   'door-operated': [0.81, 0],
+  gate: [.7, 0],
   'button-granted': [0.55, 0],
   'button-denied': [0.55, 0],
   'new-u-pack': [4.2, 0.085],

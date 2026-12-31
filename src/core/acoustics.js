@@ -5,6 +5,8 @@ import { samples } from './samples.js';
 
 // Approximate RT60 in seconds for the concrete rooms, from small to large.
 const decay = {
+  'Бытовка': .84, 'Диспетчерская': 1.52, 'Технический коридор': .95,
+  'Ремонтный цех': 3.15, 'Литейный цех': 4.4,
   'Щиток': 0.36,
   'Шлюз': 0.48,
   'Кухня и зона отдыха': 0.67,

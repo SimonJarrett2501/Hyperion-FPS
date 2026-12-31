@@ -1,3 +1,4 @@
+import { combatants } from './roster.js';
 import { onApproach } from './arena.js';
 
 // The four banks match the supplied recording names (unnumbered Death is #1).
@@ -12,11 +13,12 @@ export const lines = {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const random = (a, b) => a + Math.random() * (b - a);
 
-export function newVoices(count) {
+export function newVoices(count, guards=0) {
   return {
-    actors: Array.from({ length: count }, (_, id) => ({
+    actors: Array.from({ length: count+guards }, (_, id) => ({
       // Even spacing keeps every voice distinct and stable across level resets.
-      rate: (100 + 40 * id / Math.max(1, count - 1)) / 100,
+      rate: id<count ? (100 + 40 * id / Math.max(1, count - 1)) / 100 :
+        1 + .4 * (id-count+.5) / guards,
       last: -Infinity,
       due: random(0, 4),
       previous: '',
@@ -34,13 +36,14 @@ export function newVoices(count) {
 // Use simulation seconds for chatter deadlines, and actual playback for overlap.
 export function updateVoices(g, io) {
   const v = g.voices;
-  const phase = g.deployment.phase;
+  const inOffice = g.guards && g.player.z>88 && g.player.z<124;
+  const phase = inOffice ? (g.guards.some(e=>e.visible&&!e.dead) ? 'attack' : 'idle') : g.deployment.phase;
   if (!io.voice || !g.audio || !g.sound) {
-    for (const e of g.enemies) if (e.dead) e.cried = true;
+    for (const e of combatants(g)) if (e.dead) e.cried = true;
     return;
   }
   const now = g.time ?? g.audio.currentTime;
-  const audible = onApproach(g.player);
+  const audible = onApproach(g.player) && g.player.z<124;
   for (const name of ['speech', 'death']) {
     const playing = v[name];
     if (!playing) continue;
@@ -51,7 +54,7 @@ export function updateVoices(g, io) {
       v[name] = null;
     } else playing.follow();
   }
-  for (const e of g.enemies) {
+  for (const e of combatants(g)) {
     if (!e.dead || e.cried) continue;
     e.cried = true;
     if (!audible) continue;
@@ -80,7 +83,7 @@ export function updateVoices(g, io) {
     return;
   }
   if (now < v.next || (phase === 'ambush' && v.ambushCalled)) return;
-  const team = g.enemies.filter((e) => !e.dead && e.mode !== 'drop');
+  const team = (inOffice ? g.guards : g.enemies).filter((e) => !e.dead);
   if (!team.length) return;
   const actor = (e) => v.actors[e.id];
   // Give the least recent speaker priority. Reserve enough time for the

@@ -1,4 +1,4 @@
-import { advanceWounds, abdomenWound, legWound } from './wounds.js';
+import { advanceWounds, abdomenWound, legWound, legsImpaired } from './wounds.js';
 import { balance } from '../combat/balance.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { step, tr } from '../core/math.js';
@@ -111,7 +111,7 @@ export function updateReserve(g,dt) {
   const sprintHeld = g.keys?.ShiftLeft || g.keys?.ShiftRight;
   if (!sprintHeld || !limitedSprint(g) || stamina(g) === 1) g.exhausted = false;
   if (g.airborne || g.footing?.kind === 'fall' || critical(g)) return;
-  if (sprintHeld && limitedSprint(g) && !legWound(g) && g.locomotion === 'run') {
+  if (sprintHeld && limitedSprint(g) && !legsImpaired(g) && g.locomotion === 'run') {
     drainStamina(g, dt / sprintSeconds(g));
     if (!stamina(g)) g.exhausted = true;
   } else if (!g.footing && g.impactFatigue) {

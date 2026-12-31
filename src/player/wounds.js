@@ -35,9 +35,24 @@ export function abdomenWound(game, z = game.vitals?.zones) {
   return z ? severity(Math.max(z['right-abdomen'] || 0, z['left-abdomen'] || 0)) : 0;
 }
 
+const legSegments = ['right-thigh', 'left-thigh', 'right-shin', 'left-shin', 'right-foot', 'left-foot'];
+
 export function legWound(game, z = game.vitals?.zones) {
-  return z ? severity(Math.max(z['right-thigh'] || 0, z['left-thigh'] || 0,
-    z['right-shin'] || 0, z['left-shin'] || 0, z['right-foot'] || 0, z['left-foot'] || 0)) : 0;
+  let worst = 0;
+  if (z) for (const id of legSegments) worst = Math.max(worst, z[id] || 0);
+  return severity(worst);
+}
+
+// Count distinct HUD segments across both legs before smoothing the penalty.
+export function legsImpaired(game) {
+  const zones = game.vitals?.zones;
+  if (!zones) return false;
+  let yellow = 0;
+  for (const id of legSegments) {
+    if (zones[id] >= 3) return true;
+    if (zones[id] === 2 && ++yellow === 2) return true;
+  }
+  return false;
 }
 
 // The right hand holds the grip, the left supports the fore-end.
@@ -46,5 +61,6 @@ export const automaticRecoil = game => 1 + 3 * arm(game, 'right') + .25 * arm(ga
 export const strideScale = game => 1 - .35 * legWound(game, effects(game));
 export function jumpHeightScale(game) {
   const z = effects(game);
-  return (1 - .30 * abdomenWound(game, z)) * (1 - .40 * legWound(game, z));
+  const legs = legsImpaired(game) ? legWound(game, z) : 0;
+  return (1 - .30 * abdomenWound(game, z)) * (1 - .40 * legs);
 }

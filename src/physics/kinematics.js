@@ -1,4 +1,4 @@
-import { jumpHeightScale, legWound, strideScale } from '../player/wounds.js';
+import { jumpHeightScale, legsImpaired, strideScale } from '../player/wounds.js';
 import { critical, stamina, limitedSprint, drainStamina, jumpCost } from '../player/treatment.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { roof, windshield } from './sg1.js';
@@ -10,7 +10,7 @@ export const RECOVERY = 0.32;
 const AIR_TURN = Math.PI / 20; // 9°/s at full lateral input
 export const speeds = { duck: 1.43, aim: 2.06, walk: 2.94, run: 6.25 };
 
-export const canSprint = state => !legWound(state) && !state.treatment && !(state.air?.exposure >= sprintLimit) &&
+export const canSprint = state => !legsImpaired(state) && !state.treatment && !(state.air?.exposure >= sprintLimit) &&
   !critical(state) && (!limitedSprint(state) || (!state.exhausted && stamina(state) > 0));
 
 export function wishDirection({ keys, yaw }) {

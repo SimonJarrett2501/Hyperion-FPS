@@ -11,7 +11,7 @@ export const lowStamina = g => stamina(g) < .5;
 // Only the approach normal counts. Skimming a wall at sprint speed is safe.
 export function wallReaction(g, approach, crouched, aiming, speed) {
   if (crouched || aiming || g.airborne) return;
-  const maximum = canSprint(g) ? speeds.run : speeds.walk * strideScale(g);
+  const maximum = (canSprint(g) ? speeds.run : speeds.walk) * strideScale(g);
   if (speed >= maximum - 1e-6 && approach >= maximum * .8)
     return stamina(g) <= .25 + 1e-8 ? 'fall' : 'stumble';
 }

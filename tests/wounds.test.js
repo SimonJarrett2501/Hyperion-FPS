@@ -69,12 +69,16 @@ test('Abdominal wounds affect sprint reserve and jump height without forbidding 
   }
 });
 
-test('Every leg segment blocks sprint on the first wound and slows all grounded gaits', () => {
+test('Only orange or worse on a single leg segment blocks sprint and lowers jumps', () => {
   for(const side of ['left','right']) for(const part of ['thigh','shin','foot']) {
     const key=side+'-'+part;
     const g=soldier({[key]:1});
-    assert.ok(injuryStamina(g) && !canSprint(g));
-    assert.ok(jump(g)<1);
+    for (const level of [1,2,3,4,5]) {
+      g.vitals.zones[key]=level;
+      assert.ok(injuryStamina(g));
+      assert.equal(canSprint(g),level<3);
+      close(jump(g),level<3 ? 1 : 1-.1*Math.min(level,4));
+    }
     g.vitals.zones[key]=4;
     for(const [mode,top] of [['walk', speeds.walk],['aim', speeds.aim],['duck',speeds.duck]]) {
       steer(g,1,mode==='aim',mode==='duck');
@@ -82,6 +86,30 @@ test('Every leg segment blocks sprint on the first wound and slows all grounded 
       if(mode==='walk') assert.equal(wallReaction(g,-g.player.vz,false,false,-g.player.vz),'stumble');
     }
   }
+});
+
+test('Two yellow leg segments on either side count until one heals', () => {
+  for (const other of ['left-foot','right-thigh']) {
+    const g=soldier({'left-thigh':2,[other]:2});
+    symptomTick(g,3);
+    assert.equal(canSprint(g),false);
+    close(jump(g),.8);
+    g.vitals.zones[other]=1;
+    assert.ok(canSprint(g));
+    close(jump(g),1);
+    steer(g,1,false,false);
+    close(-g.player.vz,speeds.run*.825);
+    assert.equal(wallReaction(g,-g.player.vz,false,false,-g.player.vz),'stumble');
+  }
+});
+
+test('A yellow leg and yellow abdomen permit sprint with the abdominal costs', () => {
+  const g=soldier({'right-foot':2,'left-abdomen':2,'right-hand':2});
+  assert.ok(canSprint(g));
+  close(jump(g),.85);
+  g.locomotion='run';
+  updateReserve(g,1);
+  close(stamina(g),1-1/60);
 });
 
 test('Leg and abdomen penalties combine, but walking with Shift down no longer drains stamina', () => {

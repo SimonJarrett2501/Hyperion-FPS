@@ -5,11 +5,12 @@ import { gunzipSync } from 'node:zlib';
 import { diff,norm,vadd } from '../src/core/math.js';
 import { preparePlant } from '../src/rendering/plant.js';
 import { mapSurfaces,traceSurfaces } from '../src/physics/surfaces.js';
+import { stamp,writeMarks } from '../src/physics/decals.js';
 import { plantFloor,plantRoof } from '../src/physics/plant.js';
 import { integrateHeight,LIFT } from '../src/physics/kinematics.js';
 import { fallDamage,land } from '../src/physics/landing.js';
 import { buttons,controlAt } from '../src/levels/controls.js';
-import { gates,datum,endStop,resetGates,switchGate,advanceGates } from '../src/levels/gates.js';
+import { gates,datum,gateTop,endStop,resetGates,switchGate,advanceGates } from '../src/levels/gates.js';
 import { flights,gallery } from '../src/levels/plant.js';
 import { initialAtmosphere,survivalTick } from '../src/levels/atmosphere.js';
 
@@ -37,10 +38,33 @@ test('both sides target the same shutter, geometry and shots move with the recor
     assert.ok(switchGate(gate,{},k=>sounds.push(k)));
     assert.ok(!switchGate(gate,{},()=>assert.fail()));
   }
-  advanceGates(endStop-.1,{});
+  const marks=[],buff=new Float32Array(1024);
+  stamp(marks,ray([gates[0].x,datum+2.4,86],[0,0,1]));
+  assert.ok(writeMarks(marks,buff)>0);
+  const y=buff[1];
+  advanceGates(2.8,{});
+  writeMarks(marks,buff);
+  near(buff[1],y+gates[0].lift);
+  assert.equal(buff[5],2);
+  assert.ok(buff[1]>gateTop);
+  const leaves=surfaces.filter(o=>o.clipTop===gateTop);
+  assert.equal(leaves.length,8);
+  for(const g of gates) for(const sign of [-1,1]) {
+    const cast=(h,list=surfaces)=>traceSurfaces(list,[g.x,datum+h,g.z-2*sign],[0,0,sign],3);
+    near(g.bounds[4],gateTop);
+    assert.equal(cast(1).object,undefined);
+    assert.equal(cast(3.5).kind,8);
+    assert.equal(cast(4.05).kind,3);
+    assert.equal(cast(4.5,leaves).object,undefined);
+  }
+  advanceGates(endStop-2.8-.1,{});
   assert.ok(gates.every(g=>g.moving&&g.lift<4.04));
   advanceGates(.11,{});
   assert.ok(gates.every(g=>g.open&&!g.moving&&g.lift===4.04));
+  for(const g of gates) {
+    near(g.bounds[1],gateTop);
+    assert.equal(traceSurfaces(leaves,[g.x,datum+6,g.z-2],[0,0,1],3).object,undefined);
+  }
   for(const s of [-1,1]) {
     assert.ok(ray([s*16.62,datum+1.8,86],[0,0,1],400).t>380);
     assert.ok(ray([s*24,datum+3.75,174],[0,0,1],320).t>290);

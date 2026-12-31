@@ -1,4 +1,5 @@
 import { combatants } from '../combat/roster.js';
+import { gateTop } from '../levels/gates.js';
 import { preparePlant, signAtlas } from './plant.js';
 import { headWound } from '../player/wounds.js';
 import { suitMarks } from './suit-marks.js';
@@ -87,7 +88,7 @@ void main(){
 }`,
   `
 flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
-uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs,plantLabels;
+uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs,plantLabels,gateFinish;
 uniform vec3 eye,flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -108,6 +109,8 @@ float dash(float z,float halfLength){
 }
 void main(){
  if(leaf==1 && p.x< -7.531)discard;
+ bool shutter=st.x< -2.5;
+ if(shutter && p.y>=${gateTop.toFixed(7)})discard;
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
  if(kind==12){color=vec4(valley(V),1.);return;}
@@ -149,6 +152,7 @@ void main(){
  vec3 an=abs(N);
  vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
  // Door leaf, glass and handle UVs are baked in their own local frames.
+ if(shutter) u=tc;
  bool moving=st.y< -1.5;
  vec4 tex=moving?vec4(.5):texture(detail,u*.427);
  vec4 slow=moving?vec4(.5):texture(detail,u*.111+vec2(.13,.29));
@@ -224,6 +228,9 @@ void main(){
  }else if(kind==4){
    float q=fract((u.x*(an.y>.72?1.:1.1)+u.y)*2.92);
    d=mix(d,vec3(.115,.126,.128),smoothstep(.49,.51,q));d*=1.+.29*g+.13*small;
+ }else if(shutter && kind==8){
+   d=texture(gateFinish,tc).rgb;
+   shine=.09;
  }else if(kind==8){
    vec2 gateUV=tc;
    if(an.x>.9&&tc.x>.111&&tc.x<.889){
@@ -384,7 +391,7 @@ void main(){
  if(style==2.){
    uv=markUV.xy;
    grate=vec3(markPosition.xz,markUV.z);
-   visible=markUV.z>0.?markPosition.x+7.531:1.;
+   visible=markUV.z>1.5?${gateTop.toFixed(7)}-markPosition.y:markUV.z>0.?markPosition.x+7.531:1.;
    gl_Position=pv*vec4(markPosition,1.);
    return;
  }
@@ -496,7 +503,7 @@ function mapBuffer(vertices) {
 let drawStation, controls, supplies, drawPlant;
 const controlWorld = m => mat4(scene, 'world', m);
 async function loadLevel() {
-  const [m, v, l, txt, logo, sky, finish, delta, rig, switches, kit, foundry] = await Promise.all([
+  const [m, v, l, txt, logo, sky, finish, delta, rig, switches, kit, foundry, gateFinish] = await Promise.all([
     resource('models/Legioner-RPK29.glb.bin').then(decode),
     resource('maps/sg1.mesh.bin'),
     resource('textures/sg1-light.jpg', 'image'),
@@ -509,6 +516,7 @@ async function loadLevel() {
     resource('models/airlock.bin'),
     resource('textures/repair-kit.webp', 'image'),
     resource('maps/foundry.bin'),
+    resource('textures/gate.webp', 'image'),
   ]);
 
   game.model = m;
@@ -556,7 +564,9 @@ async function loadLevel() {
     texture(finish, 0, 0, false, true),
     texture(controls.glyphs, 1024, 64),
     texture(signAtlas(),0,0,false,true),
+    texture(gateFinish,0,0,false,true),
   ];
+  gateFinish.close();
   finish.close?.();
   sky.close?.();
   l.close?.();
@@ -672,7 +682,7 @@ function renderFrame(w, h) {
   texs.forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs', 'plantLabels'][i]), i);
+    gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs', 'plantLabels', 'gateFinish'][i]), i);
   });
   drawPlant(gl,pv,eye,controlWorld,drawMap);
   controls.render(pv,controlWorld,false);

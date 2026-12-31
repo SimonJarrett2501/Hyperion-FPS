@@ -107,6 +107,7 @@ export function traceSurfaces(objects, origin, direction, limit = 60) {
         const i=ids[j], t=triangleDistance(data,i,o,d);
         if (t<=.0001 || t>=hit.t) continue;
         const point=vadd(origin,direction,t);
+        if (object.clipTop!=null && point[1]>=object.clipTop) continue;
         if (object.sliding && point[0]< -7.531) continue;
         const kind=data[i+8]%1000;
         if (kind===16 && gratingHole(point)) continue;

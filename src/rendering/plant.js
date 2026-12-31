@@ -2,7 +2,7 @@ import { I, tr, diff, norm, cross } from '../core/math.js';
 import { makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
 import { blocks, fixtures, flights, signs, trucks, foundryZ } from '../levels/plant.js';
-import { gates, datum } from '../levels/gates.js';
+import { gates, datum, gateTop } from '../levels/gates.js';
 
 const finishes = {
   wall:[0,.59,.55,.49],floor:[1,.57,.53,.47],deck:[2,.39,.395,.39],
@@ -72,6 +72,13 @@ function shutter() {
       for(const y of [1.96,3.78]) cuboid(v,[x-.105,y,.13*k-.025,x+.105,y+.105,.13*k+.025],'iron');
     }
   }
+  // Reserve lm.x = -3 for metal travelling inside a vertical pocket.
+  for(let i=0;i<v.length;i+=14) {
+    v[i+12]=-3;
+    if(v[i+8]===8) continue; // authored logo UV on both faces
+    v[i+6]=v[i+3] ? v[i+2] : v[i];
+    v[i+7]=v[i+4] ? v[i+2] : v[i+1];
+  }
   return new Float32Array(v);
 }
 
@@ -140,18 +147,18 @@ export function preparePlant(world,map,bytes,buffer,objects,game) {
   const truck=clearPortals(world,map.batches[0][3]);
   map.lights.push(...fixtures);
   const parts=[], extra=[];
-  function batch(data,instances,nearZ,farZ,foundry=false) {
+  function batch(data,instances,nearZ,farZ,{foundry=false,clipTop}={}) {
     const vao=buffer(data);
     const ids=[];
     for(let i=0;i<data.length;i+=42) if(data[i+8]!==47) ids.push(i);
     const mesh=makeMesh(data,ids);
-    for(const matrix of instances) extra.push({mesh,matrix});
+    for(const matrix of instances) extra.push({mesh,matrix,clipTop});
     parts.push({vao,instances,nearZ,farZ,foundry,count:data.length/14,
       ranges:instances[0]()===I ? staticRanges(data,0,data.length/14) : null});
   }
   batch(plantMesh(),[()=>I],25,Infinity);
-  batch(foundryMesh(bytes),[()=>I],85,Infinity,true);
-  batch(shutter(),gates.map(g=>()=>g.matrix),20,Infinity);
+  batch(foundryMesh(bytes),[()=>I],85,Infinity,{foundry:true});
+  batch(shutter(),gates.map(g=>()=>g.matrix),20,Infinity,{clipTop:gateTop});
   batch(truck,trucks.map(([x,z])=>{
     const m=tr(x,datum,z);
     m[0]=m[10]=-1; // face the open work area

@@ -38,7 +38,7 @@ export function writeMarks(marks, buffer) {
       for (let k=0;k<3;k++) buffer[count++]=p[k]+radius*(a[k]*x+b[k]*y);
       buffer[count++]=x;
       buffer[count++]=y;
-      buffer[count++]=object.sliding ? 1 : grating ? -1 : 0;
+      buffer[count++]=object.clipTop!=null ? 2 : object.sliding ? 1 : grating ? -1 : 0;
     }
   }
   return count;

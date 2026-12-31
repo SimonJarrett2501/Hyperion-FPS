@@ -2,17 +2,18 @@ import { rampHeight } from './layout.js';
 import { step, tr } from '../core/math.js';
 
 export const datum = rampHeight(88);
+export const gateTop = datum + 4;
 export const endStop = 5.81; // second impact in Gate.mp3, from the start of the clip
-export const gates = [88.11,124,174,219.5].flatMap(z=>[-1,1].map(sign=>{
+export const gates = [88.25,124,174,219.5].flatMap(z=>[-1,1].map(sign=>{
   const x = sign * (z < 174 ? 16.62 : 16.8);
-  return {x,z,sign,post:x-sign*3.53,half:z===219.5 ? .54 : .31,center:[x,datum+2,z],bounds:[x-3.8,datum,z-.12,x+3.8,datum+4,z+.12]};
+  return {x,z,sign,post:x-sign*3.53,half:z===88.25 ? .45 : z===219.5 ? .54 : .31,center:[x,datum+2,z],bounds:[x-3.8,datum,z-.12,x+3.8,gateTop,z+.12]};
 }));
 
 function pose(g, q) {
   g.lift = 4.04*q;
-  g.bounds[1] = datum + g.lift;
-  g.bounds[4] = g.bounds[1]+4;
-  g.matrix = tr(g.x,g.bounds[1],g.z);
+  // The leaf continues into its pocket. Only the exposed section is solid.
+  g.bounds[1] = Math.min(gateTop, datum + g.lift);
+  g.matrix = tr(g.x,datum + g.lift,g.z);
 }
 export function resetGates() {
   for (const gate of gates) {

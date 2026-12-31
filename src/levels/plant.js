@@ -64,7 +64,9 @@ function road(x,z0,z1) {
   box(x,4.25,c,8,.27,d);
   for(const s of [-1,1]) {
     box(x+s*3.56,.008,c,.09,.006,d,'yellow',false);
-    box(x+s*3.77,3.69,c,.16,.16,d,'rust',false);
+    // Terminate the conduit inside the jamb, clear of the moving steel.
+    const inset=z0===88 ? .64 : 0;
+    box(x+s*3.77,3.69,c+inset/2,.16,.16,d-inset,'rust',false);
   }
   for(let z=z0+3;z<z1-1;z+=6) {
     lamp(x,4.25,z);
@@ -258,13 +260,16 @@ for(const z of [274,344,414]) box(0,-.508,z,25.6,.508,2,'deck');
 // Cast-in recessed gate posts. Each post holds a switch on both faces.
 for(const g of gates) {
   const {post:x,half}=g;
-  box(x,0,g.z,.53,4.17,2*half,'iron');
+  box(x,0,g.z,.53,4,2*half,'iron');
+  box(g.x+g.sign*3.735,0,g.z,.17,4,2*half-.016,'iron');
   for(const k of [-1,1]) {
     box(x,1.9,g.z+k*(half+.012),.49,1.98,.02,'hazard',false);
+    if(g.z===88.25 && k<0) continue; // original warehouse lights
     box(g.x,4.13,g.z+k*(half+.014),5.5,.07,.022,'lamp',false);
   }
-  // The shaft above the opening is boxed in on each side.
-  if(g.z!==88.11) box(g.x,4.1,g.z,7.6,.33,2*half,'iron');
+  // The warehouse model already includes the front section of this lintel.
+  if(g.z===88.25) box(g.x,4,88.556,7.6,.33,.288,'iron');
+  else box(g.x,4,g.z,7.6,.33,2*half,'iron');
 }
 for(const s of [-1,1]) {
   box(16.62*s,-.32,123.875,8,.32,.25,'floor');

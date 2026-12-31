@@ -11,14 +11,13 @@ import {
   invQ,
   axis,
   mixv,
-  vadd,
   mixq,
   clamp,
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
 import { balancePose, ragdollPose, supportPack } from './balance-pose.js';
-import { fallSeconds, footingPose } from './footing.js';
+import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
 import { impairment } from './treatment.js';
 import { advanceGait, restingGait, turnPelvis } from './stride.js';
@@ -282,70 +281,12 @@ function compose(m, k, t, s) {
   return n;
 }
 
-// The motors guide a dying suit towards the floor. The joints, including
-// the one struck by the round, keep their own velocities until disassembly.
-function collapsePose(model, nodes, t, carry, rig, rest) {
-  const {side,arm,leg,head,abdomen,down} = rig.fatal;
-  const relax = down ? 1 : step(.02,.65,t);
-  const bend = step(0,.22,t) * (1-step(.23,.58,t));
-  const delay = abdomen ? .24 : arm ? .14 : head ? 0 : .06;
-  const progress = down ? 1 : step(delay,.81,t);
-  const turn = (name, i, degrees) => {
-    const bone = nodes[model.ix[name]];
-    bone.rotation = qmul(axis(i, degrees), bone.rotation || iq);
-  };
-  for (const i of model.g.skins[0].joints) {
-    if (i !== model.ix.Sensor && i !== model.ix.Respirator) blend(nodes[i],rest[i],relax);
-  }
-  if (!carry && !rig.front) {
-    const rifle = nodes[model.ix['RPK-29']];
-    rifle.rotation = mixq(rifle.rotation,qmul(axis(2,-14),axis(1,90)),relax);
-    rifle.translation = mixv(rifle.translation,[-.26,-.22,.47],relax);
-  }
-  balancePose(model,nodes,{kind:'fall',fatal:true,front:rig.front,side,turn:0,time:fallSeconds*progress},carry,rest);
-  if (down) return;
-  if (leg) {
-    const suffix = side > 0 ? '.L' : '.R';
-    turn('Thigh'+suffix,0,-32*bend);
-    turn('Shin'+suffix,0,57*bend);
-  }
-  if (abdomen) {
-    nodes[model.ix.Pelvis].translation = vadd(nodes[model.ix.Pelvis].translation,[0,-.18,-.14],bend);
-    turn('Spine',0,46*bend);
-    turn('Head',0,18*bend);
-  }
-  if (head) {
-    turn('Head',0,-21*bend);
-    turn('Spine',0,-14*bend);
-    nodes[model.ix.Pelvis].translation = vadd(nodes[model.ix.Pelvis].translation,[0,0,-.19],step(0,.51,t));
-  }
-  if (!rig.front) {
-    turn('Head',1,side*26*relax);
-    if (!carry) {
-      turn('UpperArm.L',2,36*relax);
-      turn('UpperArm.R',2,-24*relax);
-    }
-  }
-}
-
 function poseAt(model, state, t, fall, targetsOnly = false) {
   let { g, ib, acts } = model,
     nodes;
-  const death = fall != null ? game.reconstruction : null;
+  if (fall != null && game.reconstruction?.rag) return game.reconstruction.rag.avatar;
   let rest;
-  if (death) {
-    nodes = death.start.map(n => ({...n}));
-    rest = clipPose(model,'Idle',0);
-    collapsePose(model,nodes,fall,state === 'Carry',death.rag,rest);
-    // A fatal hit during an existing fall must not apply the prone or
-    // supine rotation twice. Ease from the captured pose to the resting rig.
-    if (death.rag.fatal.down) {
-      const start = 1-step(0,.46,fall);
-      for (const i of g.skins[0].joints) blend(nodes[i],death.start[i],start);
-      const gun = model.ix['RPK-29'];
-      if (state !== 'Carry') blend(nodes[gun],death.start[gun],start);
-    }
-  } else if (state === 'Cycle') {
+  if (state === 'Cycle') {
     let [k, u] = segment(t),
       s = demoPose(t);
     for (let fire of [3.8, 5.16, 5.64, 11.82])
@@ -353,7 +294,7 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
     nodes = compose(model, k, u, s);
     if (t >= 10.2) nodes[model.ix.Spent] = clipPose(model, 'RPK_Reload', 3.2)[model.ix.Spent];
   } else nodes = compose(model, state, t, live);
-  if (!death && game.third && state !== 'Cycle') {
+  if (game.third && state !== 'Cycle') {
     const spine = nodes[model.ix.Spine];
     spine.rotation = qmul(
       axis(0, (-clamp(game.pitch, -0.82, 0.75) * 0.87 * (1 - (game.footing ? footingPose(game.footing).weight : 0))) / rad),
@@ -384,13 +325,13 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
   let world = globals(model, nodes);
   const center = n => world[model.ix[n]].subarray(12,15);
   if (targetsOnly) return {center};
-  const rig = death?.rag ?? game.footing?.rag;
-  if (rig && state !== 'Cycle' && (death || !game.reconstruction)) {
+  const rig = game.footing?.rag;
+  if (rig && state !== 'Cycle' && !game.reconstruction) {
     ragdollPose(model,nodes,center,rig,state === 'Carry');
     world = globals(model,nodes);
   }
   // Resolve the rigid mount after the ragdoll has moved the torso.
-  const onBack = death ? !rig.front : game.footing?.kind === 'fall' && !game.footing.front;
+  const onBack = game.footing?.kind === 'fall' && !game.footing.front;
   if (rest && state === 'Carry' && onBack && supportPack(model, nodes, center, rest)) {
     world = globals(model, nodes);
   }
@@ -398,7 +339,7 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
   g.skins[0].joints.forEach((n, i) =>
     pose.set(mul(world[n], ib.subarray(i * 16, i * 16 + 16)), 16 * i),
   );
-  return { pose, world, center, nodes };
+  return { pose, world, center };
 }
 const seq = [
   [0, 'Carry'],

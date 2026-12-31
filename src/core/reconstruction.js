@@ -4,7 +4,7 @@ import { defaults } from '../station/motion.js';
 
 // Simulation seconds, measured from the cut to the transfer tunnel. Negative
 // times belong to the overhead shot. A fall starts at exactly zero.
-export const collapse = 1.1;
+export const collapse = 2.4;
 export const dissolve = 1;
 export const transit = 2.2;
 export const build = 3;

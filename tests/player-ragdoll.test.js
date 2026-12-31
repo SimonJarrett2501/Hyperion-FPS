@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beginFall, advanceFall, fatalFall, sampleJoints } from '../src/player/ragdoll.js';
+import { beginFall, advanceFall, sampleJoints } from '../src/player/ragdoll.js';
 import { advanceFooting, footingPose, fallSeconds } from '../src/player/footing.js';
+import { impulse, sampleBody, startDeath } from '../src/player/death.js';
+import { simulatePhysics } from '../src/combat/ragdoll.js';
 import { diff } from '../src/core/math.js';
 
 const pose = {Pelvis:[0,1,0], Neck:[0,1.61,0], Head:[0,1.68,0]};
@@ -79,47 +81,46 @@ test('a paused fall is stable and hands off at the exact lying pose for five sec
   }
 });
 
-const still = {x:0,z:0,vx:0,vz:0};
-const struck = (zone,x=0,y=1,dir=[0,0,1]) =>
-  fatalFall(av,still,0,{zone,point:[x,y,0],dir});
+function struck(zone, bone, x, direction = -1) {
+  const p = sampleBody(av);
+  const v = Object.fromEntries(Object.keys(p).map(k=>[k,[0,0,0]]));
+  impulse(p,v,{zone,bone,point:[x,1.42,-.16*direction],dir:[0,0,direction]});
+  return v;
+}
 
-test('Lethal shots buckle the struck leg and twist opposite arms in opposite directions',()=>{
-  for (const part of ['thigh','shin','foot']) {
-    const r = struck('left-'+part,-.11,.5);
-    assert.ok(r.front && r.joints['Shin.L'].v[1]<0 && r.joints.Neck.v[2]>0);
-    assert.equal(r.joints['Shin.R'].v[1],0);
+test('Front and rear shots impart opposite momentum in the suit frame',()=>{
+  for(const part of ['chest','abdomen','head']) {
+    const zone=part==='head'?part:'left-'+part;
+    assert.ok(struck(zone,part,.12,1).neck[2]>0);
+    assert.ok(struck(zone,part,.12).neck[2]<0);
   }
-  for (const part of ['upper-arm','hand']) {
-    const left = struck('left-'+part,-.25), right = struck('right-'+part,.25);
-    assert.ok(left.front && right.front && left.fatal.turn<0);
-    assert.equal(left.fatal.turn,-right.fatal.turn);
-    assert.equal(struck('left-'+part,-.25,1,[0,0,-1]).fatal.turn,right.fatal.turn);
-  }
+  const belly=struck('left-abdomen','abdomen',.1);
+  assert.ok(belly.pelvis[2]<belly.skull[2]);
 });
 
-test('Head impacts throw the neck back, abdominal hits fold the torso, hypoxia has no shot',()=>{
-  for (const zone of ['face','head']) {
-    const r = struck(zone);
-    assert.ok(!r.front && r.joints.Head.v[2]<0 && r.joints.Neck.v[2]<0);
-  }
-  const belly = struck('right-abdomen',.1,1.05);
-  assert.ok(!belly.front && belly.joints.Pelvis.v[2]<0 && belly.joints.Neck.v[2]>0);
-  const air = fatalFall(av,still,0);
-  assert.ok(air.points.every(j=>Math.hypot(...j.v)===0));
-  assert.equal(fatalFall(av,still,0,{zone:'head',point:[0,.3,0],dir:[0,0,1]},{front:true}).front,true);
+test('Arm strikes impart opposite torques and leg hits buckle the struck side',()=>{
+  const left=struck('left-upper-arm','upper-arm',.28);
+  const right=struck('right-hand','hand',-.28);
+  assert.ok(left.leftShoulder[2]<left.rightShoulder[2]);
+  assert.ok(right.leftShoulder[2]>right.rightShoulder[2]);
+  const leg=struck('right-shin','shin',-.14);
+  assert.ok(leg.rightKnee[1]<0 && leg.leftKnee[1]===0 && leg.neck[2]>0);
 });
 
-test('Impact tracks the shot in suit space and the dying rig keeps simulating past the normal handoff',()=>{
-  const local = struck('left-upper-arm',-.22,1.55);
-  const rotated = fatalFall(av,{...still,x:5,z:2},Math.PI/2,{
-    zone:'left-upper-arm',point:[5,3.55,1.78],dir:[-1,0,0],
-  },null,2);
-  for (const j of local.points)
-    assert.ok(Math.hypot(...diff(j.v,rotated.joints[j.name].v))<1e-7);
-  for (let i=1;i<=66;i++) advanceFall(local,i/60,av);
-  assert.ok(Math.abs(local.elapsed-1.1)<1e-7);
-  assert.ok(local.points.every(j=>j.p.every(Number.isFinite) && j.p[1]>=j.floor));
-  const snapshot = structuredClone(local);
-  advanceFall(local,1.1,av);
-  assert.deepEqual(local,snapshot);
+test('Passive solver inherits stride immediately and falls without motor targets',()=>{
+  const actor={...av,world:[],pose:[],center:k=>k==='Muzzle'?[-.25,.6,-.37]:av.center(k)};
+  const game={player:{x:0,z:0,vx:2,vz:0},altitude:0,model:{},mode:'Carry'};
+  const previous={pose:sampleBody(av),dt:1/60};
+  previous.pose.leftFoot[2]-=.02;
+  const r=startDeath(game,actor,{zone:'left-chest',bone:'chest',point:[-.1,1.4,.12],dir:[0,0,-1]},0,previous);
+  const arena={surface:()=>0,contact:()=>{}};
+  assert.ok(r.physics.velocity.leftFoot[2]>1 && r.physics.velocity.pelvis[0]<0);
+  const before=structuredClone(r.points);
+  simulatePhysics(r,arena,0);
+  assert.deepEqual(r.points,before);
+  simulatePhysics(r,arena,1/60);
+  assert.ok(r.points.neck[2]>before.neck[2]);
+  simulatePhysics(r,arena,2.4);
+  assert.ok(r.points.skull[1]<.6 && r.points.skull[2]>r.points.pelvis[2]);
+  assert.ok(Object.values(r.points).every(v=>v.every(Number.isFinite)&&v[1]>=0));
 });

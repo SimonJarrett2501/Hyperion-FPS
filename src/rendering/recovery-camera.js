@@ -12,7 +12,7 @@ function view(game, aspect, eye, focus, body, fov) {
 }
 
 export function recoveryCamera(game, stage, aspect = 16 / 9) {
-  const { time, site, rag, startTurn } = game.reconstruction;
+  const { time, rag, startTurn } = game.reconstruction;
   const { x, z } = game.player;
   if (time >= transit) {
     // Dolly along the inside wall, keeping the lens bank clear of the pack.
@@ -22,16 +22,12 @@ export function recoveryCamera(game, stage, aspect = 16 / 9) {
   }
 
   const t = stage.phase === 'collapse' ? stage.progress : 1;
-  // The rig already pitches the skeleton into the fall. Rotate its frame
-  // only around the vertical axis, keeping the overhead view steady.
-  const yaw = game.yaw + startTurn + (site.turn-startTurn)*step(0,rag.fatal.arm ? .48 : .72,t);
+  const yaw = game.yaw + startTurn;
   const drop = step(0,.9,t);
-  const floor = game.altitude + (site.y - game.altitude) * step(0,.86,t*t);
-  const body = mul(tr(x,floor,z),rot(1,Math.PI-yaw));
-  const focus = trans(body,rag.joints.Pelvis.p);
+  const body = mul(tr(x,game.altitude,z),rot(1,Math.PI-yaw));
+  const focus = trans(body,rag.points.pelvis);
   const above = ray(focus, [0, 1, 0]).t;
-  const axis = game.yaw + startTurn;
-  const forward = [Math.sin(axis), 0, -Math.cos(axis)];
+  const forward = [Math.sin(yaw), 0, -Math.cos(yaw)];
   const clearance = ray(focus, forward).t;
   const eye = vadd(focus, forward, Math.max(.02, Math.min(clearance - .15, .69 - .49 * drop)));
   eye[1] += Math.min(above - .25, 3.26 - .35 * drop);

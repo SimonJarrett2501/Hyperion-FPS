@@ -1,17 +1,18 @@
-import { advanceFall, beginFall, fatalFall, sampleJoints } from '../player/ragdoll.js';
+import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
 import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
 import { treatmentTick, symptomTick } from '../player/treatment.js';
-import { station } from '../levels/layout.js';
+import { station, rampHeight } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { battleTick } from '../combat/battle.js';
 import { stampSuit } from '../physics/suit.js';
 import { playerZones } from '../combat/damage.js';
 import { canTrack, trackHead } from '../player/targeting.js';
 import { sightView, setZoom, sampleZoom, resetZoom } from '../player/optics.js';
-import { reconstruction, collapse, dissolve, finish, transit, deployEnd, build } from './reconstruction.js';
+import { reconstruction, dissolve, finish, transit, deployEnd, build } from './reconstruction.js';
 import { resetLevel, returnToStation } from './reset.js';
-import { survivalTick } from '../levels/atmosphere.js';
+import { survivalLimit, survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
+import { advanceDeath, sampleBody, startDeath } from '../player/death.js';
 import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { stasis } from './stasis.js';
@@ -37,18 +38,48 @@ function beginTransfer() {
   noise('new-u-tunnel');
 }
 
+// Keep the solver in the original suit frame. Sample nearby solid walls
+// once, so repeated contact projections never raycast the level per joint.
+function deathArena(yaw, floor) {
+  const {x,z} = game.player;
+  const origin = [x,floor+.4,z];
+  const walls = Array.from({length:96},(_,i)=>{
+    const a = yaw + i*Math.PI/48;
+    return ray(origin,[Math.sin(a),0,-Math.cos(a)]).t;
+  });
+  const altitude = game.altitude;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return {
+    surface(u,w,feet) {
+      const wz = z-s*u-c*w;
+      if (wz>=58) return game.arena.surface(x-c*u+s*w,wz,feet+altitude)-altitude;
+      if (wz>26.9 && z>26.9) return rampHeight(wz)-altitude;
+      return floor-altitude;
+    },
+    contact(pt,r) {
+      const i = Math.round(-Math.atan2(pt.x,pt.z)*48/Math.PI);
+      const limit = Math.max(.02,walls[(i+96)%96]-r);
+      const d = Math.hypot(pt.x,pt.z);
+      if (d>limit) { pt.x*=limit/d; pt.z*=limit/d; }
+    },
+  };
+}
+
 function die(cause, shot) {
   const r = reconstruction(cause);
   if (cause !== 'fall') {
     // Capture the live pose before releasing the weapon or cancelling a fall.
     const av = shot?.avatar ?? poseAt(game.model, game.mode, game.clock);
     const motion = game.footing && footingPose(game.footing);
-    const down = motion?.weight > .5 && av.center('Pelvis')[1] < .64 ? game.footing : null;
-    r.start = av.nodes;
     r.startTurn = motion?.turn ?? 0;
-    r.rag = fatalFall(av,game.player,game.yaw+r.startTurn,shot,down,game.altitude);
-    r.site = collapseSite(r.rag.front,r.startTurn + r.rag.fatal.turn);
+    const yaw = game.yaw + r.startTurn;
+    r.site = collapseSite();
+    r.arena = deathArena(yaw,r.site.y);
+    const previous = game.lastBody;
+    const dt = previous && game.time - previous.time;
+    r.rag = startDeath(game,av,shot,yaw,dt > 0 ? {pose:previous.pose,dt} : null);
   }
+  game.lastBody = null;
   game.keys = {};
   game.repairTime = null;
   game.receipt = null;
@@ -70,9 +101,7 @@ function reconstructTick(dt) {
   const before = r.time;
   r.time += dt;
   if (before < -dissolve) {
-    const elapsed = Math.min(collapse, r.time + collapse + dissolve);
-    const targets = poseAt(game.model,game.mode,game.clock,elapsed/collapse,true);
-    advanceFall(r.rag,elapsed,targets);
+    advanceDeath(r.rag,game.model,r.arena,Math.min(dt,-dissolve-before));
   }
   if (before < 0 && r.time >= 0) beginTransfer();
   if (r.time >= 0) {
@@ -197,6 +226,10 @@ function tick(dt) {
   advance(dt);
   const fatalShot = worldTick(dt);
   if (!game.vitals.health) return die('shot',fatalShot);
+  // Consecutive ticks can differ in length at a render frame boundary.
+  game.lastBody = dt > 0 && (game.deployment.phase === 'attack' || game.air.exposure > survivalLimit - 1)
+    ? {pose:sampleBody(game.footing?.rag ? poseAt(game.model,game.mode,game.clock) : suitTargets()),time:game.time}
+    : null;
   const planted = game.moving && !game.airborne && !live.air &&
     Math.floor(phase * 2) !== Math.floor(live.phase * 2);
   if (planted) contact();

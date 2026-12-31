@@ -10,7 +10,7 @@ const step = 1 / 120;
 const rifle = ['gun', 'tip', 'sight', 'stock'];
 const core = ['pelvis', 'neck', 'leftHip', 'rightHip', 'leftShoulder', 'rightShoulder'];
 
-function island(points, keys, weapon) {
+export function island(points, keys, weapon, mounts = []) {
   const links = [],
     unfold = [];
   const length = (a, b) => Math.hypot(...diff(points[a], points[b]));
@@ -18,7 +18,7 @@ function island(points, keys, weapon) {
     const d = length(a, b);
     links.push([a, b, Math.max(0, d - lo), d + hi]);
   }
-  const rigid = weapon ? rifle : core;
+  const rigid = weapon ? rifle : core.concat(mounts);
   rigid.forEach((a, i) => rigid.slice(i + 1).forEach((b) => brace(a, b)));
   if (!weapon) {
     brace('neck', 'skull');
@@ -120,10 +120,11 @@ function solve(e, arena, part) {
     }
     for (const key of keys) {
       const v = p[key],
-        r = radius(key);
+        r = e.radii?.[key] ?? radius(key);
       const pt = { x: v[0], z: v[2] };
       const floor = arena.surface(pt.x, pt.z, v[1] - r);
-      if (floor === ground) arena.confine(pt, r);
+      if (arena.contact) arena.contact(pt,r,v[1]);
+      else if (floor === ground) arena.confine(pt, r);
       v[0] = pt.x;
       v[2] = pt.z;
       if (v[1] <= floor + r) {
@@ -195,7 +196,7 @@ function solve(e, arena, part) {
   }
 }
 
-export function simulate(e, arena, dt) {
+export function simulatePhysics(e, arena, dt) {
   const state = e.physics;
   if (state.asleep || dt <= 0) return;
   state.remainder += dt;
@@ -206,5 +207,9 @@ export function simulate(e, arena, dt) {
     for (const part of state.islands) if (!part.asleep) solve(e, arena, part);
     state.asleep = state.islands.every((part) => part.asleep);
   }
+}
+
+export function simulate(e, arena, dt) {
+  simulatePhysics(e,arena,dt);
   dress(e);
 }

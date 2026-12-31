@@ -328,6 +328,6 @@ for(const s of [-1,1]) {
 // The imported mesh supplies the side walls and casting floor. Close the far end here.
 box(0,pit-1,344,100,1,250,null);
 box(0,28.765,344,100,1,250,null);
-box(0,pit,468.5,100,89,1,'wall');
+box(0,pit,468.5,100,89,1,'foundryWall');
 for(const s of [-1,1]) box(s*49.5,pit,344,1,89,250,null);
 for(const g of gates) solids.push(g.bounds);

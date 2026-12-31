@@ -6,6 +6,7 @@ import { blocks, fixtures, flights, signs, trucks, foundryZ, endShutters } from 
 import { gates, datum, gateTop } from '../levels/gates.js';
 
 const finishes = {
+  foundryWall:[0,.44,.41,.39],
   wall:[0,.59,.55,.49],floor:[1,.57,.53,.47],deck:[2,.39,.395,.39],
   iron:[3,.22,.23,.24],dark:[3,.1,.115,.124],steel:[10,.45,.46,.46],
   yellow:[3,.9,.59,.115],rust:[3,.55,.21,.085],hazard:[4,.97,.66,.13],
@@ -121,7 +122,7 @@ export function clearPortals(world,count) {
 }
 
 const palette = [
-  [0,.44,.41,.39],[2,.28,.29,.29],[10,.56,.55,.52],[3,.87,.59,.15],
+  finishes.foundryWall,[2,.28,.29,.29],[10,.56,.55,.52],[3,.87,.59,.15],
   [10,.72,.71,.66],[3,.32,.33,.34],[10,.61,.46,.21],[3,.17,.15,.13],
   [3,.225,.24,.25],[3,.27,.25,.24],[10,.53,.27,.155],[5,1,.32,.035],
   [10,.27,.265,.26],[10,.15,.14,.14],[5,1,.81,.27]

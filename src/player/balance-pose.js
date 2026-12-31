@@ -55,7 +55,7 @@ function rifleWrist(bone) {
     local(bone('Forearm.R'))),bone('Hand.R').translation);
 }
 
-function faceDown(bone,idle,p,carry) {
+function faceDown(bone,idle,p,carry,fatal) {
   const {weight,tip,hit,hip,tilt,flat,press,kneel,plant,stand,side} = p;
   const hips = bone('Pelvis');
   const advance = .9*tip - .52*kneel - .38*stand;
@@ -101,7 +101,8 @@ function faceDown(bone,idle,p,carry) {
     const grip = diff(gun.translation,trans(toPack,diff(start,pack.translation),0));
     const flatGrip = trans(local({rotation:invQ(parent)}),[-.045,.035,.03],0);
     gun.translation = vadd(trans(toPack,diff(wrist(),pack.translation),0),mixv(grip,flatGrip,brace));
-    gun.rotation = mixq(gun.rotation,qmul(invQ(parent),axis(2,76)),brace);
+    const flat = fatal ? qmul(axis(1,-39),axis(2,76)) : axis(2,76);
+    gun.rotation = mixq(gun.rotation,qmul(invQ(parent),flat),brace);
   }
 }
 
@@ -133,7 +134,7 @@ export function balancePose(model,nodes,f,carry,rest) {
     return;
   }
 
-  if (f.front) return faceDown(bone,idle,p,carry);
+  if (f.front) return faceDown(bone,idle,p,carry,f.fatal);
   const {weight,sink,recline,tuck,push,hit,brace,side} = p;
   const hip = 1.025 - .71*sink - .025*hit - .09*brace;
   const back = (.84*sink - .47*tuck + .11*brace) + (f.wall ? .26*weight : 0);
@@ -187,7 +188,7 @@ export function supportPack(model, nodes, center, rest) {
 // bone lengths and axial twist, including the boot and hand orientations.
 export function ragdollPose(model,nodes,center,r,carry) {
   const bone = name => nodes[model.ix[name]];
-  const weight = 1-step(.48,.84,r.elapsed);
+  const weight = r.fatal ? 1 : 1-step(.48,.84,r.elapsed);
   const pos = name => r.joints[name].p;
   function swing(a,b) {
     const u = norm(diff(center(b),center(a))), v = norm(diff(pos(b),pos(a)));
@@ -210,12 +211,13 @@ export function ragdollPose(model,nodes,center,r,carry) {
     bone(b).rotation = qmul(invQ(u),l);
     bone(c).rotation = qmul(invQ(l),qmul(lower,bone(c).rotation));
   }
-  const start = !carry && rifleWrist(bone);
+  // A loose rifle settles on the chest when the hands drop to either side.
+  const start = !carry && (!r.fatal || r.front) && rifleWrist(bone);
   for (const s of ['.L','.R']) {
     bend('Thigh'+s,'Shin'+s,'Foot'+s,hipQ,iq);
     bend('UpperArm'+s,'Forearm'+s,'Hand'+s,qmul(chestQ,bone('Clavicle'+s).rotation),torso);
   }
-  if (!carry) {
+  if (start) {
     const gun = bone('RPK-29'), pack = bone('Pack');
     const offset = trans(local({rotation:invQ(pack.rotation)}),diff(rifleWrist(bone),start),0);
     gun.translation = vadd(gun.translation,offset);

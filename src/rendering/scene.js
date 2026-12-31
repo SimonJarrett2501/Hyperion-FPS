@@ -637,7 +637,7 @@ function renderFrame(w, h) {
   u3(scene, 'flash', hot);
   u1(scene, 'power', fx);
   u1(scene,'slideDoor',game.deployment.slide);
-  const shadow = down ? trans(body,av.center("Pelvis")) : falling != null ? trans(body, [0, 1, 0]) : [game.player.x, 0, game.player.z];
+  const shadow = down || falling != null ? trans(body,av.center("Pelvis")) : [game.player.x, 0, game.player.z];
   shadow[1] = stage?.phase === 'open' ? -100 : falling != null ? game.reconstruction.site.y : game.altitude;
   u3(scene, 'player', shadow);
   u1(

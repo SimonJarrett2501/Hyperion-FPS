@@ -1,4 +1,4 @@
-import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
+import { advanceFall, beginFall, fatalFall, sampleJoints } from '../player/ragdoll.js';
 import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
 import { treatmentTick, symptomTick } from '../player/treatment.js';
 import { station } from '../levels/layout.js';
@@ -8,7 +8,7 @@ import { stampSuit } from '../physics/suit.js';
 import { playerZones } from '../combat/damage.js';
 import { canTrack, trackHead } from '../player/targeting.js';
 import { sightView, setZoom, sampleZoom, resetZoom } from '../player/optics.js';
-import { reconstruction, finish, transit, deployEnd, build } from './reconstruction.js';
+import { reconstruction, collapse, dissolve, finish, transit, deployEnd, build } from './reconstruction.js';
 import { resetLevel, returnToStation } from './reset.js';
 import { survivalTick } from '../levels/atmosphere.js';
 import { map } from '../levels/sg1.js';
@@ -37,7 +37,18 @@ function beginTransfer() {
   noise('new-u-tunnel');
 }
 
-function die(cause) {
+function die(cause, shot) {
+  const r = reconstruction(cause);
+  if (cause !== 'fall') {
+    // Capture the live pose before releasing the weapon or cancelling a fall.
+    const av = shot?.avatar ?? poseAt(game.model, game.mode, game.clock);
+    const motion = game.footing && footingPose(game.footing);
+    const down = motion?.weight > .5 && av.center('Pelvis')[1] < .64 ? game.footing : null;
+    r.start = av.nodes;
+    r.startTurn = motion?.turn ?? 0;
+    r.rag = fatalFall(av,game.player,game.yaw+r.startTurn,shot,down,game.altitude);
+    r.site = collapseSite(r.rag.front,r.startTurn + r.rag.fatal.turn);
+  }
   game.keys = {};
   game.repairTime = null;
   game.receipt = null;
@@ -50,15 +61,19 @@ function die(cause) {
   release();
   stopEffects('zoom-in');
   stopEffects('zoom-out');
-  const r = game.reconstruction = reconstruction(cause);
+  game.reconstruction = r;
   if (cause === 'fall') beginTransfer();
-  else r.site = collapseSite();
 }
 
 function reconstructTick(dt) {
   const r = game.reconstruction;
   const before = r.time;
   r.time += dt;
+  if (before < -dissolve) {
+    const elapsed = Math.min(collapse, r.time + collapse + dissolve);
+    const targets = poseAt(game.model,game.mode,game.clock,elapsed/collapse,true);
+    advanceFall(r.rag,elapsed,targets);
+  }
   if (before < 0 && r.time >= 0) beginTransfer();
   if (r.time >= 0) {
     live.life += dt;
@@ -180,8 +195,8 @@ function tick(dt) {
   game.flightSample = approachingFall() && dt>0
     ? {pose:sampleJoints(suitTargets()),dt} : null;
   advance(dt);
-  worldTick(dt);
-  if (!game.vitals.health) return die('shot');
+  const fatalShot = worldTick(dt);
+  if (!game.vitals.health) return die('shot',fatalShot);
   const planted = game.moving && !game.airborne && !live.air &&
     Math.floor(phase * 2) !== Math.floor(live.phase * 2);
   if (planted) contact();
@@ -191,12 +206,15 @@ function tick(dt) {
 // Keep doors, the squad, ragdolls and impacts on the simulation clock.
 // While the player is absent the squad has no target to fire at.
 function worldTick(dt) {
-  let zones, avatar, body;
+  let zones, avatar, body, fatalShot;
   battleTick(game, dt, {
     eyeY: game.altitude + EYE - .318 * live.crouch - (game.footing ? footingPose(game.footing).drop : 0),
     visorOpen: live.visor > .5,
     ray, sound: noise, voice,
-    hurt: () => { live.pain = .00001; },
+    hurt: (hit, dir) => {
+      live.pain = .00001;
+      if (!game.vitals.health) fatalShot = { ...hit, dir, avatar };
+    },
     player: () => {
       if (!zones) {
         avatar = poseAt(game.model,game.mode,game.clock);
@@ -213,6 +231,7 @@ function worldTick(dt) {
     s.v[1] -= 3.71 * dt;
   }
   game.sparks = game.sparks.filter((s) => s.life > 0);
+  return fatalShot;
 }
 let phase = 0;
 function loop(t) {

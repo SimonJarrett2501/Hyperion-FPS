@@ -352,7 +352,7 @@ function enemyShot(e, g, io, eye) {
   if (hit) {
     if (g.vitals.armour > 0 && !(hit.zone === 'face' && io.visorOpen)) impact(io.sound, true);
     io.suitHit?.(e.muzzle, dir, wall.t);
-    if (takeHit(g.vitals, hit.zone, io.visorOpen)) io.hurt();
+    if (takeHit(g.vitals, hit.zone, io.visorOpen)) io.hurt(hit, dir);
   } else {
     flyby(io.sound, eye, e.muzzle, dir, wall.t);
     if (wall.t < 60) impact(io.sound, wall.metal, wall.point);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beginFall, advanceFall, sampleJoints } from '../src/player/ragdoll.js';
+import { beginFall, advanceFall, fatalFall, sampleJoints } from '../src/player/ragdoll.js';
 import { advanceFooting, footingPose, fallSeconds } from '../src/player/footing.js';
 import { diff } from '../src/core/math.js';
 
@@ -77,4 +77,49 @@ test('a paused fall is stable and hands off at the exact lying pose for five sec
     assert.equal(g.footing,null);
     assert.deepEqual(sounds,['fall','gets-up']);
   }
+});
+
+const still = {x:0,z:0,vx:0,vz:0};
+const struck = (zone,x=0,y=1,dir=[0,0,1]) =>
+  fatalFall(av,still,0,{zone,point:[x,y,0],dir});
+
+test('Lethal shots buckle the struck leg and twist opposite arms in opposite directions',()=>{
+  for (const part of ['thigh','shin','foot']) {
+    const r = struck('left-'+part,-.11,.5);
+    assert.ok(r.front && r.joints['Shin.L'].v[1]<0 && r.joints.Neck.v[2]>0);
+    assert.equal(r.joints['Shin.R'].v[1],0);
+  }
+  for (const part of ['upper-arm','hand']) {
+    const left = struck('left-'+part,-.25), right = struck('right-'+part,.25);
+    assert.ok(left.front && right.front && left.fatal.turn<0);
+    assert.equal(left.fatal.turn,-right.fatal.turn);
+    assert.equal(struck('left-'+part,-.25,1,[0,0,-1]).fatal.turn,right.fatal.turn);
+  }
+});
+
+test('Head impacts throw the neck back, abdominal hits fold the torso, hypoxia has no shot',()=>{
+  for (const zone of ['face','head']) {
+    const r = struck(zone);
+    assert.ok(!r.front && r.joints.Head.v[2]<0 && r.joints.Neck.v[2]<0);
+  }
+  const belly = struck('right-abdomen',.1,1.05);
+  assert.ok(!belly.front && belly.joints.Pelvis.v[2]<0 && belly.joints.Neck.v[2]>0);
+  const air = fatalFall(av,still,0);
+  assert.ok(air.points.every(j=>Math.hypot(...j.v)===0));
+  assert.equal(fatalFall(av,still,0,{zone:'head',point:[0,.3,0],dir:[0,0,1]},{front:true}).front,true);
+});
+
+test('Impact tracks the shot in suit space and the dying rig keeps simulating past the normal handoff',()=>{
+  const local = struck('left-upper-arm',-.22,1.55);
+  const rotated = fatalFall(av,{...still,x:5,z:2},Math.PI/2,{
+    zone:'left-upper-arm',point:[5,3.55,1.78],dir:[-1,0,0],
+  },null,2);
+  for (const j of local.points)
+    assert.ok(Math.hypot(...diff(j.v,rotated.joints[j.name].v))<1e-7);
+  for (let i=1;i<=66;i++) advanceFall(local,i/60,av);
+  assert.ok(Math.abs(local.elapsed-1.1)<1e-7);
+  assert.ok(local.points.every(j=>j.p.every(Number.isFinite) && j.p[1]>=j.floor));
+  const snapshot = structuredClone(local);
+  advanceFall(local,1.1,av);
+  assert.deepEqual(local,snapshot);
 });

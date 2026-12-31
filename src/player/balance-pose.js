@@ -153,17 +153,34 @@ export function balancePose(model,nodes,f,carry,rest) {
       arm.rotation = qmul(invQ(clav),qmul(swing,qmul(clav,arm.rotation)));
     }
   }
-  // The pack mount pivots the long barrel out of the way as the
-  // soldier sits up. Keep the muzzle clear of the floor.
-  if (carry) {
-    const seated = step(1,2.1,f.time)*(1-step(3.15,4.54,f.time));
-    turn('RPK-29',2,-weight*(70 - 6*seated));
-  }
   turn('Spine',1,side*(12*tuck-7*brace) + (f.wall && !carry ? -64*weight : 0));
-  turn('Spine',2,p.roll/rad*.63);
+  const roll = p.roll/rad*.63;
+  turn('Spine',2,roll);
   turn('Spine',0,-88*recline+27*push+14*brace+6*hit);
+  // Roll onto the free side of the pack as the knees come underneath.
+  if (carry) {
+    const rollOff = step(1.12,2.32,f.time) * (1-step(2.56,3.98,f.time));
+    turn('Spine',2,(-36-roll)*rollOff);
+  }
   turn('Head',0,22*recline+8*tuck-10*push);
   turn('Head',1,-14*side*tuck);
+}
+
+// On the way into and out of the seated pose, brace on the boots so
+// the rigidly mounted barrel clears the floor without rotating on Pack.
+export function supportPack(model, nodes, center, rest) {
+  const bone = name => nodes[model.ix[name]];
+  const idle = name => rest[model.ix[name]];
+  const lift = .035 - center('Muzzle')[1];
+  if (lift <= 0) return false;
+  const pelvis = bone('Pelvis');
+  pelvis.translation = vadd(pelvis.translation, [0,1,0], lift);
+  for (const side of ['L','R']) {
+    const foot = center('Foot.' + side);
+    const reach = foot[2] - pelvis.translation[2];
+    leg(bone, idle, side, pelvis.translation[1], reach, foot[1] - .12, step(0,.04,lift));
+  }
+  return true;
 }
 
 // Convert simulated segments to rotations of the existing skeleton. Preserve

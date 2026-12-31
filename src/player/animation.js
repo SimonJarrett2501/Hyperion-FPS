@@ -16,7 +16,7 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
-import { balancePose, ragdollPose } from './balance-pose.js';
+import { balancePose, ragdollPose, supportPack } from './balance-pose.js';
 import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
 import { impairment } from './treatment.js';
@@ -341,13 +341,14 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
       nodes[model.ix.Spine],
       live.turn * live.move * (1 - live.air),
     );
+  let rest;
   if (state !== 'Cycle' && !game.reconstruction) {
     const spine = nodes[model.ix.Spine];
     const sway = impairment(game);
     if (sway)
       spine.rotation = qmul(axis(2, 2.6 * sway * Math.sin(live.life*2.23)), spine.rotation || iq);
     if (game.footing) {
-      const rest = clipPose(model,'Idle',0);
+      rest = clipPose(model,'Idle',0);
       balancePose(model,nodes,game.footing,state === 'Carry',rest);
     }
     if (game.injection != null) {
@@ -363,6 +364,11 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
   if (rig && state !== 'Cycle' && !game.reconstruction && fall == null) {
     ragdollPose(model,nodes,center,rig,state === 'Carry');
     world = globals(model,nodes);
+  }
+  // Resolve the rigid mount after the ragdoll has moved the torso.
+  if (rest && state === 'Carry' && fall == null && game.footing.kind === 'fall' &&
+      !game.footing.front && supportPack(model, nodes, center, rest)) {
+    world = globals(model, nodes);
   }
   let pose = new Float32Array(16 * 64);
   g.skins[0].joints.forEach((n, i) =>

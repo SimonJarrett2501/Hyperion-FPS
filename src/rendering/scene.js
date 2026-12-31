@@ -887,6 +887,8 @@ function renderFrame(w, h) {
       const lookWeight = motion.dip == null ? down : Math.max(motion.dip,motion.catchStep);
       aimdir = norm(mixv(aimdir,[0,-Math.sin(viewDip),Math.cos(viewDip)],lookWeight));
     }
+    if (motion?.wall && down && game.mode !== 'Carry')
+      socket = vadd(socket, aimdir, .11*down);
     let wr = norm(cross(aimdir, [0, Math.cos(viewDip), Math.sin(viewDip)])),
       wu = cross(wr, aimdir);
     if (roll) wr = norm(vadd(wr,wu,roll));
@@ -895,8 +897,9 @@ function renderFrame(w, h) {
     // both wrists and the world skeleton keep the authored animation.
     // Restore first-person arm placement as the camera leaves the helmet.
     // Waiting for the final frame lets the left pauldron cross the lens.
-    const armBlend = game.footing?.front ? 1-step(.4,.98,down) : down ? 0 : 1;
     for (let side of ['L', 'R']) {
+      // The wall brace twists the left shoulder across the helmet.
+      const armBlend = motion?.wall && side === 'L' ? 1 : 1-step(.4,.98,down);
       if (!armBlend || (side === 'L' && lean > .42)) continue;
       const get = (n) => Array.from(av.center(n + '.' + side));
       let palm = get('Hand'),

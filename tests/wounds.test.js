@@ -5,7 +5,7 @@ import { environment } from '../src/core/acoustics.js';
 import { LIFT, canSprint, launch, speeds, steer } from '../src/physics/kinematics.js';
 import { wallReaction } from '../src/player/footing.js';
 import { aimDurationScale, automaticRecoil, headWound } from '../src/player/wounds.js';
-import { beginInjection, treatmentTick, repair, injuryStamina, stamina, updateReserve } from '../src/player/treatment.js';
+import { beginInjection, treatmentTick, repair, injuryStamina, stamina, updateReserve, symptomTick, impairment, jumpCost } from '../src/player/treatment.js';
 import { contactTime } from '../src/player/injection.js';
 
 const close = (a,b) => assert.ok(Math.abs(a-b)<1e-7, a+' != '+b);
@@ -84,7 +84,7 @@ test('Every leg segment blocks sprint on the first wound and slows all grounded 
   }
 });
 
-test('A leg and abdomen combine, including while receiving a dose. Standing restores stamina', () => {
+test('Leg and abdomen penalties combine, but walking with Shift down no longer drains stamina', () => {
   const leg=soldier({'left-shin':4}), both=soldier({'right-abdomen':4,'left-shin':4});
   close(jump(leg),.6);
   close(jump(both),.42);
@@ -94,8 +94,83 @@ test('A leg and abdomen combine, including while receiving a dose. Standing rest
     g.locomotion='walk';
     updateReserve(g,1);
   }
-  assert.ok(stamina(both)<stamina(leg) && stamina(leg)<1);
-  both.moving=false;
-  updateReserve(both,1);
+  close(stamina(leg),1);
   close(stamina(both),1);
+  launch(both);
+  close(stamina(both),.75);
+  updateReserve(both,1);
+  close(stamina(both),.75);
+  both.airborne=false;
+  updateReserve(both,1);
+  close(stamina(both),.85);
+});
+
+test('Head symptoms fade across all four levels, pause with the simulation, and fade after treatment', () => {
+  const g=soldier();
+  symptomTick(g,1/60);
+  for(let level=1;level<=4;level++) {
+    const before=headWound(g);
+    g.vitals.zones.head=level;
+    close(headWound(g),before);
+    symptomTick(g,1/60);
+    const first=headWound(g);
+    assert.ok(first>before && first<(level/4)**2);
+    symptomTick(g,0);
+    close(headWound(g),first);
+    symptomTick(g,2);
+    close(headWound(g),(level/4)**2);
+  }
+  delete g.vitals.zones.head;
+  symptomTick(g,.1);
+  assert.ok(headWound(g)>0 && headWound(g)<1);
+  symptomTick(g,2);
+  close(headWound(g),0);
+});
+
+test('Repeated hits blend without flashing and the low HP threshold does not snap the camera', () => {
+  const sample = hz => {
+    const g=soldier();
+    symptomTick(g,1/hz);
+    g.vitals.health=24;
+    g.vitals.zones.head=2;
+    g.vitals.zones['right-hand']=4;
+    close(impairment(g),0);
+    for(let i=0;i<hz/10;i++) symptomTick(g,1/hz);
+    assert.ok(impairment(g)>0 && impairment(g)<.44);
+    assert.ok(automaticRecoil(g)>1 && automaticRecoil(g)<4);
+    const before=headWound(g);
+    g.vitals.zones.head=4;
+    symptomTick(g,1/hz);
+    assert.ok(headWound(g)>before);
+    for(let i=1;i<hz/10;i++) symptomTick(g,1/hz);
+    return headWound(g);
+  };
+  close(sample(30),sample(120));
+});
+
+test('A jump charges 5–25 points on takeoff exactly once, including at the exact affordability boundary', () => {
+  for(const [level,cost] of [[0,.05],[1,.10],[2,.15],[3,.20],[4,.25],[7,.25]]) {
+    const g=soldier({'right-hand':level});
+    close(jumpCost(g),cost);
+    g.impactFatigue=1-cost+.001;
+    launch(g);
+    assert.ok(!g.airborne);
+    close(stamina(g),cost-.001);
+    updateReserve(g,.01);
+    launch(g);
+    assert.ok(g.airborne);
+    close(stamina(g),0);
+  }
+  const g=soldier();
+  g.vitals.health=10;
+  launch(g);
+  close(stamina(g),.75);
+  launch(g);
+  g.airborne=false;
+  g.recovery=.3;
+  launch(g);
+  assert.ok(!g.airborne);
+  close(stamina(g),.75);
+  updateReserve(g,10);
+  close(stamina(g),.75);
 });

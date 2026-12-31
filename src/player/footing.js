@@ -1,7 +1,7 @@
 import { step, rad } from '../core/math.js';
 import { strideScale } from './wounds.js';
 import { speeds, canSprint } from '../physics/kinematics.js';
-import { stamina, updateReserve } from './treatment.js';
+import { drainStamina, stamina, updateReserve } from './treatment.js';
 
 export const fallSeconds = .86;
 export const riseSeconds = 5;
@@ -32,8 +32,7 @@ export function forwardFall({ player, yaw }, wall) {
 }
 
 export function spendStamina(g, kind) {
-  const cost = kind === 'fall' ? .5 : .1;
-  g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g),cost);
+  drainStamina(g, kind === 'fall' ? .5 : .1);
 }
 
 export function advanceFooting(g, dt, sound) {

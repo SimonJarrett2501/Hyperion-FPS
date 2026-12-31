@@ -1,5 +1,5 @@
 import { jumpHeightScale, legWound, strideScale } from '../player/wounds.js';
-import { critical, stamina, limitedSprint } from '../player/treatment.js';
+import { critical, stamina, limitedSprint, drainStamina, jumpCost } from '../player/treatment.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { roof, windshield } from './sg1.js';
 
@@ -80,6 +80,9 @@ export function steer(state, dt, aim, low, cars = []) {
 
 export function launch(state) {
   if (state.airborne || state.recovery > 0) return;
+  const cost = jumpCost(state);
+  if (stamina(state) + 1e-8 < cost) return;
+  drainStamina(state, cost);
   state.airborne = true;
   // Height is proportional to the square of the takeoff speed.
   state.vertical = LIFT * Math.sqrt(jumpHeightScale(state) * (state.treatment ? .5 : 1));

@@ -1,4 +1,4 @@
-import { abdomenWound, legWound } from './wounds.js';
+import { advanceWounds, abdomenWound, legWound } from './wounds.js';
 import { balance } from '../combat/balance.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { step, tr } from '../core/math.js';
@@ -68,10 +68,15 @@ export function sprintSeconds(g) {
   return Math.min(healthBudget, abdomen ? 30 / abdomen : Infinity);
 }
 
-// A single strength drives helmet roll, double vision and the visible spine.
-// Avoid abruptly losing the injury effect when an injection begins.
+const healthEffect = g => wounded(g) ? .44 + 2.12*(1-healthFraction(g)/.25) : 0;
+
+export function symptomTick(g, dt) {
+  advanceWounds(g.vitals, dt, healthEffect(g));
+}
+
+// Smooth the low-health contribution too, including shots crossing 25% HP.
 export function impairment(g) {
-  const injury = wounded(g) ? .44 + 2.12*(1-healthFraction(g)/.25) : 0;
+  const injury = g.vitals?.effects?.health ?? healthEffect(g);
   return Math.max(injury, sideEffect(g.treatment));
 }
 
@@ -87,25 +92,29 @@ export function stamina(g) {
   return remaining < 1e-8 ? 0 : remaining;
 }
 
+// A healthy jump costs five points. The worst local wound or overall
+// health loss sets the surcharge, without double-counting the same hit.
+export function jumpCost(g) {
+  const zones = g.vitals?.zones;
+  let severity = (1 - healthFraction(g)) / .9;
+  for (const id in zones) severity = Math.max(severity, zones[id] / 4);
+  return .05 + .20 * Math.min(1, Math.max(0, severity));
+}
+
+export function drainStamina(g, cost) {
+  g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g),cost);
+}
+
 // Closing the visor or outlasting a dose must not refill a critical patient.
 export function updateReserve(g,dt) {
   g.criticalReserve = critical(g) ? Math.min(g.criticalReserve ?? 1,reserve(g)) : null;
   const sprintHeld = g.keys?.ShiftLeft || g.keys?.ShiftRight;
   if (!sprintHeld || !limitedSprint(g) || stamina(g) === 1) g.exhausted = false;
-  const legs = legWound(g);
-  let cost = 0;
-  if (!g.airborne && g.footing?.kind !== 'fall') {
-    if (legs && g.moving) {
-      // A wounded leg rules out sprinting. Abdominal strain adds to the cost of each stride.
-      cost = (legs + abdomenWound(g)) / 30;
-    } else if (sprintHeld && !critical(g) && g.locomotion === 'run') {
-      cost = 1 / sprintSeconds(g);
-    }
-  }
-  if (cost > 0) {
-    g.impactFatigue = (g.impactFatigue || 0) + Math.min(stamina(g), dt * cost);
+  if (g.airborne || g.footing?.kind === 'fall' || critical(g)) return;
+  if (sprintHeld && limitedSprint(g) && !legWound(g) && g.locomotion === 'run') {
+    drainStamina(g, dt / sprintSeconds(g));
     if (!stamina(g)) g.exhausted = true;
-  } else if (!critical(g) && !g.footing && g.impactFatigue) {
+  } else if (!g.footing && g.impactFatigue) {
     g.impactFatigue -= dt * .1;
     if (g.impactFatigue < 1e-8) g.impactFatigue = 0;
   }

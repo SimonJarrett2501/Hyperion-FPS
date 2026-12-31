@@ -4,7 +4,8 @@ import { beginFall, advanceFall, sampleJoints } from '../src/player/ragdoll.js';
 import { advanceFooting, footingPose, fallSeconds } from '../src/player/footing.js';
 import { impulse, sampleBody, startDeath } from '../src/player/death.js';
 import { simulatePhysics } from '../src/combat/ragdoll.js';
-import { diff } from '../src/core/math.js';
+import { limitJoints } from '../src/physics/joints.js';
+import { cross, diff, dot, norm } from '../src/core/math.js';
 
 const pose = {Pelvis:[0,1,0], Neck:[0,1.61,0], Head:[0,1.68,0]};
 for (const side of ['.L','.R']) {
@@ -123,4 +124,48 @@ test('Passive solver inherits stride immediately and falls without motor targets
   simulatePhysics(r,arena,2.4);
   assert.ok(r.points.skull[1]<.6 && r.points.skull[2]>r.points.pelvis[2]);
   assert.ok(Object.values(r.points).every(v=>v.every(Number.isFinite)&&v[1]>=0));
+});
+
+function checkJoints(p) {
+  const up = norm(diff(p.neck,p.pelvis));
+  const across = norm(diff(p.leftHip,p.rightHip));
+  assert.ok(dot(up,norm(diff(p.skull,p.neck))) > Math.cos(20*Math.PI/180), 'neck swing');
+  for (const s of ['left','right']) {
+    const axis = norm(diff(p[s+'Foot'],p[s+'Hip']));
+    const pole = norm(cross(axis,across));
+    const thigh = diff(p[s+'Knee'],p[s+'Hip']);
+    const bend = dot(thigh,pole);
+    assert.ok(bend >= -.002, 'knee hyperextension');
+    assert.ok(Math.abs(dot(thigh,cross(axis,pole))) <= .15*bend+.004, 'knee twist');
+  }
+}
+
+test('joint limits follow a rotated body and reject reversed knees and elbows',()=>{
+  const p = sampleBody(av);
+  p.leftKnee[2] = -.15;
+  p.rightKnee[0] -= .18;
+  p.leftElbow[2] = .33;
+  p.skull = [.07,1.61,0];
+  for (const [k,[x,y,z]] of Object.entries(p)) p[k] = [z,x,y];
+  for (let i=0;i<48;i++) limitJoints(p,.07);
+  checkJoints(p);
+  const arm = diff(p.leftElbow,p.leftShoulder);
+  const axis = norm(diff(p.leftHand,p.leftShoulder));
+  assert.ok(arm[0] - dot(axis,arm)*axis[0] < 0);
+});
+
+test('suit hinges stay aligned through boot impact and a lethal hit to the helmet',()=>{
+  const live = fall(4);
+  const game = {player:{x:0,z:0,vx:0,vz:0},altitude:0,model:{},mode:'Carry'};
+  const actor = {...av,world:[],pose:[],center:k=>k==='Muzzle'?[-.25,.6,-.37]:av.center(k)};
+  const dead = startDeath(game,actor,{zone:'head',point:[0,1.7,0],dir:[.6,0,.8]},0);
+  for (let i=1;i<=144;i++) {
+    if (i/60 < fallSeconds) {
+      advanceFall(live,i/60,av);
+      checkJoints(live.body);
+      for (const [a,b,min] of live.spans) assert.ok(Math.hypot(...diff(a.p,b.p))>=min-.005);
+    }
+    simulatePhysics(dead,{surface:()=>0},1/60);
+    checkJoints(dead.points);
+  }
 });

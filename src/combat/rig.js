@@ -88,19 +88,21 @@ export function animate(e) {
     p[s + 'Elbow'] = hinge(shoulder, hand, [k * 0.57, -1, -0.22], 0.323, 0.292);
     const swing = k * Math.sin(cycle);
     const lift = Math.max(0, k * Math.cos(cycle));
+    // Tuck in the rotating torso frame. Otherwise the foot can start a
+    // lethal hit directly beside the hip, flipping the knee's bend plane.
     const ankle = (p[s + 'Foot'] = mixv(
       [
         k * 0.118 + e.lateral * reach * 0.091 * swing,
         0.104 - height + run * 0.218 * lift,
         k * 0.093 + reach * 0.329 * swing * e.forward - low * (k > 0 ? -0.168 : 0.258),
       ],
-      [k * 0.155, -0.1, 0.235],
+      trans(spine, [k * 0.155, -0.23, 0.235]),
       tuck,
     ));
     p[s + 'Knee'] = hinge(
       hip,
       ankle,
-      [k * (0.1 + 0.31 * low + 0.25 * tuck), 0.04, 1],
+      mixv([k * (0.1 + 0.31 * low), 0.04, 1], trans(spine, [k * 0.1, 0.04, 1]), tuck),
       0.425,
       0.421,
     );

@@ -1,13 +1,8 @@
 import { clamp, cross, diff, dot, local, mul, norm, rot, tr, trans, vadd } from '../core/math.js';
 import { island, simulatePhysics } from '../combat/ragdoll.js';
+import { suitJoints as names } from './ragdoll.js';
 
-const names = {pelvis:'Pelvis',neck:'Neck',skull:'Head'};
 const sides = ['left','right'];
-for (const side of sides) {
-  const suffix = side === 'left' ? '.L' : '.R';
-  for (const [joint,bone] of Object.entries({Hip:'Thigh', Knee:'Shin', Foot:'Foot',
-    Shoulder:'UpperArm', Elbow:'Forearm', Hand:'Hand'})) names[side+joint] = bone+suffix;
-}
 
 export function sampleBody(av) {
   return Object.fromEntries(Object.entries(names).map(([k,id])=>[k,Array.from(av.center(id))]));

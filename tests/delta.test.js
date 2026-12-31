@@ -8,7 +8,7 @@ import { initBattle, restartBattle, battleTick, rpkHit } from '../src/combat/bat
 import { freshVitals, takeHit, trace } from '../src/combat/damage.js';
 import { collapse, simulate } from '../src/combat/ragdoll.js';
 import { balance } from '../src/combat/balance.js';
-import { diff, dot, norm } from '../src/core/math.js';
+import { cross, diff, dot, norm } from '../src/core/math.js';
 
 const { cargo } = JSON.parse(readFileSync(new URL('../assets/maps/sg1.json', import.meta.url)));
 function scene() {
@@ -227,6 +227,19 @@ test('a rifle against the wall and a rolling casualty do not launch on short fra
       for (const dt of [0.00012, 0.0167, 0.0167]) {
         simulate(e, g.arena, dt);
         assert.ok(e.points.pelvis[1] < top + 0.2);
+        if (e.physics.age > .1) {
+          const p = e.points;
+          const hips = norm(diff(p.leftHip, p.rightHip));
+          const up = norm(diff(p.neck, p.pelvis));
+          assert.ok(dot(up, norm(diff(p.skull, p.neck))) > Math.cos(20*Math.PI/180));
+          for (const s of ['left', 'right']) {
+            const axis = norm(diff(p[s+'Foot'], p[s+'Hip']));
+            const bend = norm(cross(axis, hips));
+            const thigh = diff(p[s+'Knee'], p[s+'Hip']);
+            assert.ok(dot(thigh, bend) >= -.002);
+            assert.ok(Math.abs(dot(thigh, cross(axis, bend))) <= .15*dot(thigh, bend)+.004);
+          }
+        }
         for (const velocity of Object.values(e.physics.velocity)) {
           assert.ok(velocity[1] < 0.7 && Math.hypot(...velocity) < 5);
         }

@@ -1,6 +1,7 @@
 import { vadd, diff, dot, clamp } from '../core/math.js';
 import { selfContact } from './selfContact.js';
 import { ground } from './arena.js';
+import { dampNeck, limitJoints } from '../physics/joints.js';
 import { GRAVITY } from '../physics/kinematics.js';
 import { dress, radius } from './rig.js';
 
@@ -64,7 +65,8 @@ export function island(points, keys, weapon, mounts = []) {
     links.push(['leftKnee', 'rightKnee', 0.235, 0.525]);
     links.push(['leftFoot', 'rightFoot', 0.26, 0.72]);
   }
-  return { keys, links, unfold, weapon, relax: 0, still: 0, asleep: false };
+  const neckLength = weapon ? 0 : length('neck','skull');
+  return { keys, links, unfold, weapon, neckLength, relax: 0, still: 0, asleep: false };
 }
 
 export function collapse(e, direction, bone) {
@@ -92,6 +94,7 @@ function solve(e, arena, part) {
   const { keys, links, weapon } = part;
   const p = e.points,
     velocity = e.physics.velocity;
+  if (!weapon) dampNeck(velocity.skull, velocity.neck);
   const old = {};
   let energy = 0;
   for (const k of keys) {
@@ -118,6 +121,7 @@ function solve(e, arena, part) {
         p[b][j] -= k * d[j];
       }
     }
+    if (!weapon) limitJoints(p, part.neckLength);
     for (const key of keys) {
       const v = p[key],
         r = e.radii?.[key] ?? radius(key);

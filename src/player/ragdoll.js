@@ -1,6 +1,15 @@
 import { clamp, diff, step, mixv } from '../core/math.js';
 import { GRAVITY } from '../physics/kinematics.js';
+import { dampNeck, limitJoints } from '../physics/joints.js';
 import { fallSeconds } from './footing.js';
+
+export const suitJoints = {pelvis:'Pelvis',neck:'Neck',skull:'Head'};
+const sides = ['left','right'];
+for (const side of sides) {
+  const suffix = side === 'left' ? '.L' : '.R';
+  for (const [joint,bone] of Object.entries({Hip:'Thigh', Knee:'Shin', Foot:'Foot',
+    Shoulder:'UpperArm', Elbow:'Forearm', Hand:'Hand'})) suitJoints[side+joint] = bone+suffix;
+}
 
 // Active ragdoll in the sliding suit frame. Each joint carries its own
 // velocity in m/s. The pose supplies muscle targets, never position keys.
@@ -33,24 +42,41 @@ export function beginFall(av, {previous, impact, player, yaw, front, wall, clear
     joints[name] = {name,p,v, floor:name === 'Pelvis' && !front ? .31 : radius, inv:1/mass};
   }
   const links = bones.map(([a,b])=>[joints[a],joints[b],Math.hypot(...diff(pose[a],pose[b]))]);
+  // Limit maximum flexion to about 135 degrees, scaled to each limb.
+  const spans = [];
+  for (const suffix of ['.L','.R']) {
+    for (const chain of [['Thigh','Shin','Foot'],['UpperArm','Forearm','Hand']]) {
+      const [a,b,c] = chain.map(name=>joints[name+suffix]);
+      const reach = Math.hypot(...diff(b.p,a.p)) + Math.hypot(...diff(c.p,b.p));
+      spans.push([a,c,.38*reach]);
+    }
+  }
   const speed = wall ? 0 : Math.hypot(player.vx,player.vz);
   const x = speed ? player.vx/speed : 0, z = speed ? player.vz/speed : 0;
   const side = -x*Math.cos(yaw)-z*Math.sin(yaw), forward = x*Math.sin(yaw)-z*Math.cos(yaw);
-  return {joints, points:Object.values(joints),links,front,speed,x,z,side,forward,
+  const body = Object.fromEntries(Object.entries(suitJoints).map(([k,id])=>[k,pose[id]]));
+  const neckLength = Math.hypot(...diff(body.skull,body.neck));
+  return {body,neckLength,spans,joints, points:Object.values(joints),links,front,speed,x,z,side,forward,
     headHeight:pose.Head[1],
     clearance,elapsed:0, contacts:0, distance:0};
 }
 
+function project([a,b,length],minimum) {
+  const d = diff(b.p,a.p);
+  const distance = Math.hypot(...d);
+  if (!distance || (minimum && distance>=length)) return;
+  const k = (1-length/distance)/(a.inv+b.inv);
+  for (let i=0;i<3;i++) {
+    a.p[i] += d[i]*k*a.inv;
+    b.p[i] -= d[i]*k*b.inv;
+  }
+}
+
 function constrain(r) {
   for (let pass=0;pass<7;pass++) {
-    for (const [a,b,length] of r.links) {
-      const d = diff(b.p,a.p);
-      const k = (1-length/(Math.hypot(...d)||1))/(a.inv+b.inv);
-      for (let i=0;i<3;i++) {
-        a.p[i] += d[i]*k*a.inv;
-        b.p[i] -= d[i]*k*b.inv;
-      }
-    }
+    for (const link of r.links) project(link,false);
+    for (const span of r.spans) project(span,true);
+    limitJoints(r.body,r.neckLength);
     for (const j of r.points) j.p[1] = Math.max(j.floor,j.p[1]);
   }
 }
@@ -58,6 +84,7 @@ function constrain(r) {
 function simulate(r,goal) {
   // Boot friction starts the slide. As knees, forearms and armour touch,
   // the deceleration increases. Free joints retain their world momentum.
+  dampNeck(r.joints.Head.v, r.joints.Neck.v);
   const t = r.elapsed;
   const braking = (1.5 + .6*r.contacts)*r.speed + 1.25 + 6*step(.42,.74,t);
   const speed = Math.max(0, r.speed-braking*h);

@@ -3,7 +3,7 @@ import { station } from '../levels/layout.js';
 import { defaults } from '../station/motion.js';
 
 // Simulation seconds, measured from the cut to the transfer tunnel. Negative
-// times belong to the overhead shot. A fall starts at exactly zero.
+// times belong to the overhead shot. Only a fall into the exterior void skips impact.
 export const collapse = 2.4;
 export const dissolve = 1;
 export const transit = 2.2;
@@ -12,8 +12,8 @@ export const deployEnd = transit + defaults.deploy;
 const hold = .55;
 export const finish = deployEnd + build + hold;
 
-export function reconstruction(cause) {
-  return { cause, time: cause === 'fall' ? 0 : -collapse - dissolve };
+export function reconstruction(cause, impact = 0) {
+  return { cause, impact, time: cause === 'fall' && !impact ? 0 : -collapse - dissolve };
 }
 
 export function stageAt(time) {

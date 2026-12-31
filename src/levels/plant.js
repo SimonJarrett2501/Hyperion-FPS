@@ -5,7 +5,9 @@ import { datum, gates } from './gates.js';
 export const blocks = [], solids = [], fixtures = [], flights = [], signs = [];
 export const trucks = [[79,138],[79,145]];
 export const foundryZ = 344;
+export const endShutters = [-16.8,16.8].map(x=>[x,467.63]);
 export const pit = -59.235;
+const lowerDeck = -57.4609375; // top of the imported maintenance walkways
 function box(x,y,z,w,h,d,finish='wall',solid=true) {
   const b=[x-w/2,datum+y,z-d/2,x+w/2,datum+y+h,z+d/2];
   if (finish) blocks.push({b,finish});
@@ -233,6 +235,36 @@ for(const s of [-1,1]) {
   label(x,4.44,124.3,1,'СКЛАД');
 }
 
+const crossings=[274,344,414];
+// Leave the road junctions, footbridges and staircase landings open.
+function spans(start,end,build) {
+  for(const z of crossings) {
+    build(start,z-1.08);
+    start=z+1.08;
+  }
+  build(start,end);
+}
+function crashBarrier(x,a,b) {
+  const mid=(a+b)/2, len=b-a;
+  box(x,0,mid,.23,.26,len,'iron');
+  box(x,.53,mid,.19,.29,len,'steel');
+  box(x,.82,mid,.2,.06,len,'yellow');
+  const n=Math.ceil(len/3.8);
+  for(let i=0;i<=n;i++) {
+    const z=a+.11+(len-.22)*i/n;
+    box(x,.26,z,.125,.27,.15,'iron');
+    for(const side of [-1,1]) box(x+side*.099,.57,z,.012,.21,.135,'yellow',false);
+  }
+  for(const z of [a+.12,b-.12]) box(x,.27,z,.22,.26,.21,'hazard');
+}
+for(const [x,z] of endShutters) {
+  // Backed by the solid end wall. No switches or travel at this end.
+  box(x,0,z,7.6,4,.22,null);
+  for(const k of [-1,1]) box(x+k*3.76,0,z,.35,4,.63,'hazard');
+  box(x,4,z,7.88,.36,.65,'iron');
+  box(x,4.12,z-.34,5.5,.084,.028,'lamp',false);
+}
+
 // The original GLB has a continuous end wall. Rebuild it around the
 // four openings, trim the overshooting 400 m placeholder decks at each end.
 serviceWall(219.5,28.76,1);
@@ -245,17 +277,35 @@ for(const s of [-1,1]) {
     box(16.8*s,.007,z,.14,.007,4,'white',false);
     for(const k of [-1,1]) box(16.8*s+3.87*k,.01,z,.1,.008,9.94,'yellow',false);
   }
+  for(const edge of [12.93,20.67])
+    spans(220.1,467.29,(a,b)=>crashBarrier(s*edge,a,b));
+  rail(s*24.94,220.06,s*24.94,467.7,2);
+  spans(220.06,467.7,(a,b)=>rail(s*23.06,a,s*23.06,b,2));
+  // The maintenance decks just above the runners are part of the GLB.
+  rail(s*12.94,220.12,s*12.94,467.88,lowerDeck);
+  spans(220.12,467.88,(a,b)=>rail(s*5.06,a,s*5.06,b,lowerDeck));
   // Keep the far end portals sealed.
   box(24*s,2,467.87,2,3,.25,'iron');
-  for(const z of [274,344,414]) {
+  for(const z of crossings) {
     flights.push({x:20.8*s,z,dir:s,base:0,height:2,length:2.2,width:1.94,across:true});
     for(let i=0;i<11;i++) {
       const cx=(20.8+(i+.5)*.2)*s;
-      box(cx,(i+1)*2/11-.14,z,.2,.14,1.94,'deck',false);
+      const h=(i+1)*2/11;
+      box(cx,h-.14,z,.2,.14,1.94,'deck',false);
+      for(const edge of [z-.97,z+.97]) {
+        if(i%5===0) box(cx,h,edge,.065,1.02,.065,'iron');
+        box(cx,h-.17,edge,.2,1.24,.076,null);
+      }
     }
   }
 }
-for(const z of [274,344,414]) box(0,-.508,z,25.6,.508,2,'deck');
+for(const z of crossings) {
+  box(0,-.508,z,25.6,.508,2,'deck');
+  for(const edge of [z-.95,z+.95]) {
+    rail(-12.8,edge,12.8,edge,0);
+    rail(-5,edge,5,edge,lowerDeck);
+  }
+}
 
 // Cast-in recessed gate posts. Each post holds a switch on both faces.
 for(const g of gates) {
@@ -274,8 +324,6 @@ for(const g of gates) {
 for(const s of [-1,1]) {
   box(16.62*s,-.32,123.875,8,.32,.25,'floor');
   box(16.8*s,-.32,174.125,8,.32,.25,'floor');
-  // Collision backs the original pillars and furnace banks at deck level.
-  for(let z=224;z<=464;z+=30) box(s*45,-59,z,7,85,16,null);
 }
 // Structural end walls and the lower casting floor are in the imported mesh.
 box(0,pit-1,344,100,1,250,null);

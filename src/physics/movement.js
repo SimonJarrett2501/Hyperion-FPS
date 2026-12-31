@@ -1,3 +1,4 @@
+import { profileWalls } from './profiles.js';
 import {
   roof,
   windshield,
@@ -292,6 +293,8 @@ function move(dx, dz) {
       if(b>game.altitude+2.004 || e<=game.altitude+(game.airborne ? .007 : .21)) continue;
       push(clamp(x,a,d),clamp(z,c,f),.214,e>=game.altitude+EYE);
     }
+    if(z>=219) profileWalls(x,z,game.altitude+(game.airborne ? .007 : .21),
+      game.altitude+2.004-live.crouch*.317,push);
     // Rotate into the footprint before resolving a rounded contact.
     const contacts = z > 54 ? tops : z < -50 ? barriers : [];
     for (const hull of contacts) {

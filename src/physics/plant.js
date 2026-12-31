@@ -1,3 +1,4 @@
+import { profileHeight } from './profiles.js';
 import { datum } from '../levels/gates.js';
 import { flights, solids } from '../levels/plant.js';
 
@@ -14,7 +15,7 @@ for(const b of solids) {
 const empty=[];
 export const nearbyPlant = (x,z)=>cells.get(cell(x)+256*cell(z)) ?? empty;
 export function plantFloor(x,z,feet,step=.09) {
-  let floor=-Infinity;
+  let floor=profileHeight(x,z,feet,step);
   for(const [a,,c,d,y,f] of nearbyPlant(x,z)) {
     if(x>=a && x<=d && z>=c && z<=f && y<=feet+step && y>floor) floor=y;
   }
@@ -27,7 +28,7 @@ export function plantFloor(x,z,feet,step=.09) {
   return floor;
 }
 export function plantRoof(x,z,feet) {
-  let roof=Infinity;
+  let roof=profileHeight(x,z,feet,0,true);
   for(const [a,b,c,d,,f] of nearbyPlant(x,z))
     if(x>=a && x<=d && z>=c && z<=f && b>feet+.28) roof=Math.min(roof,b);
   for(const s of flights) {

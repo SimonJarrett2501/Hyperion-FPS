@@ -6,6 +6,7 @@ import { diff,norm,vadd } from '../src/core/math.js';
 import { preparePlant } from '../src/rendering/plant.js';
 import { mapSurfaces,traceSurfaces } from '../src/physics/surfaces.js';
 import { stamp,writeMarks } from '../src/physics/decals.js';
+import { indexProfiles,profileWalls } from '../src/physics/profiles.js';
 import { plantFloor,plantRoof } from '../src/physics/plant.js';
 import { integrateHeight,LIFT } from '../src/physics/kinematics.js';
 import { fallDamage,land } from '../src/physics/landing.js';
@@ -66,7 +67,9 @@ test('both sides target the same shutter, geometry and shots move with the recor
     assert.equal(traceSurfaces(leaves,[g.x,datum+6,g.z-2],[0,0,1],3).object,undefined);
   }
   for(const s of [-1,1]) {
-    assert.ok(ray([s*16.62,datum+1.8,86],[0,0,1],400).t>380);
+    const far=ray([s*16.62,datum+1.8,86],[0,0,1],400);
+    assert.equal(far.kind,8);
+    near(far.point[2],467.52);
     assert.ok(ray([s*24,datum+3.75,174],[0,0,1],320).t>290);
   }
   for(const g of gates) assert.ok(switchGate(g,{},k=>sounds.push(k)));
@@ -109,4 +112,34 @@ test('feet peak includes the jump, no harm at six, exponential increase to a fat
   assert.equal(land(state,0),0);
   assert.equal(survivalTick(initialAtmosphere(),0,270,-21,false,.1),undefined);
   assert.equal(survivalTick(initialAtmosphere(),0,-41,-21,false,.1),'fall');
+});
+
+test('foundry truss chords, diagonal bracing and haunches follow both sides of the GLB',()=>{
+  indexProfiles(unpack('foundry'));
+  for(const side of [-1,1]) {
+    const roof=x=>plantRoof(side*x,344,datum)-datum;
+    const floor=(x,z,y)=>plantFloor(side*x,z,datum+y)-datum;
+    near(roof(33),6.265625);
+    near(roof(35),4.265625);
+    near(floor(31,344,0),-.5078125);
+    near(floor(38,343,0),-22.734375);
+    near(floor(40,343,0),-16.734375);
+    const diagonal=floor(26,344,2);
+    assert.ok(diagonal>1.1 && diagonal<1.2);
+    assert.ok(floor(26,345,2)<-50);
+    let contact=false;
+    profileWalls(26*side,343.4,datum-.4,datum+1.5,(x,z)=>{
+      if(x===26*side && z===343.5) contact=true;
+    });
+    assert.ok(contact);
+  }
+});
+test('railings flank the landings and leave all six stair entrances clear',()=>{
+  for(const s of [-1,1]) for(const z of [274,344,414]) {
+    near(plantFloor(20.67*s,z,datum+1),datum);
+    near(plantFloor(20.67*s,z+2,datum+1),datum+.88);
+    near(plantFloor(23.06*s,z,datum+3),datum+2);
+    assert.ok(plantFloor(23.06*s,z+2,datum+3.2)>datum+3);
+    assert.ok(plantFloor(0,z+.95,datum+1.2)>datum+1);
+  }
 });

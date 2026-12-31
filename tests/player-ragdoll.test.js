@@ -169,3 +169,18 @@ test('suit hinges stay aligned through boot impact and a lethal hit to the helme
     checkJoints(dead.points);
   }
 });
+
+test('fatal landing carries pre-contact velocity into the free joints and stops the boots',()=>{
+  const actor={...av,world:[],pose:[],center:k=>k==='Muzzle'?[-.25,.6,-.37]:av.center(k)};
+  const game={player:{x:0,z:0,vx:3,vz:0},altitude:-59,vertical:0,model:{},mode:'Carry'};
+  const r=startDeath(game,actor,null,0,{pose:sampleJoints(av),dt:1/60},20.6);
+  const arena={surface:()=>0,contact:()=>{}};
+  assert.equal(r.physics.velocity.pelvis[1],-20.6);
+  assert.ok(r.physics.velocity.pelvis[0]<-2.99);
+  simulatePhysics(r,arena,1/60);
+  assert.ok(r.points.leftFoot[1]>.09 && r.points.pelvis[1]<.85);
+  assert.ok(r.physics.velocity.skull[1]<-5);
+  simulatePhysics(r,arena,2.35);
+  for(const point of Object.values(r.points)) assert.ok(point.every(Number.isFinite) && point[1]>=0);
+  assert.ok(r.points.pelvis[1]<.6);
+});

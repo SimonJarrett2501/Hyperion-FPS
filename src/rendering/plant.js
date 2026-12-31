@@ -1,7 +1,8 @@
+import { indexProfiles } from '../physics/profiles.js';
 import { I, tr, diff, norm, cross } from '../core/math.js';
 import { makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
-import { blocks, fixtures, flights, signs, trucks, foundryZ } from '../levels/plant.js';
+import { blocks, fixtures, flights, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
 import { gates, datum, gateTop } from '../levels/gates.js';
 
 const finishes = {
@@ -31,17 +32,26 @@ export function plantMesh() {
   for(const {b,finish} of [...blocks].sort((a,b)=>a.b[2]-b.b[2])) cuboid(out,b,finish);
   // Straight sloping stringers and continuous handrails along the open flights.
   for(const {x,z,dir,height,length,width,base,across} of flights) {
-    if(across) continue;
-    const slope=dir*height/length, end=z+dir*length;
-    for(const side of [-1,1]) for(const [dy,h,finish] of [[-.12,.2,'iron'],[1.09,.075,'yellow']]) {
-      const a=x+side*width/2,y=datum+base+dy,start=out.length;
-      cuboid(out,[a-.04,y,Math.min(z,end),a+.04,y+h,Math.max(z,end)],finish);
+    const slope=dir*height/length, axis=across?0:2, origin=across?x:z;
+    const end=origin+dir*length;
+    const beams=[[-.12,.2,'iron'],[1.09,.075,'yellow']];
+    if(across) beams.push([.56,.06,'iron']);
+    for(const side of [-1,1]) for(const [dy,h,finish] of beams) {
+      const a=(across?z:x)+side*width/2,y=datum+base+dy,start=out.length;
+      const lo=Math.min(origin,end),hi=Math.max(origin,end);
+      cuboid(out,across ? [lo,y,a-.04,hi,y+h,a+.04] : [a-.04,y,lo,a+.04,y+h,hi],finish);
       for(let j=start;j<out.length;j+=14) {
-        out[j+1]+=slope*(out[j+2]-z);
-        const n=norm([out[j+3],out[j+4],out[j+5]-slope*out[j+4]]);
+        out[j+1]+=slope*(out[j+axis]-origin);
+        out[j+3+axis]-=slope*out[j+4];
+        const n=norm(out.slice(j+3,j+6));
         for(let k=0;k<3;k++) out[j+3+k]=n[k];
       }
     }
+  }
+  const panel=shutter();
+  for(const [x,z] of endShutters) {
+    for(let i=0;i<panel.length;i+=14)
+      out.push(x+panel[i],datum+panel[i+1],z+panel[i+2],...panel.subarray(i+3,i+14));
   }
   for(const [i,{x,y,z,w,dir}] of signs.entries()) {
     const a=x-dir*w*.49,b=x+dir*w*.49;
@@ -144,6 +154,7 @@ export function foundryMesh(buffer) {
 }
 
 export function preparePlant(world,map,bytes,buffer,objects,game) {
+  indexProfiles(bytes);
   const truck=clearPortals(world,map.batches[0][3]);
   map.lights.push(...fixtures);
   const parts=[], extra=[];

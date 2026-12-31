@@ -62,3 +62,12 @@ test('recovery camera clears walls at the centre and edges of the near plane', (
   assert.deepEqual(lens(jamb), [0, 0, 3]);
   assert.deepEqual(lens(jamb, 21 / 9), [0, 0, .88]);
 });
+
+test('lethal impact on geometry retains the fall receipt and shows collapse before transfer',()=>{
+  const r=reconstruction('fall',20.6);
+  assert.equal(r.cause,'fall');
+  assert.equal(r.impact,20.6);
+  assert.equal(stageAt(r.time).phase,'collapse');
+  assert.equal(stageAt(-.5).phase,'disperse');
+  assert.equal(stageAt(0).phase,'tunnel');
+});

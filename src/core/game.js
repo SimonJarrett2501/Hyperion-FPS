@@ -49,10 +49,22 @@ function deathArena(yaw, floor) {
     return ray(origin,[Math.sin(a),0,-Math.cos(a)]).t;
   });
   const altitude = game.altitude;
+  // A landing can be on a pipe, lower walkway or a sloping brace. Cache
+  // actual surface heights in the vicinity of the impact, in 8 cm cells.
+  const supports=new Map();
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return {
     surface(u,w,feet) {
       const wz = z-s*u-c*w;
+      if (wz>=219) {
+        const wx=x-c*u+s*w;
+        const key=Math.round(wx*12.5)+4096*Math.round(wz*12.5);
+        if(!supports.has(key)) {
+          const hit=game.plantRay([wx,floor+.24,wz],[0,-1,0],70);
+          supports.set(key,(hit.point?.[1] ?? plantFloor(wx,wz,floor,.24))-altitude);
+        }
+        return supports.get(key);
+      }
       if (wz>88) return plantFloor(x-c*u+s*w,wz,feet+altitude,.15)-altitude;
       if (wz>=58) return game.arena.surface(x-c*u+s*w,wz,feet+altitude)-altitude;
       if (wz>26.9 && z>26.9) return rampHeight(wz)-altitude;
@@ -67,9 +79,9 @@ function deathArena(yaw, floor) {
   };
 }
 
-function die(cause, shot) {
-  const r = reconstruction(cause);
-  if (cause !== 'fall') {
+function die(cause, shot, impact = 0) {
+  const r = reconstruction(cause,impact);
+  if (r.time < 0) {
     // Capture the live pose before releasing the weapon or cancelling a fall.
     const av = shot?.avatar ?? poseAt(game.model, game.mode, game.clock);
     const motion = game.footing && footingPose(game.footing);
@@ -79,7 +91,8 @@ function die(cause, shot) {
     r.arena = deathArena(yaw,r.site.y);
     const previous = game.lastBody;
     const dt = previous && game.time - previous.time;
-    r.rag = startDeath(game,av,shot,yaw,dt > 0 ? {pose:previous.pose,dt} : null);
+    const sample = impact ? game.flightSample : dt > 0 ? {pose:previous.pose,dt} : null;
+    r.rag = startDeath(game,av,shot,yaw,sample,impact);
   }
   game.lastBody = null;
   game.keys = {};
@@ -95,7 +108,8 @@ function die(cause, shot) {
   stopEffects('zoom-in');
   stopEffects('zoom-out');
   game.reconstruction = r;
-  if (cause === 'fall') beginTransfer();
+  if (r.time===0) beginTransfer();
+  else if (impact) noise('fall');
 }
 
 function reconstructTick(dt) {
@@ -193,7 +207,7 @@ function tick(dt) {
     }
   }
   const landing = verticalTick(dt);
-  if (landing && !game.vitals.health) return die('fall');
+  if (landing && !game.vitals.health) return die('fall',null,landing.impact);
   if (landing) loseBalance(landing.kind,false,landing.impact);
   const distance = Math.hypot(p.x - station.x, p.z - station.z, game.altitude);
   const goal = stationTarget(distance, false);

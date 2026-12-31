@@ -17,13 +17,14 @@ def read(index):
                          a['count'] * n, offset).reshape(-1,n)
 
 # Replace the solid entrance wall and uncut deck placeholders with walkable
-# spans, portals and switches. Retain the closed doors at the far end.
+# spans, portals and switches. Both sets of doors are assembled in the game. Keep the west wall (10)
+# and discard the second coplanar floor (827).
 chunks = []
 for i, mesh in enumerate(doc['meshes'], 1):
-    if 5 <= i <= 21 or 210 <= i <= 397: continue
+    if (5 <= i <= 397 and i != 10) or i == 827: continue
     p = mesh['primitives'][0]
     xyz = read(p['attributes']['POSITION']).astype(float)
-    if xyz[:,2].max() < -125: continue
+    if xyz[:,2].max() <= -123.94 or xyz[:,2].min() >= 123.94: continue
     if i >= 398: xyz[:,2] = np.clip(xyz[:,2], -123.94, 123.94)
     xyz[:,1] -= 61.85135
     # Give the molten channels clearance above the cast floor, including

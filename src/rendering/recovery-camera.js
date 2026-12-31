@@ -12,7 +12,7 @@ function view(game, aspect, eye, focus, body, fov) {
 }
 
 export function recoveryCamera(game, stage, aspect = 16 / 9) {
-  const { time, rag, startTurn } = game.reconstruction;
+  const { time, rag, startTurn, impact } = game.reconstruction;
   const { x, z } = game.player;
   if (time >= transit) {
     // Dolly along the inside wall, keeping the lens bank clear of the pack.
@@ -26,6 +26,24 @@ export function recoveryCamera(game, stage, aspect = 16 / 9) {
   const drop = step(0,.9,t);
   const body = mul(tr(x,game.altitude,z),rot(1,Math.PI-yaw));
   const focus = trans(body,rag.points.pelvis);
+  if (impact) {
+    // Keep the impact plane in frame as the hips drop. Pick the clearest
+    // oblique angle at contact, then follow the body without changing sides.
+    const r=game.reconstruction;
+    if(!r.angle) {
+      let best=-1;
+      for(const offset of [1.15,-1.15,2.45,-2.45,0,Math.PI]) {
+        const a=yaw+offset;
+        const dir=norm([Math.sin(a),.8,-Math.cos(a)]);
+        const room=game.shotRay(focus,dir,4.8).t;
+        if(room>best) { best=room; r.angle=dir; }
+      }
+    }
+    focus[1]=.48*focus[1]+.52*(r.site.y+.68);
+    const eye=vadd(focus,r.angle,4.35-.48*drop);
+    eye[1]+=.75*drop;
+    return view(game,aspect,eye,focus,body,58);
+  }
   const above = ray(focus, [0, 1, 0]).t;
   const forward = [Math.sin(yaw), 0, -Math.cos(yaw)];
   const clearance = ray(focus, forward).t;

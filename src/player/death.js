@@ -48,15 +48,20 @@ export function impulse(p,v,shot) {
 }
 
 const gunKeys = ['gun','tip','sight','stock'];
-export function startDeath(game,av,shot,yaw,previous) {
+export function startDeath(game,av,shot,yaw,previous,impact=0) {
   const {player,altitude,model} = game;
   const p = sampleBody(av);
   const inverse = rot(1,yaw-Math.PI);
-  const drift = trans(inverse,[player.vx,game.airborne ? game.vertical : 0,player.vz],0);
+  // integrateHeight already grounded the boots and zeroed the vertical speed.
+  // Restore the incoming velocity so the knees take load before the torso.
+  const vertical = impact ? -impact : game.airborne ? game.vertical : 0;
+  const drift = trans(inverse,[player.vx,vertical,player.vz],0);
   const v = {};
   for (const k in p) {
     v[k] = drift.map((speed,i)=> {
-      const gait = previous ? (p[k][i]-previous.pose[k][i])/previous.dt : 0;
+      const last = previous?.pose[impact ? names[k] : k];
+      const gait = last ? (p[k][i]-last[i])/previous.dt : 0;
+      if (impact) return speed + clamp(gait,-2.4,2.4);
       return clamp(speed*.56,-4,4) + clamp(gait,-2.4,2.4);
     });
   }
@@ -81,7 +86,12 @@ export function startDeath(game,av,shot,yaw,previous) {
     for (const k of gunKeys) v[k] = v.rightHand.slice();
     islands.push(island(p,gunKeys,true));
   }
-  impulse(p,v,shot && {...shot,dir:trans(inverse,shot.dir,0),
+  if (impact) {
+    // The boot contacts arrest the fall. Bias flexion in the knee plane,
+    // without imposing a scripted direction on the sliding upper body.
+    for(const side of sides) v[side+'Knee'][2]+=Math.min(2.5,.12*impact);
+    v.pelvis[2]-=.05*impact;
+  } else impulse(p,v,shot && {...shot,dir:trans(inverse,shot.dir,0),
     point:trans(inverse,diff(shot.point,[player.x,altitude,player.z]),0)});
   const world = av.world.slice();
   const avatar = {world,pose:av.pose.slice(),center:id=>world[model.ix[id]].subarray(12,15)};

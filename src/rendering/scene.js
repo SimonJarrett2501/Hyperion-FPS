@@ -65,6 +65,32 @@ const bridgeVisible = bridgeVisibility(
 );
 // Cover the entire one-metre sweep and the lever on either side of the leaf.
 const doorBounds = map.doors.map(({ x, z }) => [x - 1.7, -0.1, z - 1.7, x + 1.7, 2.4, z + 1.7]);
+// Shared air column for paint, emissive surfaces, signs and personnel.
+// Cap the endpoint before computing the colour so distant silhouettes cannot
+// reappear as changes of fog tint beyond the visibility limit.
+const haze = `
+uniform vec3 eye;
+float runnerLight(vec3 q) {
+  float x=abs(q.x);
+  float trunk=abs(x-22.);
+  float branch=length(vec2(max(22.-x,0.),abs(mod(q.z-344.,30.)-15.)));
+  float h=max(q.y+61.05,0.);
+  return exp(-.046*h-min(trunk,branch)/(4.+.36*h));
+}
+vec3 throughAir(vec3 surface,vec3 point) {
+  vec3 ray=point-eye;
+  float d=length(ray);
+  vec3 endPoint=eye+ray*min(1.,200./max(d,.01));
+  float mill=smoothstep(210.,240.,max(eye.z,endPoint.z));
+  vec3 mist=mix(vec3(.284,.251,.225),vec3(.175,.192,.215),mill);
+  if(mill>0.){
+    float glow=.25*runnerLight(mix(eye,endPoint,.24))+
+               .35*runnerLight(mix(eye,endPoint,.56))+.4*runnerLight(endPoint);
+    mist+=mill*vec3(.94,.296,.061)*glow;
+  }
+  float transmission=exp(-mix(.0108,.0068,mill)*d)*(1.-smoothstep(55.,200.,d));
+  return mix(mist,surface,transmission);
+}`;
 const scene = program(
   `
 layout(location=0) in vec3 point;
@@ -89,7 +115,8 @@ void main(){
   `
 flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
 uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs,plantLabels,gateFinish;
-uniform vec3 eye,flash,player;uniform float power,chamber;
+${haze}
+uniform vec3 flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
 vec2 repeat2(vec2 p){return abs(fract(p+.5)-.5);}
@@ -107,7 +134,7 @@ float dash(float z,float halfLength){
  float r=abs(mod(z+2.305,4.61)-2.305);
  return mix(1.-smoothstep(halfLength-a,halfLength+a,r),halfLength/2.305,smoothstep(1.,4.61,f));
 }
-void main(){
+void shade(){
  if(leaf==1 && p.x< -7.531)discard;
  bool shutter=st.x< -2.5;
  if(shutter && p.y>=${gateTop.toFixed(7)})discard;
@@ -328,12 +355,18 @@ void main(){
  if(p.z< -10.69 || kind==19 || (eye.z< -10.6 && p.z> -10.69 && p.z<30.)){
    float dust=1.-exp(-.0123*dist-.011*max(0.,-p.y-4.));
    col=mix(col*vec3(1.094,1.,.93),vec3(.766,.543,.401),dust);
- }else if(p.z>219.) {
-   col=mix(col,mix(vec3(.55,.235,.086),vec3(.16,.174,.19),smoothstep(-60.,4.,p.y)),1.-exp(-.0058*dist));
- }else col=mix(col,vec3(.284,.251,.225),1.-exp(-.0108*dist));
+ }
  col=max(vec3(0.),(col-.068)*1.074+.046);
  if(p.z< -140.)col=mix(col,valley(V),smoothstep(140.,${fadeEnd.toFixed(1)},-p.z));
  color=vec4(col,alpha);
+}
+void main(){
+ shade();
+ if(kind==12) return;
+ if(kind==19 || p.z< -10.69 || (eye.z< -10.6 && p.z<30.)){
+   float d=distance(p,eye);
+   if(d>110.) color.rgb=mix(color.rgb,valley((eye-p)/d),smoothstep(110.,200.,d));
+ }else color.rgb=throughAir(color.rgb,p);
 }`,
 );
 const soldier = program(
@@ -352,6 +385,7 @@ void main(){
 in vec3 nrm;in vec2 tc;uniform sampler2D atlas;uniform float emitting,plain,pulse;uniform vec3 source,exposure;
 in vec3 tint,pos;in vec2 lens; uniform float sight,heat;out vec4 color;
 uniform vec2 transfer;
+${haze}
 ${cells}
 ${suitMarks}
 void main(){
@@ -377,28 +411,30 @@ void main(){
    float rim=1.-smoothstep(0.,building?.055:.18,age);
    diffuse=mix(diffuse,vec3(.06,.60,1.32)+vec3(.9,.43,.1)*pow(rim,4.),rim);
  }
- color=vec4(diffuse+pulse*vec3(1.,.56,.211)*.132/(.113+dot(pos-source,pos-source)),1.);
+ diffuse+=pulse*vec3(1.,.56,.211)*.132/(.113+dot(pos-source,pos-source));
+ color=vec4(pos.z>26.5 ? throughAir(diffuse,pos) : diffuse,1.);
 }`,
 );
 const sprite = program(
   `
 layout(location=0) in vec3 markPosition;
 layout(location=1) in vec3 markUV;
-uniform mat4 pv;uniform vec3 center,ex,ey;uniform float style;
-out vec2 uv;out float visible;out vec3 grate;
+uniform mat4 pv;uniform vec3 center,ex,ey,viewer;uniform float style;
+out vec2 uv;out float visible,clarity;out vec3 grate;
 void main(){
- visible=1.;grate=vec3(0.);
+ visible=clarity=1.;grate=vec3(0.);
  if(style==2.){
    uv=markUV.xy;
    grate=vec3(markPosition.xz,markUV.z);
    visible=markUV.z>1.5?${gateTop.toFixed(7)}-markPosition.y:markUV.z>0.?markPosition.x+7.531:1.;
+   clarity=1.-smoothstep(55.,200.,distance(viewer,markPosition));
    gl_Position=pv*vec4(markPosition,1.);
    return;
  }
  uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=pv*vec4(center+ex*uv.x+ey*uv.y,1.);}
 `,
   `
-in vec2 uv;in float visible;in vec3 grate;uniform vec3 ink;uniform float style;out vec4 color;
+in vec2 uv;in float visible,clarity;in vec3 grate;uniform vec3 ink;uniform float style;out vec4 color;
 void main(){
  float d=length(uv);if(d>1.||visible<0.)discard;
  if(style>2.5){color=vec4(ink,.57*(1.-smoothstep(.0,1.,d)));return;}
@@ -416,7 +452,7 @@ void main(){
   }
   float q=sin(21.*atan(uv.y,uv.x))*.063+.052*cos(5.*atan(uv.y,uv.x));
   if(d>.85+q)discard;
-  color=vec4(ink*(.15+smoothstep(.4,.62,d+q)*.768),1.-smoothstep(.58,.89,d));return;
+  color=vec4(ink*(.15+smoothstep(.4,.62,d+q)*.768),clarity*(1.-smoothstep(.58,.89,d)));return;
  }
  color=vec4(ink*intensity,1.);
 }`,
@@ -722,6 +758,7 @@ function renderFrame(w, h) {
   // The squad now patrols from level start. Skip the entire group behind
   // the passage gate, then cull individuals outside the camera frustum.
   const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : combatants(game).filter(e=>{
+    if(Math.hypot(...diff(e.points.pelvis,eye))>=200) return false;
     if (e.dead) return true; // the dropped rifle can lie beyond the body
     const [x,y,z]=e.points.pelvis;
     return inView(pv,[x-2,y-2,z-2,x+2,y+2,z+2]);
@@ -761,6 +798,7 @@ function renderFrame(w, h) {
   if (game.marks.length) {
     gl.useProgram(sprite);
     mat4(sprite, 'pv', pv);
+    u3(sprite, 'viewer',eye);
     u3(sprite, 'ink', [.37,.325,.249]);
     u1(sprite, 'style', 2);
     drawMarks(game.marks);
@@ -785,7 +823,7 @@ function renderFrame(w, h) {
       billboard(pv, enemy.muzzle, rt.map(x=>x*.28), up.map(x=>x*.21), [2.3,1.16,.32], 1);
   }
   if (game.sparks.length)
-    for (let s of game.sparks)
+    for (let s of game.sparks) if(Math.hypot(...diff(s.p,eye))<200)
       billboard(
         pv,
         s.p,
@@ -801,6 +839,7 @@ function renderFrame(w, h) {
   mat4(soldier, 'pose[0]', av.pose);
   u1(soldier, 'pulse', fx);
   u3(soldier, 'source', muzzle);
+  u3(soldier, 'eye', eye);
   let lit = 0.97 + 0.074 * Math.cos(game.player.z * 1.256);
   u3(
     soldier,

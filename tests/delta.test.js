@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ground, warehouse } from '../src/combat/arena.js';
 import { initBattle, restartBattle, battleTick, rpkHit } from '../src/combat/battle.js';
-import { freshVitals, takeHit, trace } from '../src/combat/damage.js';
+import { absorption, freshVitals, takeHit, trace } from '../src/combat/damage.js';
 import { collapse, simulate } from '../src/combat/ragdoll.js';
 import { balance } from '../src/combat/balance.js';
 import { cross, diff, dot, norm } from '../src/core/math.js';
@@ -27,31 +27,28 @@ function advance(g, t) {
   for (let i = 0; i < Math.round(t * 60); i++) battleTick(g, 1 / 60, io);
 }
 
-test('localized damage stages, last point of chest protection and exposed face', () => {
+test('partial hits accumulate on one limb while the exposed face remains lethal', () => {
   const v = freshVitals();
   assert.equal(takeHit(v, 'left-thigh', false), false);
   assert.equal(v.health, 100);
-  assert.equal(v.armour, 94);
+  assert.equal(v.armour, 98.8);
   assert.deepEqual(v.zones, {});
-  for (let i = 1; i <= 4; i++) {
-    takeHit(v, 'left-thigh', false);
-    assert.equal(v.zones['left-thigh'], i);
-    assert.equal(v.zones['right-thigh'], undefined);
-  }
+  for (let i=0; i<4; i++) takeHit(v,'left-thigh',false);
+  assert.equal(v.zones['left-thigh'],1);
+  assert.equal(v.zones['right-thigh'],undefined);
   const before = v.health;
   v.armour = 1;
   takeHit(v, 'left-chest', false);
-  assert.equal(v.health, before);
-  assert.equal(v.armour, 0);
-  takeHit(v, 'right-chest', false);
   assert.ok(v.health < before);
+  assert.equal(v.armour, 0);
   const fresh = freshVitals();
   takeHit(fresh, 'face', false);
-  assert.ok(fresh.health > 0);
+  assert.equal(fresh.health,100);
   takeHit(fresh, 'head', true);
   assert.ok(fresh.health > 0);
   takeHit(fresh, 'face', true);
-  assert.equal(fresh.health, 0);
+  assert.equal(fresh.health,0);
+  assert.equal(fresh.zones.head,4);
 });
 
 test('nearest capsule wins up to the scenery distance', () => {
@@ -250,18 +247,20 @@ test('a rifle against the wall and a rolling casualty do not launch on short fra
   }
 });
 
-test('both breastplate halves absorb hits without wound colours or a damage flash', () => {
-  const v = freshVitals();
-  for (let i = 0; i < 10; i++) {
-    assert.equal(takeHit(v, i % 2 ? 'left-chest' : 'right-chest', false), false);
-    assert.equal(v.armour, 100 - (i + 1) * 10);
-    assert.equal(v.health, 100);
-    assert.equal(v.flash, 0);
-    assert.deepEqual(v.zones, {});
+test('both halves of the breastplate use pre-impact condition and a shared 50-hit budget', () => {
+  let v=freshVitals();
+  for (let i=0;i<50;i++) {
+    if (!v.health) v={...freshVitals(), armour:v.armour};
+    const before=v.health;
+    const zone=i%2 ? 'left-chest' : 'right-chest';
+    assert.equal(takeHit(v,zone,false),i!==0);
+    assert.equal(v.armour,100-2*(i+1));
+    if (!i) {
+      assert.equal(v.flash,0);
+      assert.equal(v.health,100);
+      assert.deepEqual(v.zones,{});
+    } else assert.ok(v.health<before);
   }
-  assert.equal(takeHit(v, 'left-chest', false), true);
-  assert.equal(v.health, 82);
-  assert.deepEqual(v.zones, { 'left-chest': 1 });
 });
 
 test('a distant stop settles into a tighter crouched burst, a close one stays upright', () => {
@@ -296,23 +295,16 @@ test('a distant stop settles into a tighter crouched burst, a close one stays up
   assert.ok(balance.crouchedSpread < balance.spread && balance.spread > 0.033);
 });
 
-test('armour before impact controls exponential damage except for the plate and open face', () => {
-  function loss(zone, armour, open = false) {
-    const v = { ...freshVitals(), armour };
-    takeHit(v, zone, open);
-    return 100 - v.health;
-  }
-  for (const zone of ['head', 'face', 'right-abdomen', 'left-foot']) {
-    assert.equal(loss(zone, 100), 0);
-    const hits = [100, 75, 50, 25, 0].map(a => loss(zone, a));
-    for (let i = 2; i < hits.length; i++) {
-      assert.ok(hits[i] - hits[i - 1] > hits[i - 1] - hits[i - 2]);
+test('metal, breastplate and suit have separate protection curves even at zero condition', () => {
+  for (let a=0;a<=100;a++) {
+    assert.ok(Math.abs(absorption('metal',a)-(.10+.009*a))<1e-10);
+    assert.ok(Math.abs(absorption('suit',a)-.001*a)<1e-10);
+    if (a<100) {
+      assert.ok(absorption('plate',a)>absorption('metal',a));
+      assert.ok(absorption('plate',a+1)>absorption('plate',a));
     }
   }
-  assert.ok(Math.abs(loss('left-abdomen', 50) - 2) < .2);
-  assert.ok(Math.abs(loss('left-abdomen', 5) - 20) < .5);
-  assert.equal(loss('right-chest', 5), 0);
-  assert.equal(loss('face', 100, true), 100);
+  assert.deepEqual([100,50,0].map(a=>absorption('plate',a)),[1,.75,.25]);
 });
 
 function kill(g, id) {

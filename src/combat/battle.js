@@ -1,5 +1,5 @@
 import { advanceRounds, flyby, impact, launch, shotSpread } from './ballistics.js';
-import { clamp, diff, mixv, norm } from '../core/math.js';
+import { clamp, diff, mixv, norm, vadd } from '../core/math.js';
 import { plantFloor } from '../physics/plant.js';
 import { gallery, bay, lookoutHalfWidth } from '../levels/plant.js';
 import { combatants } from './roster.js';
@@ -7,7 +7,7 @@ import { warehouse, ground, onApproach } from './arena.js';
 import { advanceReaction, hitMotion } from './hitReaction.js';
 import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
-import { category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
+import { defaultLayer, category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
 import { newVoices, updateVoices } from './voices.js';
 import { balance } from './balance.js';
 
@@ -347,15 +347,17 @@ function stepGunfire(g,dt,io,eye) {
       const stop=delta.hit?.t ?? limit;
       const hit=trace(io.player(),p,dir,stop);
       if(hit) {
-        if(g.vitals.armour>0 && !(hit.zone==='face' && io.visorOpen))
-          impact(io.sound,true,hit.point);
-        if(io.suitHit) {
-          // A render triangle can sit just behind the capsule, even when
-          // the contact lands at the very end of this integration step.
-          const wall=(g.shotRay ?? io.ray)(p,dir,hit.t+.5);
-          io.suitHit(p,dir,wall.t);
+        const exposed = hit.zone==='face' && io.visorOpen;
+        let layer = defaultLayer(hit.zone);
+        if(io.suitHit && !exposed) {
+          // The outer plate may lie just before a substep boundary while
+          // its capsule is just after it. Include that part of the flight.
+          const back = Math.min(round.distance,.5);
+          const wall = (g.shotRay ?? io.ray)(p,dir,hit.t+.5);
+          layer = io.suitHit(vadd(p,dir,-back),dir,back+wall.t) ?? layer;
         }
-        if(takeHit(g.vitals,hit.zone,io.visorOpen)) io.hurt(hit,dir);
+        if (!exposed && layer !== 'suit') impact(io.sound,true,hit.point);
+        if (takeHit(g.vitals,hit.zone,io.visorOpen,layer)) io.hurt(hit,dir);
         return hit;
       }
       if(!round.whistled) round.whistled=flyby(io.sound,eye,p,dir,stop);

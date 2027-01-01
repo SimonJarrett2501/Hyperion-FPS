@@ -1,4 +1,5 @@
 import { advanceWounds, abdomenWound, legWound, legsImpaired } from './wounds.js';
+import { setWound } from '../combat/damage.js';
 import { balance } from '../combat/balance.js';
 import { sprintLimit } from '../levels/atmosphere.js';
 import { step, tr } from '../core/math.js';
@@ -25,7 +26,7 @@ export function treatmentTick(g, dt, sound) {
     const start = g.injection;
     g.injection += dt;
     if (start < contactTime && g.injection >= contactTime) {
-      g.treatment = { time: 0, missing: balance.health - v.health, wounds: Object.entries(v.zones) };
+      g.treatment = { time: 0, missing: balance.health - v.health, wounds: Object.entries(v.loss) };
       sound('heal');
       dt = g.injection - contactTime;
     }
@@ -41,9 +42,8 @@ export function treatmentTick(g, dt, sound) {
     const a = before / healSeconds, b = Math.min(1, dose.time / healSeconds);
     v.health += (b - a) * dose.missing;
     if (v.health >= balance.health - 1e-8) v.health = balance.health;
-    for (const [id, level] of dose.wounds) {
-      const healed = Math.floor(level*b) - Math.floor(level*a);
-      if (healed && (v.zones[id] -= healed) <= 0) delete v.zones[id];
+    for (const [id, hp] of dose.wounds) {
+      setWound(v,id,(v.loss[id] || 0) - hp*(b-a));
     }
   }
   if (dose.time >= effectSeconds - 1e-8) g.treatment = null;

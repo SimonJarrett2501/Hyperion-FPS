@@ -1,4 +1,4 @@
-import { suitSurface } from '../physics/suit.js';
+import { suitSurface, suitMask } from '../physics/suit.js';
 import { gl, createBuffer } from './webgl.js';
 
 async function decode(src) {
@@ -21,12 +21,25 @@ async function decode(src) {
   }
   const ib = get(g.skins[0].inverseBindMatrices),
     textures = [];
+  const body = g.nodes.find(o => o.skin != null);
+  const surface = g.meshes[body.mesh].primitives.find(p => !g.materials[p.material].emissiveFactor);
+  const atlas = g.materials[surface.material].pbrMetallicRoughness.baseColorTexture;
+  let mask;
   for (const item of g.images) {
     const v = g.bufferViews[item.bufferView],
       off = base + (v.byteOffset || 0),
       image = await createImageBitmap(
         new Blob([bytes.slice(off, off + v.byteLength)], { type: item.mimeType }),
       );
+    if (atlas && item === g.images[g.textures[atlas.index].source] && image.width) {
+      // Reuse the decoded image. Never read back a texture during combat.
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image,0,0);
+      mask = suitMask(ctx.getImageData(0,0,image.width,image.height));
+    }
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -75,7 +88,7 @@ async function decode(src) {
             js = g.skins[0].joints;
           if (!g.materials[p.material].emissiveFactor) {
             suit = suitSurface(get(p.attributes.POSITION), indices, j, get(p.attributes.WEIGHTS_0),
-              js.map(id=>g.nodes[id].name));
+              js.map(id=>g.nodes[id].name), get(p.attributes.TEXCOORD_0), mask);
           }
           function select(re) {
             let ids = [];

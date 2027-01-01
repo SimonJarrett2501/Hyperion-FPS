@@ -18,7 +18,8 @@ export const balance = {
   muzzleSpeed: { rpk: 745, ak: 715 }, // m/s, 7.62 mm RPK and AKM references
   rpk: { head: 32, torso: 17, limb: 13 },
   ak: { head: 32, chest: 18, torso: 25, limb: 12 },
-  wear: { head: 14, torso: 10, limb: 6 },
-  // At half armour the normalized exponential passes 1 / (sqrt(121) + 1).
-  damageBase: 121,
+  wear: { head: 14/5, torso: 10/5, limb: 6/5 },
+  // Equivalent unabsorbed AKM rounds to reach red.
+  redHits: { head: 2, chest: 2, torso: 4, limb: 4 },
+  yellowReserve: 10,
 };

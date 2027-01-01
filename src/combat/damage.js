@@ -1,37 +1,91 @@
 import { vadd, diff, dot, mixv, trans, norm } from '../core/math.js';
 import { balance } from './balance.js';
 
+// Helios has one head, two chest halves, two abdominal halves and five
+// limb segments per side. Half the local red threshold is the top of yellow.
+const groups = {head:1, chest:2, torso:2, limb:10};
+const yellowWeight = Object.entries(groups).reduce((sum,[group,count]) =>
+  sum + count * balance.ak[group] * balance.redHits[group] / 2, 0);
+const hpScale = (balance.health - balance.yellowReserve) / yellowWeight;
+const region = id => id.endsWith('chest') ? 'chest' : category(id);
+const fatal = id => id==='head' || id.endsWith('chest');
+
+// Keep exact HUD and stamina thresholds stable across fractional hits.
+function remaining(hp) {
+  if (Math.abs(hp - balance.yellowReserve) < 1e-8) return balance.yellowReserve;
+  return hp < 1e-8 ? 0 : hp;
+}
+
 export function freshVitals() {
-  return { health: balance.health, armour: balance.armour, zones: {}, flash: 0, hit: 0 };
+  return { health: balance.health, armour: balance.armour, zones: {}, loss: {}, flash: 0, hit: 0 };
 }
 export const damageColors = ['#78b9fa', '#53f389', '#ffdf3d', '#ff8b25', '#ff333e'];
-export function takeHit(vitals, zone, open) {
-  const group = category(zone);
-  const armour = vitals.armour;
-  const exposed = zone === 'face' && open;
-  const part = group === 'head' ? 'head' : zone;
-  const plate = zone.endsWith('chest');
-  if (armour > 0 && !exposed) {
-    vitals.armour = Math.max(0, vitals.armour - balance.wear[group]);
-    // The last intact point still absorbs this shot. Only wounds update Helios.
-    if (plate || armour === balance.armour) return false;
+
+// Keep fractional HP even between colour changes and beyond red on a limb.
+export function setWound(v, id, hp) {
+  if (hp <= 1e-8) {
+    delete v.loss[id];
+    delete v.zones[id];
+    return;
   }
-  // Cap the HUD colour only. A new hit on a red zone must survive an earlier dose.
-  vitals.zones[part] = (vitals.zones[part] || 0) + 1;
-  vitals.flash = 0.32;
-  if (exposed) {
-    vitals.exposedFace = true;
-    vitals.zones.head = 4;
-    vitals.health = 0;
+  const group = region(id);
+  const fraction = hp / (balance.ak[group] * balance.redHits[group] * hpScale);
+  v.loss[id] = hp;
+  if (fraction >= 1-1e-10) v.zones[id] = 4;
+  else if (fraction > .5+1e-10) v.zones[id] = 3;
+  else if (fraction > .25+1e-10) v.zones[id] = 2;
+  else v.zones[id] = 1;
+}
+
+// Unlocalised causes (a fall or hypoxia) end at the station. Only surviving
+// green and yellow injuries count against the reconstructed soldier's HP.
+export function rebuiltVitals(previous) {
+  const v = freshVitals();
+  v.armour = previous.armour;
+  v.marks = previous.marks;
+  for (const [id, hp] of Object.entries(previous.loss ?? {})) {
+    if (previous.zones[id] >= 3) continue;
+    setWound(v,id,hp);
+    v.health -= hp;
+  }
+  v.health = remaining(v.health);
+  return v;
+}
+
+export function defaultLayer(zone) {
+  if (zone.endsWith('chest')) return 'plate';
+  if (zone.endsWith('abdomen')) return 'suit';
+  return 'metal';
+}
+
+export function absorption(layer, armour) {
+  const a = armour / balance.armour;
+  if (layer === 'suit') return .1*a;
+  // Each half of wear doubles the previous loss of protection: 25, then 50 points.
+  if (layer === 'plate') return 1.25 - .25 * 4**(1-a);
+  return .1 + .9*a;
+}
+
+export function takeHit(v, zone, open, layer = defaultLayer(zone)) {
+  if (v.health <= 0) return false;
+  if (zone === 'face' && open) {
+    v.exposedFace = true;
+    setWound(v,'head',balance.ak.head * balance.redHits.head * hpScale);
+    v.health = 0;
+    v.flash = .32;
     return true;
   }
-  // Use the armour before this shot. Normalize the curve to 0 at full and 1 at empty.
-  const wear = 1 - armour / balance.armour;
-  const fraction = (balance.damageBase ** wear - 1) / (balance.damageBase - 1);
-  const amount = balance.ak[plate ? 'chest' : group] * fraction;
-  vitals.health = Math.max(0, vitals.health - amount);
+  const group = category(zone), id = group === 'head' ? 'head' : zone;
+  const passed = 1 - absorption(layer,v.armour);
+  v.armour = Math.max(0, v.armour - balance.wear[group]);
+  if (passed <= 0) return false;
+  const hp = balance.ak[region(id)] * passed * hpScale;
+  setWound(v,id,(v.loss[id] || 0) + hp);
+  v.flash = .32;
+  v.health = fatal(id) && v.zones[id] === 4 ? 0 : remaining(v.health-hp);
   return true;
 }
+
 export function category(zone) {
   return zone === 'head' || zone === 'face'
     ? 'head'

@@ -18,7 +18,7 @@ void wearSuit(inout vec3 base,inout vec3 n, vec3 pos) {
     if(dot(d,d)>1. || abs(dot(d,plane.xyz))>.28 || abs(dot(face,plane.xyz))<.52) continue;
     // Nomex is the warm brown portion of the suit atlas. Ignore hard
     // chest plates, the visor lens and the exposed face under the visor.
-    bool cloth=hit.w<1.5 && nomex;
+    bool cloth=hit.w>2.5 || (hit.w<1.5 && nomex);
     if(!cloth && (hit.w<.5 || glass)) continue;
     vec3 tangent=normalize(cross(plane.xyz,abs(plane.y)>.91?vec3(1,0,0):vec3(0,1,0)));
     vec2 q=vec2(dot(d,tangent),dot(d,cross(plane.xyz,tangent)));

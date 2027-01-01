@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {tr} from '../src/core/math.js';
+import {I,tr} from '../src/core/math.js';
 import {initBattle, battleTick, restartBattle} from '../src/combat/battle.js';
 import {launch, advanceRounds} from '../src/combat/ballistics.js';
 import {makeMesh, traceSurfaces} from '../src/physics/surfaces.js';
 import {writeMarks} from '../src/physics/decals.js';
+import {stampSuit, suitSurface} from '../src/physics/suit.js';
 import {GRAVITY} from '../src/physics/kinematics.js';
 
 const {cargo}=JSON.parse(readFileSync(new URL('../assets/maps/sg1.json',import.meta.url)));
@@ -86,7 +87,7 @@ test('a Delta round hits only the suit pose present on arrival, not the launch p
     g.enemies=[];
     let x=dodge?0:.65, marks=0;
     const calls=[];
-    const io={eyeY:1.7,ray:air,sound:k=>calls.push(k),suitHit:()=>marks++,
+    const io={eyeY:1.7,ray:air,sound:k=>calls.push(k),suitHit:()=>{ marks++; return 'plate'; },
       player:()=>[['left-chest','chest',[x,1.35,25],[x,1.65,25],.14]]};
     const b=launch(g,[0,1.5,0],forward,{});
     battleTick(g,.015,io);
@@ -94,7 +95,7 @@ test('a Delta round hits only the suit pose present on arrival, not the launch p
     assert.equal(marks,0);
     x=g.player.x=dodge ? .65 : 0;
     for(let i=0;i<4;i++) battleTick(g,.01,io);
-    assert.equal(g.vitals.armour,dodge?100:90);
+    assert.equal(g.vitals.armour,dodge?100:98);
     assert.equal(marks,dodge?0:1);
     assert.equal(calls.filter(k=>k==='bullet-flyby').length,dodge?1:0);
     if(!dodge) near(b.p[2],24.86);
@@ -157,4 +158,21 @@ test('an actual Delta burst leaves the animated muzzle when the cooldown expires
   start.forEach((x,i)=>near(x,e.muzzle[i]));
   near(Math.hypot(round.v[0],round.v[1]+GRAVITY*t,round.v[2]),715);
   assert.equal(g.vitals.armour,100);
+});
+
+test('a Delta bullet keeps the outer layer when it crosses the skin one tick before the capsule',()=>{
+  const g=world();
+  g.enemies=[];
+  const mesh=suitSurface(new Float32Array([-1,1,5.9, 1,1,5.9, 0,2,5.9]),
+    [0,1,2],Array(12).fill(0),[1,0,0,0,1,0,0,0,1,0,0,0],['Spine']);
+  const io={eyeY:1.7,ray:air,sound(){},hurt(){},
+    player:()=>[['left-chest','chest',[0,1.35,6.15],[0,1.65,6.15],.14]],
+    suitHit:(o,d,t)=>stampSuit(g.vitals,mesh,I,I,o,d,t)};
+  launch(g,[0,1.5,0],forward,{});
+  battleTick(g,1/120,io);
+  assert.equal(g.vitals.health,100);
+  battleTick(g,1/120,io);
+  assert.equal(g.vitals.marks.length,1);
+  assert.ok(g.vitals.loss['left-chest']>0);
+  assert.equal(g.vitals.armour,98);
 });

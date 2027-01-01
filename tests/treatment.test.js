@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshVitals, takeHit } from '../src/combat/damage.js';
+import { freshVitals, takeHit, setWound } from '../src/combat/damage.js';
 import { launch, steer, speeds, GRAVITY } from '../src/physics/kinematics.js';
 import { survivalTick } from '../src/levels/atmosphere.js';
 import { contactTime } from '../src/player/injection.js';
 import { beginInjection, treatmentTick, repair, stamina, sideEffect } from '../src/player/treatment.js';
 
 function patient() {
+  const vitals = { ...freshVitals(), health:20, armour:12 };
+  setWound(vitals,'head',6);
   return {
-    vitals: { ...freshVitals(), health: 20, armour: 12, zones: { head: 2 } },
+    vitals,
     air: { exposure: 0, vision: 0 }, player: { vx: 0, vz: 0 },
     keys: { KeyW: true, ShiftLeft: true }, yaw: 0, recovery: 0,
   };
@@ -48,10 +50,10 @@ test('Only wounds present at contact heal. No injections at full health or after
   beginInjection(g);
   const tick = () => treatmentTick(g, 1/60, () => {});
   for (let i=0; i<720; i++) tick();
-  g.vitals.health -= 14;
-  g.vitals.zones.head++;
+  g.vitals.health -= 2;
+  setWound(g.vitals,'head',g.vitals.loss.head+2);
   for (let i=0; i<2400; i++) tick();
-  assert.ok(Math.abs(g.vitals.health-86)<1e-8);
+  assert.ok(Math.abs(g.vitals.health-98)<1e-8);
   assert.deepEqual(g.vitals.zones, {head: 1});
   assert.equal(g.treatment, null);
   for (const hp of [0,100]) {
@@ -115,11 +117,12 @@ test('The kit is reusable, restores only armour and stays silent at full armour'
 test('A wound sustained at the maximum indicator colour is still present after healing', () => {
   const g = patient();
   g.vitals.armour = 94;
-  g.vitals.zones.head = 4;
+  setWound(g.vitals,'left-hand',16);
+  assert.equal(g.vitals.zones['left-hand'],4);
   beginInjection(g);
   treatmentTick(g, contactTime, () => {});
-  takeHit(g.vitals, 'head', false);
+  takeHit(g.vitals, 'left-hand', false);
   treatmentTick(g, 20, () => {});
-  assert.equal(g.vitals.zones.head, 1);
+  assert.equal(g.vitals.zones['left-hand'],1);
   assert.ok(g.vitals.health < 100);
 });

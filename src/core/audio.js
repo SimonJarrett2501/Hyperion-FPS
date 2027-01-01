@@ -190,8 +190,8 @@ function noise(k, volume = 1, point) {
     node.start(now, hits[index], length);
   } else node.start(0, offset);
 }
-// Both renders share a playhead. Only the open microphone feeds the room.
-// Coughing and the sealed helmet bypass the external pressure filter too.
+// Both renders share a playhead. Only the sealed helmet bypasses the world
+// mix. Gasping goes through the same low-pressure gain and filter as footsteps.
 let playerSpeech;
 const breathingLoops = new WeakMap();
 export function syncSpeech() {
@@ -224,7 +224,7 @@ export function syncSpeech() {
       node.onended = () => active.delete(node);
       active.add(node);
       bus.gain.value = breathing || open === game.open ? level : 0;
-      node.connect(bus).connect(open ? game.mix.input : game.mix.master);
+      node.connect(bus).connect(name === 'helmet' ? game.mix.master : game.mix.input);
       tracks.push({ node, gain: bus.gain, open, level });
       if (breathing) {
         if (!breathingLoops.has(buffer)) breathingLoops.set(buffer, loopEnd(buffer, .08));

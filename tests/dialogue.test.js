@@ -145,6 +145,7 @@ test('synchronised sources switch routes mid-take, respect stasis and stop the b
   tick(game);
   syncSpeech();
   assert.ok(nodes[2].loop && closed.stopped && open.stopped);
+  assert.equal(nodes[2].bus.dest,game.mix.input);
   game.air.exposure=0;
   tick(game);
   syncSpeech();

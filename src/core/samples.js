@@ -77,6 +77,7 @@ export async function loadSamples(clips, keys = Object.keys(samples)) {
     try {
       const url = new URL('../../assets/audio/' + key + '.mp3', import.meta.url);
       if (key === 'rpk-shot' || key === 'delta-shot') url.search = '?v=acoustic1';
+      if (key.startsWith('infantryman/')) url.search = '?v=pitch80';
       const response = await fetch(url);
       if (!response.ok) throw new Error(String(response.status));
       clips[key] = await decoder.decodeAudioData(await response.arrayBuffer());

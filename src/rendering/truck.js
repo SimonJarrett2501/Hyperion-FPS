@@ -35,6 +35,23 @@ function rod(out,a,b,r,color,n=10) {
     tri(out,a,D,A,color);tri(out,b,B,C,color);
   }
 }
+// Bake planar detail UVs once in the unposed mesh. Use one projection per
+// triangle so smooth normals cannot switch axes as the part rotates.
+function bakeDetailUV(data) {
+  for(let i=0;i<data.length;i+=42) {
+    const a=data.subarray(i,i+3);
+    const ab=diff(data.subarray(i+14,i+17),a);
+    const ac=diff(data.subarray(i+28,i+31),a);
+    const [x,y,z]=cross(ab,ac).map(Math.abs);
+    const top=y>Math.max(x,z);
+    const u=!top && x>z ? 2:0, v=top ? 2:1;
+    for(let j=i;j<i+42;j+=14) {
+      data[j+6]=data[j+u];
+      data[j+7]=data[j+v];
+      data[j+12]=-2; // local detail, no static lightmap
+    }
+  }
+}
 function cab(out,doors,rim) {
   const B=(...args)=>box(out,...args);
   B(.82,.84,0,1.74,.08,1.91,iron);
@@ -172,6 +189,7 @@ export function prepareTruck(source,buffer,objects,game) {
   cab(body,doors,rim);
   for(const p of parts) {
     const data=new Float32Array(p.data);
+    bakeDetailUV(data);
     p.vao=buffer(data);
     p.count=data.length/14;
     objects.push({mesh:makeMesh(data,Array.from({length:p.count/3},(_,i)=>i*42)),matrix:p.matrix,truck:true});

@@ -202,7 +202,8 @@ void shade(){
  vec3 an=abs(N);
  vec2 u=an.y>.72?p.xz:(an.x>an.z?vec2(p.z,p.y):p.xy);
  // Door leaf, glass and handle UVs are baked in their own local frames.
- if(shutter) u=tc;
+ bool truckUV=st.x< -1.5 && !shutter;
+ if(shutter || truckUV) u=tc;
  bool moving=st.y< -1.5;
  vec4 tex=moving?vec4(.5):texture(detail,u*.427);
  vec4 slow=moving?vec4(.5):texture(detail,u*.111+vec2(.13,.29));
@@ -314,7 +315,7 @@ void shade(){
    }
  }else{
    d*=1.+.167*g+.097*small+.113*frost;
-   if(kind==7){d*=.81+.33*aa(fract((p.y+u.x)*28.)-.5,.123);shine=.02;}
+   if(kind==7){d*=.81+.33*aa(fract(((truckUV?u.y:p.y)+u.x)*28.)-.5,.123);shine=.02;}
    else shine=kind==10?.34:.095;
  }
  if(kind==5 && p.z>${deckEnd.toFixed(3)}){color=vec4(d*1.22,1.);return;}

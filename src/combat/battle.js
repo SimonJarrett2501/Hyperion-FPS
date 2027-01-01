@@ -4,6 +4,7 @@ import { plantFloor } from '../physics/plant.js';
 import { gallery, bay, lookoutHalfWidth } from '../levels/plant.js';
 import { combatants } from './roster.js';
 import { warehouse, ground, onApproach } from './arena.js';
+import { advanceReaction, hitMotion } from './hitReaction.js';
 import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
 import { category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
@@ -59,7 +60,7 @@ function soldier(i,x,y,z) {
     stride: 0,
     duck: 0,
     rollProgress: 0,
-    hurt: 0,
+    reaction: null,
     recoil: 0,
     flash: 0,
     mode: 'run',
@@ -446,7 +447,7 @@ export function battleTick(g, dt, io) {
       simulate(e, e.office ? controlRoom : g.arena, dt);
       continue;
     }
-    e.hurt = Math.max(0, e.hurt - dt * 5);
+    advanceReaction(e,dt);
     e.recoil = Math.max(0, e.recoil - dt * 8);
     e.flash = Math.max(0, e.flash - dt);
     if (e.office) {
@@ -496,11 +497,9 @@ export function rpkHit(g, origin, dir, limit) {
 function woundDelta(g,{target,hit},dir) {
   if (!target.office) g.deployment.hit = true;
   target.hp = Math.max(0, target.hp - balance.rpk[category(hit.zone)]);
-  target.hurt = 1;
   target.seen = 6;
   g.vitals.hit = 0.15;
-  if (!target.hp) {
-    collapse(target, dir, hit.bone);
-  }
+  if (!target.hp) collapse(target, dir, hit.bone, hit.point);
+  else target.reaction = hitMotion(target.points, hit.point, dir, hit.bone);
   return true;
 }

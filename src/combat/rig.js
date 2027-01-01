@@ -12,6 +12,7 @@ import {
   step,
   clamp,
 } from '../core/math.js';
+import { react } from './hitReaction.js';
 import { balance } from './balance.js';
 
 export const joints = {
@@ -55,6 +56,7 @@ function hinge(a, b, pole, l, r) {
 }
 export function animate(e) {
   const p = (e.points = {});
+  const poles = e.reaction && {};
   const cycle = e.phase,
     run = e.stride,
     low = e.duck;
@@ -64,7 +66,7 @@ export function animate(e) {
   const turn = e.rollProgress;
   const tuck = step(0, 0.26, turn) * (1 - step(0.72, 1, turn));
   const bob = run * 0.033 * Math.cos(2 * cycle);
-  const tilt = 0.07 + run * 0.13 + low * 0.23 + e.hurt * 0.19;
+  const tilt = 0.07 + run * 0.13 + low * 0.23;
   const spine = rot(0, tilt + tuck * 0.78);
   const neck = trans(spine, [0, 0.605, 0]);
   p.pelvis = [0, 0, 0];
@@ -85,7 +87,8 @@ export function animate(e) {
     const hip = (p[s + 'Hip'] = [k * 0.116, 0, 0]);
     const shoulder = (p[s + 'Shoulder'] = trans(spine, [k * 0.197, 0.536, 0]));
     const hand = (p[s + 'Hand'] = trans(gun, k > 0 ? [0.019, 0.045, 0.294] : [0, 0, 0]));
-    p[s + 'Elbow'] = hinge(shoulder, hand, [k * 0.57, -1, -0.22], 0.323, 0.292);
+    const elbowPole = [k * 0.57, -1, -0.22];
+    p[s + 'Elbow'] = hinge(shoulder, hand, elbowPole, 0.323, 0.292);
     const swing = k * Math.sin(cycle);
     const lift = Math.max(0, k * Math.cos(cycle));
     // Tuck in the rotating torso frame. Otherwise the foot can start a
@@ -99,24 +102,27 @@ export function animate(e) {
       trans(spine, [k * 0.155, -0.23, 0.235]),
       tuck,
     ));
-    p[s + 'Knee'] = hinge(
-      hip,
-      ankle,
-      mixv([k * (0.1 + 0.31 * low), 0.04, 1], trans(spine, [k * 0.1, 0.04, 1]), tuck),
-      0.425,
-      0.421,
-    );
+    const kneePole = mixv([k * (0.1 + 0.31 * low), 0.04, 1], trans(spine, [k * 0.1, 0.04, 1]), tuck);
+    p[s + 'Knee'] = hinge(hip, ankle, kneePole, 0.425, 0.421);
+    if (poles) {
+      poles[s+'Elbow'] = elbowPole;
+      poles[s+'Knee'] = kneePole;
+    }
   }
   const roll = mul(rot(2, tuck * 0.38), rot(0, Math.PI * 2 * turn));
   const root = mul(rot(1, e.yaw), roll);
   for (const key in p) p[key] = trans(root, p[key]).map((x) => x * scale);
-  // Fit the rolling body to the floor using the lowest live joint.
+  let gunRotation = mul(root, aim);
+  if (poles) {
+    for (const key in poles) poles[key] = trans(root,poles[key],0);
+    gunRotation = mul(react(e, hinge, tuck, poles),gunRotation);
+  }
+  // Fit the rolling body to the floor using the lowest joint after the hit.
   let y = Infinity;
   for (const key in p) y = Math.min(y, p[key][1] - radius(key));
   const pivot = [e.x, e.y - y, e.z];
   for (const key in p) p[key] = vadd(p[key], pivot);
   p.gun = p.rightHand.slice();
-  const gunRotation = mul(root, aim);
   p.tip = vadd(p.gun, trans(gunRotation, [0, 0, 0.649]));
   p.stock = vadd(p.gun, trans(gunRotation, [0, 0, -0.307]));
   p.sight = vadd(p.gun, trans(gunRotation, [0, 0.101, 0]));

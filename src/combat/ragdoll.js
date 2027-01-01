@@ -1,4 +1,5 @@
 import { vadd, diff, dot, clamp } from '../core/math.js';
+import { hitMotion, hitVelocity } from './hitReaction.js';
 import { selfContact } from './selfContact.js';
 import { ground } from './arena.js';
 import { dampNeck, limitJoints } from '../physics/joints.js';
@@ -8,6 +9,7 @@ import { dress, radius } from './rig.js';
 // Use the same step for projections and velocity recovery even when the
 // frame loop hands us a fraction of a millisecond left over after a tick.
 const step = 1 / 120;
+const maxRise = 0.65; // m/s, including the instant the pose is released
 const rifle = ['gun', 'tip', 'sight', 'stock'];
 const core = ['pelvis', 'neck', 'leftHip', 'rightHip', 'leftShoulder', 'rightShoulder'];
 
@@ -69,18 +71,25 @@ export function island(points, keys, weapon, mounts = []) {
   return { keys, links, unfold, weapon, neckLength, relax: 0, still: 0, asleep: false };
 }
 
-export function collapse(e, direction, bone) {
+export function collapse(e, direction, bone, point = e.points[bone]) {
   e.dead = true;
   e.flash = e.burst = 0;
   const p = e.points;
   const body = Object.keys(p).filter((k) => !rifle.includes(k));
   const velocity = {};
   const carry = Math.min(0.42, 2.5 / (Math.hypot(e.vx, e.vz) || 1));
-  for (const key in p) {
-    const impulse =
-      key === bone ? 1.55 : key.endsWith('Foot') ? 0.04 : rifle.includes(key) ? 0.32 : 0.5;
-    velocity[key] = vadd([e.vx * carry, Math.min(0, e.vy || 0), e.vz * carry], direction, impulse);
+  const drift = [e.vx * carry, Math.min(0, e.vy || 0), e.vz * carry];
+  const shot = hitMotion(p,point,direction,bone);
+  for (const key of body) {
+    velocity[key] = vadd(drift,hitVelocity(shot,p,key));
+    if (e.reaction) velocity[key] = vadd(velocity[key],hitVelocity(e.reaction,p,key));
   }
+  for (const key of rifle) {
+    velocity[key] = vadd(drift,direction,.32);
+    if (e.reaction) velocity[key] = vadd(velocity[key],hitVelocity(e.reaction,p,'rightHand'));
+  }
+  for (const key of body) velocity[key][1] = Math.min(maxRise,velocity[key][1]);
+  e.reaction = null;
   e.physics = {
     velocity,
     age: 0,
@@ -151,7 +160,7 @@ function solve(e, arena, part) {
       v[j] = clamp(delta, Math.min(0, v[j]) - 1, Math.max(0, v[j]) + 1) * drag;
     }
     if (contact) v[1] = 0;
-    else v[1] = Math.min(v[1], weapon ? 0.25 : 0.65);
+    else v[1] = Math.min(v[1], weapon ? 0.25 : maxRise);
     after += dot(v, v);
     for (let j = 0; j < 3; j++) mean[j] += v[j] / keys.length;
   }

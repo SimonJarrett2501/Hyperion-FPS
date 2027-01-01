@@ -308,6 +308,9 @@ function loop(t) {
   if (game.active || transitioning) {
     dt = Math.min(.16, dt);
     const frameTime = dt;
+    // Keep one final, clipped sample for shots shorter than a display
+    // frame. Multiple catch-up ticks update the same round in place.
+    if(dt>0) game.tracers=game.bullets.slice();
     game.magnification = sampleZoom(game, t);
     while (dt > 0.0167) {
       tick(0.0167);

@@ -9,6 +9,7 @@ Confirmed direction from prior project discussion; details still require impleme
 - Chiral syringes restore health and treat existing wounds over 20 seconds. Their temporary movement and vision effects last another 30 seconds.
 - Reconstruction at «Новый-ВЫ» restores health and retains inventory except dropped items. Remaining armor and suit damage marks persist until repair.
 - Initial weapon RPK-29; other weapons as the design develops. Maximum five grenades.
+- RPK-29 and Delta AKM rounds leave the muzzle at 745 and 715 m/s respectively. Martian gravity bends each trajectory. The first contact determines damage and surface marks. Each orange tracer has six faces, a luminous tip and a tail fading to transparent over 0.5 m.
 - Delta enemies wear black armor with red markings/lenses; aggressive behavior.
 - Storms reduce visibility. An airlock wall control closes both doors, then changes pressure over five seconds. Only the pressure-matched door opens.
 - An open visor in the exterior atmosphere causes progressive double vision and FOV sway. Disable sprint after 30 seconds. Restart automatically after two minutes. Closing the visor or restoring cabin pressure clears the timer immediately and vision recovers smoothly. No suffocation sound.

@@ -15,6 +15,7 @@ export const balance = {
   crouchedSpread: 0.035,
   crouchRange: 8,
   flybyRadius: 1.35,
+  muzzleSpeed: { rpk: 745, ak: 715 }, // m/s, 7.62 mm RPK and AKM references
   rpk: { head: 32, torso: 17, limb: 13 },
   ak: { head: 32, chest: 18, torso: 25, limb: 12 },
   wear: { head: 14, torso: 10, limb: 6 },

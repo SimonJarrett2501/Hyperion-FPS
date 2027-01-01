@@ -1,6 +1,5 @@
-import { stamp } from '../physics/decals.js';
-import { flyby, impact, shotSpread } from './ballistics.js';
-import { clamp, diff, mixv, norm, vadd } from '../core/math.js';
+import { advanceRounds, flyby, impact, launch, shotSpread } from './ballistics.js';
+import { clamp, diff, mixv, norm } from '../core/math.js';
 import { plantFloor } from '../physics/plant.js';
 import { gallery, bay, lookoutHalfWidth } from '../levels/plant.js';
 import { combatants } from './roster.js';
@@ -21,6 +20,8 @@ export function initBattle(g, cargo) {
 }
 export function restartBattle(g) {
   g.vitals = freshVitals();
+  g.bullets = [];
+  g.tracers = [];
   g.deployment = {phase:'idle',slide:1,posts:[]};
   g.enemies = [[-14,62],[14,62],[-18,70],[10,70],[-12,79],[12,79]].map(([x,z],i)=>{
     const e=soldier(i,x,ground,z);
@@ -300,7 +301,7 @@ function lineClear(ray, from, to) {
   return ray(from, norm(delta)).t >= Math.hypot(...delta) - 0.01;
 }
 
-function enemyShot(e, g, io, eye) {
+function enemyShot(e, g, io, delay) {
   const zones = io.player();
   const choice = Math.random();
   const targets =
@@ -314,34 +315,54 @@ function enemyShot(e, g, io, eye) {
   const delta = diff(aim, e.muzzle);
   const error = shotSpread(e) * Math.max(5, Math.hypot(...delta));
   const dir = norm(delta.map((v) => v + rand(-error, error)));
-  const wall = (g.shotRay ?? io.ray)(e.muzzle, dir);
-  const hit = trace(zones, e.muzzle, dir, wall.t);
-  // Do not fire through a teammate or extend a rifle through a crate.
-  if (!lineClear(io.ray, e.points.neck, e.muzzle)) return;
+  // Safety check only. Never save a predicted hit or destination.
+  if (!lineClear(g.shotRay ?? io.ray, e.points.neck, e.muzzle)) return;
+  const range=Math.hypot(...delta);
   for (const f of combatants(g)) {
     if (f === e || f.dead) continue;
-    if (trace(deltaZones(f.points), e.muzzle, dir, hit?.t ?? wall.t)) return;
+    if (trace(deltaZones(f.points), e.muzzle, dir, range)) return;
   }
   io.sound('delta-shot', clamp(11 / Math.max(1, distance(e, g.player)), 0.42, 1));
   e.recoil = 1;
   e.flash = 0.067;
-  if (hit) {
-    if (g.vitals.armour > 0 && !(hit.zone === 'face' && io.visorOpen)) impact(io.sound, true);
-    io.suitHit?.(e.muzzle, dir, wall.t);
-    if (takeHit(g.vitals, hit.zone, io.visorOpen)) io.hurt(hit, dir);
-  } else {
-    flyby(io.sound, eye, e.muzzle, dir, wall.t);
-    if (wall.t < 60) impact(io.sound, wall.metal, wall.point);
-    stamp(g.marks, wall);
-    if (wall.t >= 45) return;
-    for (let i = 0; i < 4; i++)
-      g.sparks.push({
-        p: wall.point,
-        v: vadd([rand(-1, 1), rand(0, 1), rand(-1, 1)], wall.n, 1.5),
-        life: rand(0.09, 0.18),
-      });
-  }
+  launch(g,e.muzzle,dir,e,delay);
 }
+
+// Sample the current poses only as the round crosses them. A squadmate
+// stepping into Delta fire stops it without introducing friendly damage.
+function stepGunfire(g,dt,io,eye) {
+  if(!g.bullets.length) return;
+  const squad=combatants(g);
+  advanceRounds(g,dt,io,(round,dir,limit)=>{
+    const {p,shooter}=round;
+    const nearby=squad.filter(e=>e!==shooter && !e.dead &&
+      Math.hypot(...diff(e.points.pelvis,p))<=limit+2);
+    const delta=firstDeltaHit(nearby,p,dir,limit);
+    if(!shooter) {
+      if(delta.hit) woundDelta(g,delta,dir);
+      return delta.hit;
+    }
+    if(!g.reconstruction && g.vitals.health>0) {
+      const stop=delta.hit?.t ?? limit;
+      const hit=trace(io.player(),p,dir,stop);
+      if(hit) {
+        if(g.vitals.armour>0 && !(hit.zone==='face' && io.visorOpen))
+          impact(io.sound,true,hit.point);
+        if(io.suitHit) {
+          // A render triangle can sit just behind the capsule, even when
+          // the contact lands at the very end of this integration step.
+          const wall=(g.shotRay ?? io.ray)(p,dir,hit.t+.5);
+          io.suitHit(p,dir,wall.t);
+        }
+        if(takeHit(g.vitals,hit.zone,io.visorOpen)) io.hurt(hit,dir);
+        return hit;
+      }
+      if(!round.whistled) round.whistled=flyby(io.sound,eye,p,dir,stop);
+    }
+    return delta.hit;
+  });
+}
+
 const controlRoom = {
   surface:(x,z,y)=>plantFloor(x,z,y,.2),
   contact(p,r,y) {
@@ -459,16 +480,20 @@ export function battleTick(g, dt, io) {
     if (e.mode === 'aim' && e.crouchAim && e.duck < 0.99) continue;
     if (e.reload <= 0) {
       if (e.burst <= 0) e.burst = 2 + Math.floor(Math.random() * 3);
-      enemyShot(e, g, io, eye);
+      enemyShot(e, g, io, Math.max(0,dt+e.reload));
       e.reload = --e.burst ? balance.burstInterval : rand(1.05, 2.15);
-      if (!v.health) return;
     }
   }
+  stepGunfire(g,dt,io,eye);
 }
 
 export function rpkHit(g, origin, dir, limit) {
-  const { target, hit } = firstDeltaHit(combatants(g), origin, dir, limit);
-  if (!target) return false;
+  const contact=firstDeltaHit(combatants(g),origin,dir,limit);
+  if(!contact.hit) return false;
+  return woundDelta(g,contact,dir);
+}
+
+function woundDelta(g,{target,hit},dir) {
   if (!target.office) g.deployment.hit = true;
   target.hp = Math.max(0, target.hp - balance.rpk[category(hit.zone)]);
   target.hurt = 1;

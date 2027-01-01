@@ -1,16 +1,16 @@
 import { aimDurationScale, automaticRecoil } from '../player/wounds.js';
 import { footingPose } from '../player/footing.js';
-import { impact } from '../combat/ballistics.js';
-import { rpkHit } from '../combat/battle.js';
+import { launch } from '../combat/ballistics.js';
+import { firstDeltaHit } from '../combat/damage.js';
+import { combatants } from '../combat/roster.js';
 import { canTrack, clearHead } from '../player/targeting.js';
-import { sightView } from '../player/optics.js';
+import { sightView, weaponView, worldMuzzle } from '../player/optics.js';
 import { discard, detach } from './magazines.js';
-import { diff, norm, vadd } from '../core/math.js';
+import { diff, norm, trans, vadd } from '../core/math.js';
 import { spentTrack, live, poseAt, moveTick } from '../player/animation.js';
 import { events, noise, cue } from '../core/audio.js';
 import { game } from '../core/state.js';
-import { stamp } from '../physics/decals.js';
-import { EYE, hop, basisCam, actorTransform } from '../physics/movement.js';
+import { EYE, basisCam, actorTransform } from '../physics/movement.js';
 
 const lengths = {
   Draw: 1.8,
@@ -68,7 +68,7 @@ function reload() {
   stopHold();
   game.request = false;
 }
-function decide() {
+function decide(delay=0) {
   if (game.mode === 'Hip' && game.cmd) {
     play(game.cmd);
     game.cmd = '';
@@ -97,14 +97,15 @@ function decide() {
     game.request = false;
     play(game.mode === 'Hip' ? 'Auto' : 'Single');
     noise('rpk-shot');
-    shoot();
+    shoot(delay);
     if (game.ammo === 0) game.down = false;
   }
 }
 function advance(dt) {
   moveTick(dt);
+  const tickLength=dt;
   for (let j = 0; j < 10; j++) {
-    decide();
+    decide(tickLength-dt);
     let dur = lengths[game.mode];
     if (!dur) {
       game.clock = 0;
@@ -128,40 +129,40 @@ function advance(dt) {
     play(nextState[game.mode]);
   }
 }
-function shoot() {
-  const stumble = game.footing && footingPose(game.footing);
-  const pitch = game.pitch + (game.third ? 0 : stumble?.pitch || 0);
-  const target = game.targetLock?.target;
-  const eye = target && canTrack(game,live.visor) && sightView(game,live,EYE,stumble).eye;
-  const guided = eye && clearHead(game,eye,target);
-  const e = guided ? eye : [game.player.x, EYE - 0.318 * live.crouch + hop() - (stumble?.drop || 0), game.player.z];
-  const spread = game.mode === 'Single' ? 0 : 0.017 + live.move * 0.023;
-  const v = guided ? norm(diff(target.points.skull,e)) : basisCam(
-      game.yaw + (Math.random() - 0.5) * spread,
-      Math.max(-1.49, Math.min(1.49, pitch)) + (Math.random() - 0.5) * spread,
-    )[1],
-    hit = game.shotRay(e, v);
+function shoot(delay) {
+  const motion=game.footing && footingPose(game.footing);
+  const view=sightView(game,live,EYE,motion);
+  const pitch=Math.max(-1.49,Math.min(1.49,game.pitch+view.pitchOffset));
+  const [right,forward]=basisCam(game.yaw,pitch);
+  const av=poseAt(game.model,game.mode,game.clock);
+  const tip=Array.from(av.center('Muzzle'));
+  let muzzle=game.third ? trans(actorTransform(),tip) :
+    worldMuzzle(tip,weaponView(game,live,av,view,motion,+(game.mode==='Single')),view,right,forward);
+  const target=game.targetLock?.target;
+  const guided=target && canTrack(game,live.visor) && clearHead(game,view.eye,target);
+  const spread=game.mode==='Single' ? 0 : .017+live.move*.023;
+  let dir=guided ? norm(diff(target.points.skull,muzzle)) : basisCam(
+    game.yaw+(Math.random()-.5)*spread,pitch+(Math.random()-.5)*spread)[1];
+
+  // A near wall or soldier can intersect the first-person weapon layer.
+  // Keep the tip on this side of that obstruction, never beyond it.
+  const reach=diff(muzzle,view.eye), length=Math.hypot(...reach), axis=norm(reach);
+  const wall=game.shotRay(view.eye,axis,length);
+  const close=firstDeltaHit(combatants(game),view.eye,axis,wall.t).hit;
+  const stop=close?.t ?? wall.t;
+  if(stop<length) {
+    muzzle=vadd(view.eye,axis,Math.max(0,stop-.002));
+    dir=axis;
+  }
+  launch(game,muzzle,dir,null,delay);
   game.flashTimer = 1;
-  // Resolve this round before the muzzle rises. Half the additional kick
+  // Launch before the muzzle rises. Half the additional kick
   // persists into later shots, the other half springs back with the camera.
   const extra = game.mode === 'Auto' ? automaticRecoil(game) - 1 : 0;
   const climb = guided ? 0 : .5 * extra;
   const pulse = 1 + extra - climb;
   game.kick = Math.min(1.45 * pulse, game.kick + .9 * pulse);
   if (climb) game.pitch = Math.min(1.415, game.pitch + .9 * .016 * climb);
-  if (rpkHit(game, e, v, hit.t)) return;
-  if (hit.t < 60) impact(noise, hit.metal, hit.point);
-  stamp(game.marks, hit);
-  if (hit.t > 40) return;
-  const c = hit.point;
-  for (let i = 0; i < 7; i++) {
-    const rv = () => Math.random() * 2.4 - 1.2;
-    game.sparks.push({
-      p: c,
-      v: vadd([rv(), rv(), rv()], hit.n, 1.58),
-      life: 0.09 + Math.random() * 0.16,
-    });
-  }
 }
 
 export { wantAim, play, release, stopHold, trigger, toggleDraw, reload, decide, advance };

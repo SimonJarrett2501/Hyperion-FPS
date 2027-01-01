@@ -10,6 +10,7 @@ import { glance, injectorMatrices } from '../player/injection.js';
 import { prepareControls } from './controls.js';
 import { warehouseClearance } from '../physics/warehouse.js';
 import { makeMesh, mapSurfaces, traceSurfaces } from '../physics/surfaces.js';
+import { drawTracers } from './tracers.js';
 import { drawMarks } from './decals.js';
 import { stageAt } from '../core/reconstruction.js';
 import { drawTunnel } from './transfer.js';
@@ -21,7 +22,7 @@ import { ground } from '../combat/arena.js';
 import { drawTargets } from '../ui/targets.js';
 import { loadDelta } from './delta.js';
 import { initBattle } from '../combat/battle.js';
-import { lensFov, aimBlend, sightView } from '../player/optics.js';
+import { weaponView, aimBlend, sightView } from '../player/optics.js';
 import { distort } from './vision.js';
 import { bridgeMesh, bridgeVisibility, pitch, repeatLength, pairs, fadeEnd } from './bridge.js';
 import { staticRanges, drawVisible, inView } from './visibility.js';
@@ -643,11 +644,11 @@ function renderFrame(w, h) {
   const injecting = game.injection != null && !shot;
   const lean = injecting && !game.third ? glance(game.injection) : 0;
   const view = sightView(game,live,EYE,motion,ad);
-  const { eyeY, bob, groundMove, fovShift } = view;
+  const { eyeY, bob } = view;
   let eye = view.eye,
     look = game.yaw + (game.third ? game.orbit : 0),
     tilt = game.pitch + game.kick * 0.016;
-  // A gentle roll leaves the centre of the crosshair on the actual firing ray.
+  // A gentle roll keeps the sight direction fixed.
   if (down && game.third) tilt = tilt*(1-.55*down) - .21*down;
   if (motion && !game.third) {
     tilt = tilt*(1-down*.85) + motion.pitch;
@@ -909,63 +910,18 @@ function renderFrame(w, h) {
       draw(d, project(chestCam, dd, rr, fov, w / h), I, d.lower);
     }
   }
+  // Test against the world and bodies before the first-person depth clear.
+  if(game.tracers?.length) {
+    drawTracers(game.tracers,pv,eye,h,fov);
+    gl.useProgram(soldier);
+  }
   if (shot) {
     drawSquares(game.model, av, body, pv, stage, lamps, h);
   } else if (!game.third) {
     // The weapon layer uses the animated palms, magazine and barrel of the full body.
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    let hstep =
-      crouch *
-      ({
-        Hip: 1,
-        Auto: 1,
-        Draw: step(1.42, 1.8, game.clock),
-        Stow: 1 - step(0, 0.38, game.clock),
-        Aim: 1 - step(0, 0.51, game.clock),
-        Lower: step(0.04, 0.55, game.clock),
-        Reload: 1 - step(0, 0.33, game.clock) + step(2.86, 3.2, game.clock),
-      }[game.mode] || 0);
-    const eyeOpt = Array.from(av.center('Optic')),
-      sway = 0.012 * groundMove * Math.sin(live.phase * 2 * Math.PI);
-    const optical = av.world[game.model.ix.Optic],
-      sight = trans(optical, [-0.00014, 0.12081, 0]),
-      front = norm(trans(optical, [0, 0, 1], 0));
-    const track =
-      game.mode === 'Aim'
-        ? step(0.16, 0.54, game.clock)
-        : game.mode === 'Lower'
-          ? 1 - step(0, 0.39, game.clock)
-          : ad;
-    let socket = mixv(
-      [-0.082 + sway, 1.56 - 0.302 * crouch + 0.288 * hstep + bob, -0.071 - 0.097 * crouch],
-      vadd(sight, front, -0.327),
-      track,
-    );
-    let aimdir = norm(mixv([0.028, -0.056, 1], front, track));
-    // Move past the chest plate before looking down, keeping the right
-    // axis continuous as the view crosses straight down toward the port.
-    const dip = 2.36 * lean;
-    if (lean) {
-      const port = tools.valve;
-      const close = vadd(port,[.13,.335,.34]);
-      socket = mixv(socket,close,lean);
-      socket[2] += (close[2] - socket[2])*step(0,.58,lean);
-      aimdir = norm([.028*(1-lean),-Math.sin(dip)-.056*(1-lean),Math.cos(dip)]);
-    }
-    let viewDip = dip;
-    if (motion && !lean) {
-      // Keep the rifle and boots in the same frame as the moving helmet.
-      if (down) socket = mixv(socket,trans(av.world[game.model.ix.Head],[0,.095,.17]),down);
-      viewDip = -motion.pitch;
-      const lookWeight = motion.dip == null ? down : Math.max(motion.dip,motion.catchStep);
-      aimdir = norm(mixv(aimdir,[0,-Math.sin(viewDip),Math.cos(viewDip)],lookWeight));
-    }
-    if (motion?.wall && down && game.mode !== 'Carry')
-      socket = vadd(socket, aimdir, .11*down);
-    let wr = norm(cross(aimdir, [0, Math.cos(viewDip), Math.sin(viewDip)])),
-      wu = cross(wr, aimdir);
-    if (roll) wr = norm(vadd(wr,wu,roll));
-    let vp = project(socket, aimdir, wr, lensFov(66 - 21 * ad + fovShift, game.magnification), w / h, 0.062);
+    const {socket,aimdir,wr,wu,hstep,fov:gunFov}=weaponView(game,live,av,view,motion,ad,roll,lean,tools);
+    const vp=project(socket,aimdir,wr,gunFov,w/h,.062);
     // Repose the elbows only for the narrow first-person projection. The rifle,
     // both wrists and the world skeleton keep the authored animation.
     // Restore first-person arm placement as the camera leaves the helmet.

@@ -38,24 +38,25 @@ function rod(out,a,b,r,color,n=10) {
 function cab(out,doors,rim) {
   const B=(...args)=>box(out,...args);
   B(.82,.84,0,1.74,.08,1.91,iron);
-  B(.02,1.69,0,.09,1.87,1.97,black);
-  B(.81,2.565,0,1.52,.064,1.78,iron);
-  B(.58,2.515,0,.54,.047,.38,black);
-  B(.58,2.49,0,.32,.008,.19,dial);
+  // Keep the liner inside the tapered roof and window pillars.
+  B(.02,1.66,0,.09,1.77,1.60,black);
+  B(.77,2.537,0,1.43,.064,1.578,iron);
+  B(.58,2.484,0,.54,.047,.38,black);
+  B(.58,2.459,0,.32,.008,.19,dial);
   for(const s of [-1,1]) {
     const z=.47*s;
     // Floor pan, inset door lining, rubber seal, arm rest and pull handle.
     B(.9,1.146,.969*s,1.72,.545,.09,iron);
-    B(.273,1.885,.988*s,.453,.94,.1,iron);
-    B(.319,2.197,.902*s,.35,.44,.12,black);
-    B(.78,2.477,.862*s,1.49,.116,.084,black);
-    B(.48,1.934,.945*s,.068,.976,.106,black);
+    B(.273,1.885,.852*s,.453,.94,.1,iron);
+    B(.319,2.197,.822*s,.35,.44,.12,black);
+    B(.78,2.477,.796*s,1.49,.116,.084,black);
+    B(.48,1.934,.855*s,.068,.976,.106,black);
     const door=doors[(s+1)/2];
-    box(door,1.018,1.696,1.069*s,.99,.5,.092,iron);
-    box(door,1.05,1.765,1.013*s,.68,.27,.04,pad);
-    box(door,1.02,1.654,.978*s,.59,.06,.097,black);
-    rod(door,[.85,1.81,.966*s],[1.1,1.81,.966*s],.02,silver);
-    for(const x of [.85,1.1])rod(door,[x,1.81,.966*s],[x,1.81,1.024*s],.02,silver);
+    box(door,1.018,1.696,1.002*s,.99,.5,.092,iron);
+    box(door,1.05,1.765,.94*s,.68,.27,.04,pad);
+    box(door,1.02,1.654,.905*s,.59,.06,.097,black);
+    rod(door,[.85,1.81,.895*s],[1.1,1.81,.895*s],.02,silver);
+    for(const x of [.85,1.1])rod(door,[x,1.81,.895*s],[x,1.81,.956*s],.02,silver);
     // Seats are set back to leave room for the pack. The central slot clears the RPK.
     B(.565,1.08,z,.38,.38,.43,black);
     B(.627,1.25,z,.78,.10,.56,iron);
@@ -82,7 +83,7 @@ function cab(out,doors,rim) {
     for(const [x,y,w] of [[.435,1.36,1.206],[.435,1.96,1.09]])
       rod(out,[x,y,w*s],[x,y,.98*s],.023,iron);
   }
-  B(1.622,1.485,0,.196,1.17,1.87,iron);
+  B(1.584,1.434,0,.146,1.068,1.80,iron);
   B(1.512,1.784,0,.159,.38,1.842,black);
   B(1.469,1.961,0,.296,.061,1.859,iron);
   B(1.501,1.996,0,.23,.02,1.73,black);

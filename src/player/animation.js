@@ -62,6 +62,16 @@ function clipPose(m, clip, t) {
   sample(n, m.acts[clip], t);
   return n;
 }
+// Once released, only this rigid node needs sampling, even after a respawn.
+export function spentTrack(model) {
+  const index = model.ix.Spent;
+  const clip = { list:model.acts.RPK_Reload.list.filter(c=>c.node===index) };
+  return t => {
+    const nodes = { [index]:{...model.g.nodes[index]} };
+    sample(nodes,clip,t);
+    return nodes[index];
+  };
+}
 function globals(m, nodes) {
   let world = [];
   function run(i, mat) {
@@ -274,10 +284,6 @@ function compose(m, k, t, s) {
     }
   }
   if (s.blink < 0.2334) sample(n, m.acts.Blink, s.blink);
-  if (reloading && t >= 0.78 && s.release) {
-    const f = 1 - step(1.02, 1.61, t);
-    bone('Spent').translation = bone('Spent').translation.map((v, i) => v + f * s.release[i]);
-  }
   return n;
 }
 

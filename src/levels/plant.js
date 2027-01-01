@@ -80,6 +80,7 @@ function road(x,z0,z1) {
   }
 }
 
+const quartersOpenings = [104,114];
 // Two vehicle lanes with the personnel block between them.
 for(const s of [-1,1]) {
   const x=s*16.62;
@@ -92,9 +93,13 @@ for(const s of [-1,1]) {
     for(const k of [-1,1]) box(s*11.37,0,z+k*1.4,2.74,2.85,.2);
   }
   partition('x',s*9.88,96.5,123.75,3.3,[[99,2.6,2.85],[119,2.6,2.85]]);
-  partition('x',s*1.25,100.5,117.5,3.3,[[104,1.3,2.5],[114,1.3,2.5]]);
+  partition('x',s*1.25,100.5,117.5,3.3,quartersOpenings.map(z=>[z,1.3,2.5]));
   for(const z of [100.5,109,117.5]) box(s*5.57,0,z,8.38,3.3,.24);
-  for(const z of [104,114]) lamp(s*5.6,3.3,z);
+  for(const z of quartersOpenings) {
+    lamp(s*5.6,3.3,z);
+    for(const k of [-1,1]) box(s*1.25,0,z+k*.575,.27,2.25,.15,'iron');
+    box(s*1.25,2.25,z,.27,.25,1.3,'iron');
+  }
   for(const z of [99,119]) lamp(s*6,3.3,z);
   // End the second transverse hallway at the central passage.
   box(s*5.57,0,120.55,8.38,3.3,.24);
@@ -127,24 +132,43 @@ for(const x of [-3,1,6]) {
   lamp(x,gallery-.22,91);
 }
 for(const x of [-5.5,5.5]) lamp(x,9.65,94.5);
-for(const x of [-3,5.5]) {
-  for(const y of [0,gallery]) {
-    box(x,y,89.43,3.4,1.08,.8,'iron');
-    for(const offset of [-1,0,1]){
-      box(x+offset,y+1.08,89.29,.9,.65,.15,'dark');
-      box(x+offset,y+1.12,89.37,.81,.51,.02,'screen',false);
-    }
+// The left bank upstairs faces the warehouse through the projecting bay.
+export const bay = {front:84.61, back:88, nose:2.34, half:4.26, floor:4.26, roof:7.8};
+export const lookoutHalfWidth = z=>bay.nose+(bay.half-bay.nose)*(z-bay.front)/(bay.back-bay.front);
+export function inLookout(x,z) {
+  return z>=bay.front && z<=bay.back && Math.abs(x)<=lookoutHalfWidth(z);
+}
+const consoles = [[-3,0,89.43],[5.5,0,89.43],[5.5,gallery,89.43]];
+for(const [x,y,z] of consoles) {
+  box(x,y,z,3.4,1.08,.8,'iron');
+  for(const offset of [-1,0,1]){
+    box(x+offset,y+1.08,z-.14,.9,.65,.15,'dark');
+    box(x+offset,y+1.12,z-.06,.81,.51,.02,'screen',false);
   }
 }
-// A portal through the old solid warehouse backing, with the existing
-// steel surround, balcony and sliding panel retained on the warehouse side.
-for(const [a,b] of [[-9.57,-7.53],[-6.54,-4.87]]) box((a+b)/2,gallery,88.09,b-a,3.61,.18);
+// Leave the centre pane clear to look down at the container lids.
+const boothY=bay.floor-datum;
+box(-1.25,boothY,85.36,1.98,.94,.8,'iron');
+box(-1.25,boothY+.94,85.36,2.02,.06,.84,'steel');
+for(const x of [-1.73,-.77]) {
+  box(x,boothY+1,85.2,.9,.61,.15,'dark');
+  box(x,boothY+1.05,85.28,.8,.51,.02,'screen',false);
+  box(x,boothY+1,85.57,.62,.035,.21,'dark',false);
+  for(const k of [-1,0,1]) box(x,boothY+1.035,85.57+k*.06,.55,.009,.038,'steel',false);
+}
+lamp(0,bay.roof-datum,86.5);
+// Connect both portals, preserving the imported steel balcony surround.
+for(const [a,b] of [[-9.567,-7.53],[-6.54,-bay.half],[bay.half,4.877]])
+  box((a+b)/2,gallery,88.09,b-a,3.61,.18);
 box(-7.035,gallery+2.25,88.09,.99,1.36,.18);
-for(const [a,b] of [[-9.8,-7.53],[-6.54,9.8]]) box((a+b)/2,gallery,88.32,b-a,3.61,.24);
+for(const [a,b] of [[-9.8,-7.53],[-6.54,-bay.half],[bay.half,9.8]])
+  box((a+b)/2,gallery,88.32,b-a,3.61,.24);
 box(-7.035,gallery+2.25,88.32,.99,1.36,.24);
+box(0,bay.roof-datum,88.22,2*bay.half,.41,.44);
+box(0,gallery-.22,88.1,2*bay.half,.22,.2,'deck');
 
 box(-5.626,gallery-.19,87.31,5.088,.19,1.376,null);
-box(-5.626,gallery,86.68,5.088,1.13,.08,null);
+box(-6.087,gallery,86.68,4.166,1.13,.08,null);
 
 // Repair hall, 110.68 x 50 m. Leave room under the continuous gallery
 // for raised shutters, lights and vehicle clearance.
@@ -331,3 +355,16 @@ box(0,28.765,344,100,1,250,null);
 box(0,pit,468.5,100,89,1,'foundryWall');
 for(const s of [-1,1]) box(s*49.5,pit,344,1,89,250,null);
 for(const g of gates) solids.push(g.bounds);
+
+// Reuse the first SG-1 leaf, lever and glazing ranges. Keep all transparent
+// draws after the opaque batches and leave the original airlock IDs intact.
+export function addQuartersDoors(map) {
+  const template=map.batches.filter(([id])=>id===1 || id===2);
+  for(const side of [-1,1]) for(const z of quartersOpenings) {
+    const offset=map.doors.length*2;
+    map.doors.push({x:side*1.25,y:datum,z,a:-side*Math.PI/2,lock:false});
+    for(const [id,glass,start,count] of template)
+      map.batches.push([offset+id,glass,start,count]);
+  }
+  map.batches.sort((a,b)=>Number(a[1])-Number(b[1]));
+}

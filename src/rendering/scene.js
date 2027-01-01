@@ -64,7 +64,7 @@ const bridgeVisible = bridgeVisibility(
   map.doors.find((d) => d.airlock === 'outer'),
 );
 // Cover the entire one-metre sweep and the lever on either side of the leaf.
-const doorBounds = map.doors.map(({ x, z }) => [x - 1.7, -0.1, z - 1.7, x + 1.7, 2.4, z + 1.7]);
+const doorBounds = map.doors.map(({ x, y = 0, z }) => [x - 1.7, y - 0.1, z - 1.7, x + 1.7, y + 2.4, z + 1.7]);
 // Shared air column for paint, emissive surfaces, signs and personnel.
 // Cap the endpoint before computing the colour so distant silhouettes cannot
 // reappear as changes of fog tint beyond the visibility limit.
@@ -284,10 +284,10 @@ void shade(){
  }else if(kind==6||kind==11){
    d=mix(d,vec3(.79,.889,.96),.11+.39*pow(1.-abs(dot(N,V)),2.)+.09*sin(refl.y*16.)+.11*g);
    shine=.63;alpha=kind==11?.195:1.;
-   if(kind==6&&p.z>84.&&height>6.8) {
+   if(kind==11&&p.z>84.&&height>6.8) {
      float glare=.18*aa(mod(refl.x*2.4+refl.y,1.)-.5,.052);
      d=vec3(.066,.145,.173)+.043*g+.029*sin(11.*refl.y)+glare;
-     lit=vec3(1.12);shine=.27;
+     lit=vec3(1.12);shine=.27;alpha=.18+.31*pow(1.-abs(dot(N,V)),3.);
    }
  }else{
    d*=1.+.167*g+.097*small+.113*frost;
@@ -304,7 +304,7 @@ void shade(){
  }
  // Unbaked expansion: warm pools beneath each bay, darker beam seats,
  // cold overhead light and reflected furnace glow above the casting floor.
- if(p.z>87.5 && st.x<0.){
+ if(p.z>84.5 && st.x<0.){
    float level=p.y+1.818097;
    float key=.73+.19*N.y+.115*dot(N,normalize(vec3(.35,.6,-.8)));
    float pool=.5+.5*cos((p.z-91.)*1.0472);
@@ -768,7 +768,7 @@ function renderFrame(w, h) {
   else if (!layer.hidden) layer.hidden = true;
   for (const e of visibleDelta) {
     const p=e.points;
-    const floor=e.office && p.pelvis[1]>4.1 ? 4.225 : ground;
+    const floor=e.office && p.pelvis[1]>4.1 ? e.y : ground;
     if(p.pelvis[1]>floor+1.4 || dot(dir,diff(p.pelvis,eye))< -2) continue;
     const shade=(v,w,d)=>billboard(pv,[v[0],floor+.012,v[2]],[w,0,0],[0,0,d],[.035,.024,.017],3);
     shade(p.pelvis,.52,.48);
@@ -895,9 +895,7 @@ function renderFrame(w, h) {
   if (game.third && !shot) drawInjector(bodyVP);
   for (let d of game.model.draws) {
     if (d.node === game.model.ix.Spent) {
-      for (let q of game.drops) draw(d, pv, q);
-      if (game.mode === 'Reload' && game.clock >= 0.78)
-        draw(d, mul(pv, game.castOff), av.world[d.node]);
+      for (const drop of game.drops) draw(d, pv, drop.matrix);
     } else if (shot) {
       if (stage.phase === 'open') continue;
       gl.uniform2f(transfer, direction, stage.progress);

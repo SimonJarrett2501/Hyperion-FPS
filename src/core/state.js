@@ -1,5 +1,4 @@
 import { spawn } from '../levels/layout.js';
-import { I } from './math.js';
 
 const game = {
   sound: true,
@@ -54,7 +53,6 @@ const game = {
   sparks: [],
   kick: 0,
   flashTimer: 0,
-  castOff: I,
   active: false,
   first: true,
   lock: false,

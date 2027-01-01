@@ -2,7 +2,7 @@ import { stamp } from '../physics/decals.js';
 import { flyby, impact, shotSpread } from './ballistics.js';
 import { clamp, diff, mixv, norm, vadd } from '../core/math.js';
 import { plantFloor } from '../physics/plant.js';
-import { gallery } from '../levels/plant.js';
+import { gallery, bay, lookoutHalfWidth } from '../levels/plant.js';
 import { combatants } from './roster.js';
 import { warehouse, ground, onApproach } from './arena.js';
 import { animate } from './rig.js';
@@ -33,7 +33,8 @@ export function restartBattle(g) {
     const posts=upper ? [-4,-.6,3.2,7.5] : [-4.2,-1.6,1.6,5.6];
     for(const x of posts) {
       const e=soldier(balance.count+g.guards.length,x,ground+(upper?gallery:0),upper?92.24:94.8);
-      Object.assign(e,{office:true,home:x,mode:'aim',yaw:0,scan:0});
+      Object.assign(e,{office:true,upper,yaw:0});
+      run(e,officeRoute(e),'run');
       animate(e);
       g.guards.push(e);
     }
@@ -61,7 +62,6 @@ function soldier(i,x,y,z) {
     recoil: 0,
     flash: 0,
     mode: 'run',
-    timer: 0,
     burst: 0,
     reload: balance.reaction,
     seen: 0,
@@ -224,8 +224,13 @@ function manoeuvre(e, g, dt, hidden) {
   if (e.travel > (patrol ? 16 : 8) && e.path.length) run(e, [], 'run');
   if (g.deployment.phase === 'ambush' && !e.post && !e.rollProgress) takePost(e, g);
   if (!e.path.length && !e.rollProgress) plan(e, g, hidden);
+  followPath(e,g,dt);
+}
+function followPath(e,g,dt) {
+  const patrol=e.patrol;
   const target = e.path[0];
   if (
+    !e.office &&
     target &&
     !e.rollProgress &&
     e.rollDelay <= 0 &&
@@ -245,7 +250,7 @@ function manoeuvre(e, g, dt, hidden) {
   const face =
     target && (rolling || !e.visible)
       ? target
-      : g.deployment.phase === 'ambush'
+      : !e.office && g.deployment.phase === 'ambush'
         ? g.deployment.sighting
         : g.player;
   const delta = turn(e.yaw, bearing(e, face));
@@ -267,8 +272,9 @@ function manoeuvre(e, g, dt, hidden) {
   }
   // Separation is local. A short replan recovers if a neighbour pushed a
   // runner into a different aisle.
-  for (const b of [...g.enemies, g.player]) {
-    if (b === e || b.dead || (b === g.player && g.altitude > ground + 1.9))
+  const team=e.office ? g.guards : g.enemies;
+  for (const b of [...team, g.player]) {
+    if (b === e || b.dead || Math.abs(e.y-(b===g.player ? g.altitude : b.y))>1.9)
       continue;
     const len = distance(e, b);
     if (len > 0.001 && len < 0.67) {
@@ -277,7 +283,8 @@ function manoeuvre(e, g, dt, hidden) {
       e.z += (e.z - b.z) * correction;
     }
   }
-  g.arena.confine(e, 0.435);
+  if(e.office) confineOffice(e);
+  else g.arena.confine(e, 0.435);
   e.vx = (e.x - x) / dt;
   e.vz = (e.z - z) / dt;
   const speed = Math.hypot(e.vx, e.vz);
@@ -337,13 +344,46 @@ function enemyShot(e, g, io, eye) {
 }
 const controlRoom = {
   surface:(x,z,y)=>plantFloor(x,z,y,.2),
-  contact(p,r) {
+  contact(p,r,y) {
     p.x=clamp(p.x,-9.72+r,9.72-r);
-    p.z=clamp(p.z,88.85+r,96.34-r);
+    const lookout=y>=4.1 && Math.abs(p.x)<bay.half-r;
+    p.z=clamp(p.z,(lookout ? bay.front : 88.85)+r,96.34-r);
+    if(lookout && p.z<bay.back) {
+      const half=lookoutHalfWidth(p.z)-r;
+      p.x=clamp(p.x,-half,half);
+    }
   }
 };
-// Independent two-level fire team. Each sentry covers a short lane on its
-// own floor. Sight lines use the actual gallery edge, consoles and portals.
+// Clear strips between the desks, the stair opening and the gallery rail.
+// The two overlapping rectangles on each floor share a crossing at z=90.4.
+const aisles = {
+  lower:[[-5.36,90.30,9.28,95.9],[-.84,89.26,3.34,90.5]],
+  upper:[[-4.8,90.30,9.28,92.46],[-2.48,86.26,2.48,90.5]],
+};
+const area=([a,b,c,d])=>(c-a)*(d-b);
+const strips = e=>e.upper ? aisles.upper : aisles.lower;
+const inside = (p,[a,b,c,d])=>p.x>=a && p.x<=c && p.z>=b && p.z<=d;
+function officeRoute(e) {
+  const areas=strips(e);
+  const [main,side]=areas;
+  const [a,b,c,d]=rand(0,area(main)+area(side))<area(main) ? main : side;
+  const dest={x:rand(a,c),z:rand(b,d)};
+  if(areas.some(area=>inside(e,area) && inside(dest,area))) return [dest];
+  // Cross anywhere along the shared width, never through a console.
+  const [left,,right]=side;
+  return [{x:rand(left,right),z:90.4},dest];
+}
+function confineOffice(e) {
+  let best=Infinity,x=e.x,z=e.z;
+  for(const [a,b,c,d] of strips(e)) {
+    const px=clamp(e.x,a,c),pz=clamp(e.z,b,d);
+    const dist=Math.hypot(e.x-px,e.z-pz);
+    if(dist<best) {best=dist;x=px;z=pz;}
+  }
+  e.x=x;
+  e.z=z;
+  if(e.upper) e.y=z<=bay.back ? bay.floor : ground+gallery;
+}
 function guard(e,g,dt,eye) {
   e.scan-=dt;
   if(g.reconstruction || g.player.z<54 || g.player.z>139) e.visible=false;
@@ -351,21 +391,21 @@ function guard(e,g,dt,eye) {
     e.scan=.12;
     e.visible=!!g.shotRay && lineClear(g.shotRay,e.points.skull,eye);
   }
-  if(e.visible) {
-    g.officeAlert=true;
-    e.yaw+=clamp(turn(e.yaw,bearing(e,g.player)),-dt*8,dt*8);
+  if(e.visible) g.officeAlert=true;
+  e.patrol=!e.visible;
+  e.wait-=dt;
+  if (e.visible && e.mode==='run') {
+    e.path=[];
+    aim(e,g,rand(.85,1.62));
+  } else if (!e.path.length || e.travel>8) {
+    if(!e.visible || (e.mode==='aim' && e.wait<=0))
+      run(e,officeRoute(e),e.visible ? 'peek' : 'run');
+    else if(e.mode!=='aim') {
+      e.path=[];
+      aim(e,g,rand(.85,1.62));
+    }
   }
-  e.timer+=dt;
-  const before=e.x;
-  const target=e.home+(e.visible ? .25 : .73)*Math.sin(e.timer*1.35+e.id*2);
-  e.x+=clamp(target-e.x,-dt,dt);
-  e.vx=(e.x-before)/dt;
-  e.lateral=Math.sign(e.vx)*Math.cos(e.yaw);
-  e.forward=Math.sign(e.vx)*Math.sin(e.yaw);
-  e.stride=Math.abs(e.vx)/balance.speed;
-  e.phase+=Math.abs(e.x-before)*3.45;
-  e.crouchAim=e.visible && distance(e,g.player)>balance.crouchRange && e.y===ground;
-  e.duck+=clamp(Number(e.crouchAim)-e.duck,-dt*4,dt*4);
+  followPath(e,g,dt);
 }
 
 export function battleTick(g, dt, io) {
@@ -389,7 +429,6 @@ export function battleTick(g, dt, io) {
     e.recoil = Math.max(0, e.recoil - dt * 8);
     e.flash = Math.max(0, e.flash - dt);
     if (e.office) {
-      if (!e.visible && (g.player.z<54 || g.player.z>139)) continue;
       guard(e,g,dt,eye);
     } else if (fighting) {
       e.scan -= dt;

@@ -1,3 +1,5 @@
+import { addQuartersDoors } from './plant.js';
+
 export async function resource(path, kind = 'gzip') {
   const url = new URL('../../assets/' + path, import.meta.url);
   if (path === 'maps/foundry.bin') url.search = '?v=trusses1';
@@ -15,5 +17,6 @@ export async function resource(path, kind = 'gzip') {
 }
 
 const map = await resource('maps/sg1.json', 'json');
+addQuartersDoors(map);
 
 export { map };

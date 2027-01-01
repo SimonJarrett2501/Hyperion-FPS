@@ -57,7 +57,6 @@ const events = {
   Reload: [
     [0.415, 'magazine-detach'],
     [1.21, 'magazine-dispensary'],
-    [1.645, 'magazine-drop'],
     [2.66, 'magazine-insert'],
   ],
   Aim: [[0.01, 'aiming-on']],
@@ -74,6 +73,7 @@ const cues = [
   .concat([
     ...Array.from({ length: 8 }, (_, i) => [3.1 + i / 10, 'rpk-shot']),
     ...Array.from({ length: 8 }, (_, i) => [11.12 + i / 10, 'rpk-shot']),
+    [7 + 1.645, 'magazine-drop'], // fixed preview only
     [5.16, 'rpk-shot'],
     [5.64, 'rpk-shot'],
   ])

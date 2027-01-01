@@ -20,6 +20,7 @@ import { stasis } from './stasis.js';
 import { showMenu } from '../ui/menu.js';
 import { contact, menuSound, worldSpeed, soundOn, stopEffects, noise, voice } from './audio.js';
 import { game } from './state.js';
+import { advanceDrop } from '../weapons/magazines.js';
 import { release, advance } from '../weapons/rpk29.js';
 import { ui } from '../ui/hud.js';
 import { renderFrame } from '../rendering/scene.js';
@@ -256,6 +257,7 @@ function tick(dt) {
 // Keep doors, the squad, ragdolls and impacts on the simulation clock.
 // While the player is absent the squad has no target to fire at.
 function worldTick(dt) {
+  for (const drop of game.drops) advanceDrop(drop,dt,game.shotRay,noise);
   let zones, avatar, body, fatalShot;
   battleTick(game, dt, {
     eyeY: game.altitude + EYE - .318 * live.crouch - (game.footing ? footingPose(game.footing).drop : 0),

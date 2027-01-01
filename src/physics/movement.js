@@ -22,6 +22,7 @@ import { cargoSupport, exposedTops, lip, facingLip, bodyRadius } from './cargo.j
 import { strideScale } from '../player/wounds.js';
 import { integrateHeight, launch, wishDirection, speeds } from './kinematics.js';
 
+import { bay, inLookout } from '../levels/plant.js';
 import { nearbyPlant, plantFloor, plantRoof } from './plant.js';
 import { land } from './landing.js';
 const EYE = 1.89;
@@ -61,6 +62,7 @@ const tops = exposedTops(cargo);
 const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
 const propHulls = [...cargo, ...barriers];
 function floorY(x, z) {
+  if(inLookout(x,z) && game.altitude>4.08) return plantFloor(x,z,game.altitude,.14);
   if(z>86.5 && z<=88 && game.altitude>4.08 && x>=-8.17 && x<=-3.082)
     return Math.max(groundHeight(x,z,map.deck,game.altitude),plantFloor(x,z,game.altitude,.14));
   if(z>88) {
@@ -80,6 +82,7 @@ function floorY(x, z) {
   return groundHeight(x, z, map.deck, game.altitude);
 }
 function ceilingAt(x, z) {
+  if(inLookout(x,z) && game.altitude>4.08) return plantRoof(x,z,game.altitude);
   if(z>86.5 && z<=88 && game.altitude>3.9 && x>=-8.18 && x<=-3.08)
     return Math.min(roofHeight(x,z),plantRoof(x,z,game.altitude));
   if(z>88) return plantRoof(x,z,game.altitude);
@@ -289,7 +292,16 @@ function move(dx, dz) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
       push(clamp(x, a, d), clamp(z, c, f), 0.214, e >= game.altitude + EYE);
     }
-    if(z>86.25) for(const [a,b,c,d,e,f] of nearbyPlant(x,z)) {
+    if(game.altitude>4 && z>=bay.front-.4 && z<=bay.back+.4) {
+      // Project onto each actual pane, including both angled returns.
+      push(clamp(x,-bay.nose,bay.nose),bay.front,.3,true);
+      for(const side of [-1,1]) {
+        const dx=side*(bay.half-bay.nose), dz=bay.back-bay.front;
+        const t=clamp(((x-side*bay.nose)*dx+(z-bay.front)*dz)/(dx*dx+dz*dz),0,1);
+        push(side*bay.nose+t*dx,bay.front+t*dz,.3,true);
+      }
+    }
+    if(z>bay.front-.4) for(const [a,b,c,d,e,f] of nearbyPlant(x,z)) {
       if(b>game.altitude+2.004 || e<=game.altitude+(game.airborne ? .007 : .21)) continue;
       push(clamp(x,a,d),clamp(z,c,f),.214,e>=game.altitude+EYE);
     }

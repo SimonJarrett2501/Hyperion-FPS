@@ -26,9 +26,9 @@ test('audio files are shipped and unused dirt tracks stay out of the preload lis
   }
 });
 
-test('reload samples follow the magazine sequence once each', () => {
+test('reload clip leaves impact timing to world collision', () => {
   assert.deepEqual(events.Reload.map(([, name]) => name),
-    ['magazine-detach', 'magazine-dispensary', 'magazine-drop', 'magazine-insert']);
+    ['magazine-detach', 'magazine-dispensary', 'magazine-insert']);
 });
 
 test('drawing and stowing the RPK each play a single recording within the clip', () => {

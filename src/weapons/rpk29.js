@@ -4,8 +4,9 @@ import { impact } from '../combat/ballistics.js';
 import { rpkHit } from '../combat/battle.js';
 import { canTrack, clearHead } from '../player/targeting.js';
 import { sightView } from '../player/optics.js';
-import { diff, norm, mul, vadd } from '../core/math.js';
-import { clipPose, live, poseAt, moveTick } from '../player/animation.js';
+import { discard, detach } from './magazines.js';
+import { diff, norm, vadd } from '../core/math.js';
+import { spentTrack, live, poseAt, moveTick } from '../player/animation.js';
 import { events, noise, cue } from '../core/audio.js';
 import { game } from '../core/state.js';
 import { stamp } from '../physics/decals.js';
@@ -113,22 +114,16 @@ function advance(dt) {
     const durationScale = game.mode === 'Aim' ? aimDurationScale(game) : 1;
     const start = game.clock, end = start + dt / durationScale;
     game.clock = Math.min(end, dur);
-    if (game.mode === 'Reload' && start < 0.78 && game.clock >= 0.78) {
-      const origin = poseAt(game.model, 'Reload', 0.7799).center('Magazine');
-      const reference = clipPose(game.model, 'RPK_Reload', 0.78)[game.model.ix.Spent].translation;
-      game.castOff = actorTransform();
-      live.release = Array.from(origin, (v, i) => v - reference[i]);
+    if (game.mode === 'Reload' && start < detach && game.clock >= detach) {
+      const origin = poseAt(game.model, 'Reload', detach-.0001).center('Magazine');
+      const drop = discard(actorTransform(), origin, spentTrack(game.model),
+        game.airborne ? game.vertical : 0, game.shotRay);
+      game.drops.push(drop);
+      if (game.drops.length > 8) game.drops.shift();
     }
     cue(events[game.mode], start, game.clock);
     if (game.mode === 'Reload' && game.clock >= 2.668 && start < 2.668) game.ammo = 45;
     if (end + 1e-9 < dur) break;
-    if (game.mode === 'Reload') {
-      let m = poseAt(game.model, 'Reload', 3.2).world[game.model.ix.Spent].slice();
-      m[12] += (game.drops.length % 5) * 0.083;
-      m[14] -= (game.drops.length % 3) * 0.065;
-      game.drops.push(mul(game.castOff, m));
-      if (game.drops.length > 8) game.drops.shift();
-    }
     dt = Math.max(0, end - dur) * durationScale;
     play(nextState[game.mode]);
   }

@@ -15,7 +15,7 @@ import { basisCam, EYE, ray } from '../physics/movement.js';
 function swing(d, k) {
   d.q = k;
   let a = d.a + k * 1.571 * d.sign;
-  let p = [d.x - 0.5 * Math.cos(d.a), 0, d.z + 0.5 * Math.sin(d.a)];
+  let p = [d.x - 0.5 * Math.cos(d.a), d.y ?? 0, d.z + 0.5 * Math.sin(d.a)];
   d.transform = mul(mul(tr(...p), rot(1, a)), tr(0.5, 0, 0));
   d.start = p;
   d.end = trans(d.transform, [0.5, 0, 0]);
@@ -114,7 +114,7 @@ function focusDoor() {
         length = Math.hypot(dx, dz);
       if (length < 1e-6) return true;
       if (dx * forwardX + dz * forwardZ <= 0.43 * length && r >= 0.46) return false;
-      const hit = ray([x, 1.3, z], [dx / length, 0, dz / length]);
+      const hit = ray([x, (d.y ?? 0) + 1.3, z], [dx / length, 0, dz / length]);
       return hit.obj === d || hit.t >= length - 0.055;
     };
     if (visible(px, pz) || visible((d.start[0] + d.end[0]) / 2, (d.start[2] + d.end[2]) / 2)) {

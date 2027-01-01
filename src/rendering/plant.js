@@ -2,7 +2,7 @@ import { indexProfiles } from '../physics/profiles.js';
 import { I, tr, diff, norm, cross } from '../core/math.js';
 import { makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
-import { blocks, fixtures, flights, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
+import { bay, blocks, fixtures, flights, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
 import { gates, datum, gateTop } from '../levels/gates.js';
 
 const finishes = {
@@ -31,6 +31,14 @@ function cuboid(out,[x,y,z,X,Y,Z],finish) {
 export function plantMesh() {
   const out=[];
   for(const {b,finish} of [...blocks].sort((a,b)=>a.b[2]-b.b[2])) cuboid(out,b,finish);
+  // The shell already has the underside and roof. Add the two interior faces.
+  for(const [y,n,finish] of [[bay.floor,1,'deck'],[bay.roof,-1,'wall']]) {
+    const corners=[[-bay.half,y,bay.back],[bay.half,y,bay.back],
+      [bay.nose,y,bay.front],[-bay.nose,y,bay.front]];
+    face(out,n>0 ? corners : corners.reverse(),[0,n,0],finish);
+  }
+  face(out,[[-bay.half,4.225,88],[bay.half,4.225,88],
+    [bay.half,bay.floor,88],[-bay.half,bay.floor,88]],[0,0,1],'iron');
   // Straight sloping stringers and continuous handrails along the open flights.
   for(const {x,z,dir,height,length,width,base,across} of flights) {
     const slope=dir*height/length, axis=across?0:2, origin=across?x:z;
@@ -112,7 +120,8 @@ export function clearPortals(world,count) {
     const portal=z0>87.84 && z1<88.03 && x0>=-9.57 && x1<=-4.87 && y1>4.18 &&
       ((m===0 && x0< -6.56 && x1> -7.51) ||
        (m===3 && x0< -7.63 && x1> -6.44 && z1-z0<.001));
-    if(portal || (m===19 && z1>88 && x0<100 && x1> -55) ||
+    const backing=m===0 && z0===88 && z1===88 && x0> -4.88 && x1<4.88 && y1>bay.roof;
+    if(backing || portal || (m===19 && z1>88 && x0<100 && x1> -55) ||
        (inside && z0>87.8 && z1<88.23 && y1<2.2 && [3,8,10].includes(m))) {
       world.copyWithin(a,i,i+14);
       world[i+8]=world[a+8]=world[b+8]=12;
@@ -154,9 +163,29 @@ export function foundryMesh(buffer) {
   return v;
 }
 
+// Move the three panes out of the opaque run without duplicating surfaces.
+function glazeBay(world,batches) {
+  const main=batches[0], end=main[3]*14, glass=[];
+  let write=0;
+  for(let i=0;i<end;i+=42) {
+    if(world[i+8]===6 && world[i+2]>=bay.front-.001 && world[i+2]<=bay.back && Math.abs(world[i])<=bay.half+.001) {
+      for(let j=i;j<i+42;j+=14) world[j+8]=11;
+      glass.push(...world.subarray(i,i+42));
+    } else {
+      if(write!==i) world.copyWithin(write,i,i+42);
+      write+=42;
+    }
+  }
+  if(!glass.length) return;
+  world.set(glass,write);
+  main[3]=write/14;
+  batches.push([0,true,write/14,glass.length/14]);
+}
+
 export function preparePlant(world,map,bytes,buffer,objects,game) {
   indexProfiles(bytes);
   const truck=clearPortals(world,map.batches[0][3]);
+  glazeBay(world,map.batches);
   map.lights.push(...fixtures);
   const parts=[], extra=[];
   function batch(data,instances,nearZ,farZ,{foundry=false,clipTop}={}) {

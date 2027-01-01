@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { initBattle, battleTick } from '../src/combat/battle.js';
 import { tr, mul, rot } from '../src/core/math.js';
 import { datum } from '../src/levels/gates.js';
-import { addQuartersDoors, bay, gallery } from '../src/levels/plant.js';
+import { addQuartersDoors, bay, blocks, gallery } from '../src/levels/plant.js';
 import { plantFloor, plantRoof } from '../src/physics/plant.js';
 import { mapSurfaces, traceSurfaces } from '../src/physics/surfaces.js';
 import { preparePlant } from '../src/rendering/plant.js';
@@ -72,6 +72,38 @@ test('three glazed faces with no wall between the upper room and the warehouse v
     y=plantFloor(.6,z,y);
     near(y,traceSurfaces(objects,[.6,6.1,z],[0,-1,0]).point[1]);
     assert.ok(plantRoof(.6,z,y)>y+2);
+  }
+});
+
+test('only metal decking is exposed along the wall under the gallery',()=>{
+  const top=datum+gallery;
+  for(const x of [-7,-4,-1,0,3,6,9]) {
+    const finishes=blocks.filter(({b})=>b[0]<x && x<b[3] && b[2]<88.66 && 88.66<b[5]
+      && Math.abs(b[4]-top)<.0001).map(o=>o.finish);
+    assert.deepEqual(finishes,['deck']);
+  }
+});
+
+test('neither upper corner opens to the sky above or beside the window wall',()=>{
+  const room=blocks.filter(({b})=>b[1]<=7.7 && b[4]>7.7 && b[2]<89 && b[5]>88);
+  for(const side of [-1,1]) {
+    const front=room.find(({b})=>b[0]<8*side && b[3]>8*side && b[5]>88.2);
+    const flank=room.find(({b})=>b[0]<9.9*side && b[3]>9.9*side);
+    const ceiling=blocks.find(({b})=>b[1]>7.7 && b[0]<0 && b[3]>0 && b[2]<89 && b[5]>91);
+    assert.ok(front.b[5]>=flank.b[2] && front.b[5]>=ceiling.b[2]);
+    assert.ok(front.b[4]>=ceiling.b[1] && flank.b[4]>=ceiling.b[1]);
+    assert.ok(front.b[side<0 ? 0 : 3]*side>=flank.b[side<0 ? 3 : 0]*side);
+  }
+});
+
+test('the switchback landing supports a turn tight against the back wall',()=>{
+  const y=datum+gallery/2;
+  for(const z of [94.82,96.1,96.166,96.37]) {
+    for(let x=-9.54;x< -6.25;x+=.05) {
+      near(plantFloor(x,z,y),y);
+      assert.ok(plantRoof(x,z,y)>y+2);
+      near(plantRoof(x,z,datum),y-.2);
+    }
   }
 });
 

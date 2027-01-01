@@ -108,30 +108,37 @@ for(const s of [-1,1]) {
 box(0,-.3,110.25,20,.3,27.5,'floor');
 box(0,3.3,110.125,20,.26,27.25);
 for(const z of [99,104,109,114,119,122.5]) lamp(0,3.3,z);
-partition('z',96.5,-10,10,9.65,[[0,2.2,2.65]]);
+const roomHeight=9.65, frontZ=88.5, rearZ=96.5, wall=.24, roomHalf=10-wall;
+partition('z',rearZ,-10,10,roomHeight,[[0,2.2,2.65]],wall);
 label(0,2.97,96.66,1,'ДИСПЕТЧЕРСКАЯ');
 label(0,2.97,123.58,-1,'РЕМОНТНЫЙ ЦЕХ');
-box(0,-.32,92.5,20,.32,8,'floor');
+box(0,-.32,(frontZ+rearZ)/2,20,.32,rearZ-frontZ,'floor');
 export const gallery = 4.225-datum;
-box(0,9.65,92.5,20,.3,8);
-for(const s of [-1,1]) box(9.88*s,0,92.5,.24,9.65,8);
+const deckThickness=.22;
+box(0,roomHeight,(frontZ+rearZ)/2,20,.3,rearZ-frontZ);
+for(const s of [-1,1])
+  box((roomHalf+wall/2)*s,0,(frontZ+rearZ)/2,wall,roomHeight,rearZ-frontZ);
 // The balcony is at absolute +4.225, not 4.225 above the warehouse slab.
-// Recess a switchback stair beside the open mezzanine.
-box(0,0,88.66,19.5,gallery,.25);
-box(2.25,gallery-.22,90.6,15.1,.22,4.8,'deck');
-box(-6.875,gallery-.22,89.2,3.15,.22,2.4,'deck');
-box(-7.85,gallery/2-.2,95.46,3.8,.2,1.3,'deck');
-stairs(-8.76,90.4,1,gallery/2,4.41,1.48);
-stairs(-6.85,94.81,-1,gallery/2,4.41,1.48,gallery/2);
+// End the concrete at the underside of the steel deck.
+box(0,0,88.66,2*roomHalf,gallery-deckThickness,.25);
+const stairStart=90.4, turnZ=94.81, landingEnd=rearZ-wall/2;
+const stairEdge=-5.3, landingEdge=-5.95;
+box((roomHalf+stairEdge)/2,gallery-deckThickness,90.6,roomHalf-stairEdge,deckThickness,4.8,'deck');
+box((stairEdge-roomHalf)/2,gallery-deckThickness,89.2,roomHalf+stairEdge,deckThickness,2.4,'deck');
+// One slab spans both flights all the way to the inside faces of the walls.
+box((landingEdge-roomHalf)/2,gallery/2-.2,(turnZ+landingEnd)/2,
+    roomHalf+landingEdge,.2,landingEnd-turnZ,'deck');
+stairs(-8.76,stairStart,1,gallery/2,turnZ-stairStart,1.48);
+stairs(-6.85,turnZ,-1,gallery/2,turnZ-stairStart,1.48,gallery/2);
 rail(-5.29,92.98,9.66,92.98,gallery);
 rail(-5.29,90.48,-5.29,92.98,gallery);
-rail(-7.8,88.44,-7.8,90.36,gallery);
-rail(-5.98,94.94,-5.98,96.06,gallery/2);
+rail(-7.8,frontZ,-7.8,90.36,gallery);
+rail(-5.98,94.94,-5.98,landingEnd-.04,gallery/2);
 for(const x of [-3,1,6]) {
-  lamp(x,9.65,91);
-  lamp(x,gallery-.22,91);
+  lamp(x,roomHeight,91);
+  lamp(x,gallery-deckThickness,91);
 }
-for(const x of [-5.5,5.5]) lamp(x,9.65,94.5);
+for(const x of [-5.5,5.5]) lamp(x,roomHeight,94.5);
 // The left bank upstairs faces the warehouse through the projecting bay.
 export const bay = {front:84.61, back:88, nose:2.34, half:4.26, floor:4.26, roof:7.8};
 export const lookoutHalfWidth = z=>bay.nose+(bay.half-bay.nose)*(z-bay.front)/(bay.back-bay.front);
@@ -161,11 +168,13 @@ lamp(0,bay.roof-datum,86.5);
 for(const [a,b] of [[-9.567,-7.53],[-6.54,-bay.half],[bay.half,4.877]])
   box((a+b)/2,gallery,88.09,b-a,3.61,.18);
 box(-7.035,gallery+2.25,88.09,.99,1.36,.18);
-for(const [a,b] of [[-9.8,-7.53],[-6.54,-bay.half],[bay.half,9.8]])
-  box((a+b)/2,gallery,88.32,b-a,3.61,.24);
-box(-7.035,gallery+2.25,88.32,.99,1.36,.24);
-box(0,bay.roof-datum,88.22,2*bay.half,.41,.44);
-box(0,gallery-.22,88.1,2*bay.half,.22,.2,'deck');
+// The inner jambs and lintel meet the side walls and roof on the same plane.
+const jambZ=(88.2+frontZ)/2, jambDepth=frontZ-88.2;
+for(const [a,b] of [[-roomHalf,-7.53],[-6.54,-bay.half],[bay.half,roomHalf]])
+  box((a+b)/2,gallery,jambZ,b-a,roomHeight-gallery,jambDepth);
+box(-7.035,gallery+2.25,jambZ,.99,roomHeight-gallery-2.25,jambDepth);
+box(0,bay.roof-datum,(bay.back+frontZ)/2,2*bay.half,.41,frontZ-bay.back);
+box(0,gallery-deckThickness,88.1,2*bay.half,deckThickness,.2,'deck');
 
 box(-5.626,gallery-.19,87.31,5.088,.19,1.376,null);
 box(-6.087,gallery,86.68,4.166,1.13,.08,null);

@@ -9,6 +9,7 @@
 - Make focused patches and tests. Avoid unrelated rewrites, duplicate documentation, and speculative scaffolding.
 - Keep summaries concise: changed files, tests, unresolved issues.
 - Update docs/STATUS.md after substantive changes and update only affected design docs.
+- Publish project updates without asking for permission. Describe what changed when reporting the update.
 
 ## Design and correctness
 - The user owns the Hyperion canon. Preserve confirmed facts; never invent canon, abbreviations, map layouts, asset names, or gameplay constants.
@@ -17,6 +18,8 @@
 - Keep rendering, simulation, input, gameplay, UI, level data and assets separate.
 - Keep runtime asset and module paths relative to their referring document/module so the game works under the GitHub Pages repository subpath and localhost.
 - Use explicit units in simulation interfaces; do not assume unspecified movement speeds, HP values, or scale.
-- Run the smallest relevant tests, plus a suitable build or launch check when behavior changes. Keep routine runs within 60 tests. Use individual files for focused checks or `npm test` for the core suite.
+- Minimize verification steps and output. Count all tests and checks, including reruns, toward a single limit of 60 per user prompt. Exceed it only when the prompt covers many unrelated mechanics and targeted checks need more coverage.
+- Provide all UI elements in both Russian and English. This requirement excludes in-world map content.
+- When modeling in Blender, weld coincident vertices at intended joins and verify mesh integrity before applying textures.
 - Do not commit credentials, third-party protected assets without authorization, or local/generated output.
 - For geometry sharing a surface, check for overlapping coplanar faces before publishing. Remove hidden duplicates, split intersecting markings or give overlays a deliberate depth offset. Check the result from multiple viewing angles.

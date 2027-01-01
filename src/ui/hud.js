@@ -2,7 +2,7 @@ import { balance } from '../combat/balance.js';
 import { damageColors } from '../combat/damage.js';
 import { map } from '../levels/sg1.js';
 import { sprintLimit, exposed } from '../levels/atmosphere.js';
-import { translate } from './language.js';
+import { language, translate } from './language.js';
 import { zoneAt } from '../levels/layout.js';
 import { dot } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
@@ -23,11 +23,16 @@ function msg(s, d = 1.5) {
 }
 const causes = {
   shot: 'Смертельное пулевое ранение',
+  explosion: 'Смертельная взрывная травма',
   hypoxia: 'Удушье, обморожение',
   fall: 'Переломы, несовместимые с жизнью',
 };
 
 function ui() {
+  const subtitle = $('subtitle');
+  const words = game.active && !game.reconstruction && game.dialogue?.current?.line[language];
+  subtitle.hidden = !words;
+  if (subtitle.textContent !== (words || '')) subtitle.textContent = words || '';
   document.body.classList.toggle('reconstructing', !!game.reconstruction);
   const receipt = $('receipt');
   receipt.hidden = !game.receipt || game.paused;

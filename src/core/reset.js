@@ -11,6 +11,7 @@ import { setupDoors } from '../levels/doors.js';
 
 export function resetLevel() {
   stopEffects();
+  game.dialogue = null;
   restartBattle(game);
   game.reconstruction = game.receipt = null;
   setupDoors();

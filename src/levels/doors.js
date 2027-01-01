@@ -1,5 +1,6 @@
 import { advanceGates, resetGates, switchGate } from './gates.js';
 import { balance } from '../combat/balance.js';
+import { speak } from '../player/dialogue.js';
 import { repairTick, kitPosition } from '../player/treatment.js';
 import { live } from '../player/animation.js';
 import { cycleSeconds, initialAtmosphere, syncLocks, cycleTick, beginCycle } from './atmosphere.js';
@@ -85,6 +86,7 @@ function interact() {
   if (!d) return;
   if (d.lock) {
     noise('door-handle-blocked');
+    speak(game, 'locked');
     msg(d.airlock ? lockHint(d) : 'Дверь заперта');
     d.tryT = 0.26;
     return;
@@ -126,7 +128,10 @@ function focusDoor() {
 }
 function doorTick(dt) {
   advanceGates(dt,game.player);
-  if (game.repairTime != null && repairTick(game,dt,focusKit(),noise)) msg('Броня восстановлена');
+  if (game.repairTime != null && repairTick(game,dt,focusKit(),noise)) {
+    msg('Броня восстановлена');
+    speak(game, 'repair');
+  }
   const before = game.air.remaining;
   cycleTick(game.air, map.doors, game.player.x, game.player.z, dt);
   if (before === cycleSeconds && game.air.cycling && game.air.remaining < before) noise('airlock');

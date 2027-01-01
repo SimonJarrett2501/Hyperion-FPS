@@ -1,4 +1,4 @@
-import { createMix } from './acoustics.js';
+import { createMix, loopEnd } from './acoustics.js';
 import { samples, footstep } from './samples.js';
 import { game } from './state.js';
 
@@ -122,6 +122,7 @@ export function worldSpeed(speed) {
 
 const cursor = {};
 export function stopEffects(key) {
+  if (!key) playerSpeech = null;
   for (const node of active) {
     if (!key || node.key === key) {
       node.stop();
@@ -189,6 +190,56 @@ function noise(k, volume = 1, point) {
     node.start(now, hits[index], length);
   } else node.start(0, offset);
 }
+// Both renders share a playhead. Only the open microphone feeds the room.
+// Coughing and the sealed helmet bypass the external pressure filter too.
+let playerSpeech;
+const breathingLoops = new WeakMap();
+export function syncSpeech() {
+  const ctx = game.audio, cue = game.dialogue?.current;
+  if (!ctx || !game.mix || !game.sound) return;
+  const now = ctx.currentTime;
+  if (playerSpeech?.cue !== cue) {
+    for (const { node, gain } of playerSpeech?.tracks ?? []) {
+      if (!active.has(node)) continue;
+      gain.setTargetAtTime(0, now, .003);
+      node.stop(now + .02);
+    }
+    playerSpeech = null;
+    if (!cue) return;
+    const { offset, seconds } = cue.line;
+    const elapsed = Math.max(0, game.time - cue.started);
+    const breathing = cue.key === 'suffocate';
+    const tracks = [];
+    playerSpeech = { cue, tracks, open: game.open };
+    if (elapsed >= seconds) return;
+    for (const name of breathing ? ['suffocate'] : ['open', 'helmet']) {
+      const key = 'infantryman/' + name;
+      const buffer = game.clips[key];
+      if (!buffer) continue;
+      const node = ctx.createBufferSource(), bus = ctx.createGain();
+      const open = name === 'open', level = samples[key][0];
+      node.buffer = buffer;
+      node.playbackRate.value = game.speed;
+      node.key = key;
+      node.onended = () => active.delete(node);
+      active.add(node);
+      bus.gain.value = breathing || open === game.open ? level : 0;
+      node.connect(bus).connect(open ? game.mix.input : game.mix.master);
+      tracks.push({ node, gain: bus.gain, open, level });
+      if (breathing) {
+        if (!breathingLoops.has(buffer)) breathingLoops.set(buffer, loopEnd(buffer, .08));
+        node.loop = true;
+        node.loopEnd = breathingLoops.get(buffer);
+        node.start(now, elapsed % node.loopEnd);
+      } else node.start(now, offset + elapsed, seconds - elapsed);
+    }
+  }
+  if (!playerSpeech || playerSpeech.open === game.open || cue.key === 'suffocate') return;
+  playerSpeech.open = game.open;
+  for (const { gain, open, level } of playerSpeech.tracks)
+    gain.setTargetAtTime(open === game.open ? level : 0, now, .012);
+}
+
 // Mono dialogue follows the actor and the camera independently of gunfire.
 export function voice(actor, key, rate) {
   const ctx = game.audio;

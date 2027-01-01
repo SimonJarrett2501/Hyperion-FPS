@@ -1,4 +1,5 @@
 import { aimDurationScale, automaticRecoil } from '../player/wounds.js';
+import { gunfire, speak } from '../player/dialogue.js';
 import { footingPose } from '../player/footing.js';
 import { launch } from '../combat/ballistics.js';
 import { firstDeltaHit } from '../combat/damage.js';
@@ -49,6 +50,7 @@ function trigger() {
     return;
   if (!game.ammo) {
     noise('tap');
+    if (game.mode !== 'Carry' && game.mode !== 'Draw') speak(game, 'noammo');
     return;
   }
   game.down = game.request = true;
@@ -97,6 +99,7 @@ function decide(delay=0) {
     game.request = false;
     play(game.mode === 'Hip' ? 'Auto' : 'Single');
     noise('rpk-shot');
+    gunfire(game, false);
     shoot(delay);
     if (game.ammo === 0) game.down = false;
   }

@@ -9,6 +9,7 @@ import { animate } from './rig.js';
 import { collapse, simulate } from './ragdoll.js';
 import { defaultLayer, category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
 import { newVoices, updateVoices } from './voices.js';
+import { gunfire } from '../player/dialogue.js';
 import { balance } from './balance.js';
 
 const rand = (a, b) => a + (b - a) * Math.random();
@@ -327,6 +328,7 @@ function enemyShot(e, g, io, delay) {
   e.recoil = 1;
   e.flash = 0.067;
   launch(g,e.muzzle,dir,e,delay);
+  gunfire(g, true);
 }
 
 // Sample the current poses only as the round crosses them. A squadmate

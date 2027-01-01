@@ -4,6 +4,9 @@ import { metalFloor } from '../levels/layout.js';
 // Gain, leading silence in seconds, optional per-contact offsets and duration.
 // The original four-second recordings stay intact. Skip incomplete edge hits.
 export const samples = {
+  'infantryman/open': [1, 0],
+  'infantryman/helmet': [.84, 0],
+  'infantryman/suffocate': [1, 0],
   'constant-statics': [1.6, 0],
   'temporary-statics': [0.95, 0],
   'time-freeze': [0.7, 0],

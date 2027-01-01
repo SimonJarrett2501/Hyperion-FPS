@@ -1,3 +1,4 @@
+import { afterReconstruction, dialogueTick, silenceOnDeath } from '../player/dialogue.js';
 import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
 import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
 import { lifeSupportTick, treatmentTick, symptomTick } from '../player/treatment.js';
@@ -18,7 +19,7 @@ import { vadd } from './math.js';
 import { $, cv } from '../rendering/webgl.js';
 import { stasis } from './stasis.js';
 import { showMenu } from '../ui/menu.js';
-import { contact, menuSound, worldSpeed, soundOn, stopEffects, noise, voice } from './audio.js';
+import { contact, menuSound, worldSpeed, soundOn, stopEffects, noise, voice, syncSpeech } from './audio.js';
 import { game } from './state.js';
 import { advanceDrop } from '../weapons/magazines.js';
 import { release, advance } from '../weapons/rpk29.js';
@@ -81,6 +82,7 @@ function deathArena(yaw, floor) {
 }
 
 function die(cause, shot, impact = 0) {
+  silenceOnDeath(game);
   const r = reconstruction(cause,impact);
   if (r.time < 0) {
     // Capture the live pose before releasing the weapon or cancelling a fall.
@@ -132,6 +134,7 @@ function reconstructTick(dt) {
     game.receipt = { cause: r.cause, remaining: 8 };
     game.reconstruction = null;
     menuSound('menu-appears');
+    afterReconstruction(game, r.cause);
   }
 }
 
@@ -240,11 +243,13 @@ function tick(dt) {
   const phase = live.phase;
   // Sample before the last airborne gait update so the incoming limb
   // velocities can be recovered even when the next tick lands.
-  game.flightSample = approachingFall() && dt>0
+  const falling = approachingFall();
+  game.flightSample = falling && dt>0
     ? {pose:sampleJoints(suitTargets()),dt} : null;
   advance(dt);
   const fatalShot = worldTick(dt);
   if (!game.vitals.health) return die('shot',fatalShot);
+  dialogueTick(game, falling);
   // Consecutive ticks can differ in length at a render frame boundary.
   game.lastBody = dt > 0 && (game.deployment.phase === 'attack' || game.officeAlert || game.air.exposure > survivalLimit - 1)
     ? {pose:sampleBody(game.footing?.rag ? poseAt(game.model,game.mode,game.clock) : suitTargets()),time:game.time}
@@ -324,6 +329,7 @@ function loop(t) {
       trackHead(game,sightView(game,live,EYE,motion),innerHeight,frameTime,noise);
     }
     game.mix?.update(game, map, game.altitude + EYE - 0.318 * live.crouch, ray);
+    syncSpeech();
     if (transitioning) worldSpeed(game.speed);
   }
   let scale = Math.min(

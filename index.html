@@ -6,7 +6,7 @@
 <title>HYPERION: Martian Recall</title>
 <link rel="preload" href="./assets/ui/title.webp" as="image">
 <link rel="preload" href="./assets/ui/helios.svg" as="fetch" crossorigin>
-<link rel="stylesheet" href="./src/ui/game.css?v=injury1">
+<link rel="stylesheet" href="./src/ui/game.css?v=speech1">
 <link rel="preload" href="./assets/ui/panel.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="./src/ui/menu.css?v=flags1">
 <link rel="stylesheet" href="./src/ui/title.css?v=flags1">
@@ -78,6 +78,7 @@
  </div>
  <div id="prompt" hidden></div>
 </div>
+<div id="subtitle" role="status" aria-atomic="true" hidden></div>
 <aside id="receipt" role="status" hidden>
  <header><span>Чёрный ящик</span></header>
  <strong>Вы реконструированы после…</strong>
@@ -223,7 +224,7 @@
     "./src/station/motion.js": "./src/station/motion.js?v=station2",
     "./src/combat/damage.js": "./src/combat/damage.js?v=armour1",
     "./src/combat/ballistics.js": "./src/combat/ballistics.js?v=flight1",
-    "./src/combat/battle.js": "./src/combat/battle.js?v=armour1",
+    "./src/combat/battle.js": "./src/combat/battle.js?v=speech1",
     "./src/combat/arena.js": "./src/combat/arena.js?v=patrol1",
     "./src/combat/balance.js": "./src/combat/balance.js?v=armour1",
     "./src/combat/voices.js": "./src/combat/voices.js?v=foundry1",
@@ -231,35 +232,37 @@
     "./src/combat/hitReaction.js": "./src/combat/hitReaction.js?v=impact1",
     "./src/combat/rig.js": "./src/combat/rig.js?v=impact1",
     "./src/player/targeting.js": "./src/player/targeting.js?v=foundry1",
+    "./src/player/dialogue.js": "./src/player/dialogue.js?v=speech1",
+    "./src/player/lines.js": "./src/player/lines.js?v=speech1",
     "./src/ui/targets.js": "./src/ui/targets.js?v=lock1",
     "./src/player/optics.js": "./src/player/optics.js?v=flight1",
     "./src/ui/boot.js": "./src/ui/boot.js?v=radio1",
     "./src/core/state.js": "./src/core/state.js?v=dispatch2",
     "./src/rendering/vision.js": "./src/rendering/vision.js?v=stasis1",
-    "./src/core/samples.js": "./src/core/samples.js?v=foundry1",
+    "./src/core/samples.js": "./src/core/samples.js?v=speech1",
     "./src/levels/atmosphere.js": "./src/levels/atmosphere.js?v=foundry1",
-    "./src/weapons/rpk29.js": "./src/weapons/rpk29.js?v=flight1",
-    "./src/core/reset.js": "./src/core/reset.js?v=passive1",
+    "./src/weapons/rpk29.js": "./src/weapons/rpk29.js?v=speech1",
+    "./src/core/reset.js": "./src/core/reset.js?v=speech1",
     "./src/core/acoustics.js": "./src/core/acoustics.js?v=foundry1",
     "./src/core/stasis.js": "./src/core/stasis.js?v=stasis1",
     "./src/ui/menu.js": "./src/ui/menu.js?v=flags1",
-    "./src/core/audio.js": "./src/core/audio.js?v=dispatch2",
+    "./src/core/audio.js": "./src/core/audio.js?v=speech1",
     "./src/core/math.js": "./src/core/math.js?v=bridge5",
     "./src/levels/layout.js": "./src/levels/layout.js?v=foundry1",
     "./src/levels/controls.js": "./src/levels/controls.js?v=foundry1",
     "./src/rendering/controls.js": "./src/rendering/controls.js?v=airlock1",
-    "./src/levels/doors.js": "./src/levels/doors.js?v=dispatch2",
+    "./src/levels/doors.js": "./src/levels/doors.js?v=speech1",
     "./src/rendering/delta.js": "./src/rendering/delta.js?v=lock1",
     "./src/rendering/scene.js": "./src/rendering/scene.js?v=flight1",
     "./src/rendering/bridge.js": "./src/rendering/bridge.js?v=span1",
     "./src/rendering/visibility.js": "./src/rendering/visibility.js?v=span1",
-    "./src/core/game.js": "./src/core/game.js?v=packheal1",
+    "./src/core/game.js": "./src/core/game.js?v=speech1",
     "./src/levels/sg1.js": "./src/levels/sg1.js?v=dispatch2",
     "./src/physics/kinematics.js": "./src/physics/kinematics.js?v=foundry1",
     "./src/physics/movement.js": "./src/physics/movement.js?v=dispatch2",
 
-    "./src/ui/language.js": "./src/ui/language.js?v=foundry1",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=foundry1",
+    "./src/ui/language.js": "./src/ui/language.js?v=speech1",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=speech1",
     "./src/player/input.js": "./src/player/input.js?v=injury1",
     "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=bridge5"
   }

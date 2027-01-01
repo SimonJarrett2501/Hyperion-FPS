@@ -14,6 +14,7 @@ const english = {
   'Чёрный ящик': 'Black Box',
   'Вы реконструированы после…': 'You were reconstructed after…',
   'Смертельное пулевое ранение': 'Fatal gunshot wound',
+  'Смертельная взрывная травма': 'Fatal blast injury',
   'Удушье, обморожение': 'Asphyxiation, frostbite',
   'Переломы, несовместимые с жизнью': 'Fatal fractures',
   'Квитанция поступила на ваш страховой счёт. Страховка полностью погасила затраты.':
@@ -148,7 +149,7 @@ const english = {
 };
 
 const preference = 'hyperion.language';
-let language = 'ru';
+export let language = 'ru';
 export function translate(value) {
   return language === 'en' && Object.hasOwn(english, value) ? english[value] : value;
 }

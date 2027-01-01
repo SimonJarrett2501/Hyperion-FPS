@@ -114,6 +114,15 @@ label(0,2.97,96.66,1,'ДИСПЕТЧЕРСКАЯ');
 label(0,2.97,123.58,-1,'РЕМОНТНЫЙ ЦЕХ');
 box(0,-.32,(frontZ+rearZ)/2,20,.32,rearZ-frontZ,'floor');
 export const gallery = 4.225-datum;
+export const balconyDoor = {left:-7.53, right:-6.54, height:2.25};
+export const bay = {front:84.61, back:88, nose:2.34, half:4.26, floor:4.26, roof:7.8};
+// The baked warehouse wall owns the face at Z = 88. Keep the solid bounds
+// and the sides of each opening, but never draw a second skin on that plane.
+function behindFacade(left,right,bottom,top,back=frontZ,finish='wall') {
+  const b=[left,datum+bottom,bay.back,right,datum+top,back];
+  blocks.push({b,finish,openFront:true});
+  solids.push(b);
+}
 const deckThickness=.22;
 box(0,roomHeight,(frontZ+rearZ)/2,20,.3,rearZ-frontZ);
 for(const s of [-1,1])
@@ -123,8 +132,8 @@ for(const s of [-1,1])
 box(0,0,88.66,2*roomHalf,gallery-deckThickness,.25);
 const stairStart=90.4, turnZ=94.81, landingEnd=rearZ-wall/2;
 const stairEdge=-5.3, landingEdge=-5.95;
-box((roomHalf+stairEdge)/2,gallery-deckThickness,90.6,roomHalf-stairEdge,deckThickness,4.8,'deck');
-box((stairEdge-roomHalf)/2,gallery-deckThickness,89.2,roomHalf+stairEdge,deckThickness,2.4,'deck');
+behindFacade(stairEdge,roomHalf,gallery-deckThickness,gallery,93,'deck');
+behindFacade(-roomHalf,stairEdge,gallery-deckThickness,gallery,stairStart,'deck');
 // One slab spans both flights all the way to the inside faces of the walls.
 box((landingEdge-roomHalf)/2,gallery/2-.2,(turnZ+landingEnd)/2,
     roomHalf+landingEdge,.2,landingEnd-turnZ,'deck');
@@ -140,7 +149,6 @@ for(const x of [-3,1,6]) {
 }
 for(const x of [-5.5,5.5]) lamp(x,roomHeight,94.5);
 // The left bank upstairs faces the warehouse through the projecting bay.
-export const bay = {front:84.61, back:88, nose:2.34, half:4.26, floor:4.26, roof:7.8};
 export const lookoutHalfWidth = z=>bay.nose+(bay.half-bay.nose)*(z-bay.front)/(bay.back-bay.front);
 export function inLookout(x,z) {
   return z>=bay.front && z<=bay.back && Math.abs(x)<=lookoutHalfWidth(z);
@@ -164,17 +172,11 @@ for(const x of [-1.73,-.77]) {
   for(const k of [-1,0,1]) box(x,boothY+1.035,85.57+k*.06,.55,.009,.038,'steel',false);
 }
 lamp(0,bay.roof-datum,86.5);
-// Connect both portals, preserving the imported steel balcony surround.
-for(const [a,b] of [[-9.567,-7.53],[-6.54,-bay.half],[bay.half,4.877]])
-  box((a+b)/2,gallery,88.09,b-a,3.61,.18);
-box(-7.035,gallery+2.25,88.09,.99,1.36,.18);
-// The inner jambs and lintel meet the side walls and roof on the same plane.
-const jambZ=(88.2+frontZ)/2, jambDepth=frontZ-88.2;
-for(const [a,b] of [[-roomHalf,-7.53],[-6.54,-bay.half],[bay.half,roomHalf]])
-  box((a+b)/2,gallery,jambZ,b-a,roomHeight-gallery,jambDepth);
-box(-7.035,gallery+2.25,jambZ,.99,roomHeight-gallery-2.25,jambDepth);
-box(0,bay.roof-datum,(bay.back+frontZ)/2,2*bay.half,.41,frontZ-bay.back);
-box(0,gallery-deckThickness,88.1,2*bay.half,deckThickness,.2,'deck');
+behindFacade(-roomHalf,balconyDoor.left,gallery,roomHeight);
+behindFacade(balconyDoor.left,balconyDoor.right,gallery+balconyDoor.height,roomHeight);
+behindFacade(balconyDoor.right,-bay.half,gallery,roomHeight);
+behindFacade(-bay.half,bay.half,bay.roof-datum,roomHeight);
+behindFacade(bay.half,roomHalf,gallery,roomHeight);
 
 box(-5.626,gallery-.19,87.31,5.088,.19,1.376,null);
 box(-6.087,gallery,86.68,4.166,1.13,.08,null);

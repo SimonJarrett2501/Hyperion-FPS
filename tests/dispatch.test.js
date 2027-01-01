@@ -55,13 +55,21 @@ test('quarter doors share the original mesh and block shots at the lower elevati
   }
 });
 
-test('three glazed faces with no wall between the upper room and the warehouse view',()=>{
+let warehouse;
+function warehouseSurfaces() {
+  if(warehouse) return warehouse;
   const m=structuredClone(map), world=new Float32Array(unpack('sg1.mesh'));
   const objects=[];
   preparePlant(world,m,unpack('foundry'),()=>{},objects,{});
   m.batches=m.batches.filter(([group])=>group===0);
   objects.push(...mapSurfaces(world,m,new Map()));
   assert.equal(m.batches.at(-1)[1],true);
+  warehouse=objects;
+  return objects;
+}
+
+test('three glazed faces with no wall between the upper room and the warehouse view',()=>{
+  const objects=warehouseSurfaces();
   const front=traceSurfaces(objects,[.6,6.1,91],[0,0,-1]);
   near(front.point[2],bay.front);
   assert.equal(front.kind,11);
@@ -72,6 +80,48 @@ test('three glazed faces with no wall between the upper room and the warehouse v
     y=plantFloor(.6,z,y);
     near(y,traceSurfaces(objects,[.6,6.1,z],[0,-1,0]).point[1]);
     assert.ok(plantRoof(.6,z,y)>y+2);
+  }
+});
+
+test('the warehouse end wall follows the vault with no gallery edge showing through',()=>{
+  const objects=warehouseSurfaces();
+  for(const x of [-9.65,-9.4,-8.5,-7.8,-6.2,-4.55,4.55,5.2]) {
+    const ceiling=traceSurfaces(objects,[x,7.65,87.6],[0,1,0],1).point[1];
+    for(const y of [ceiling-.015,7.6,4.22,4.12,3.8]) {
+      const hit=traceSurfaces(objects,[x,y,87.98],[0,0,1],1);
+      assert.equal(hit.kind,0,`concrete at ${x}, ${y}`);
+      near(hit.point[2],88);
+    }
+  }
+  // Look under the projecting floor, including the old strip of z-fighting.
+  for(const x of [-3,-1,0,1,3]) {
+    const hit=traceSurfaces(objects,[x,4.15,87.98],[0,0,1],.5);
+    assert.equal(hit.kind,0);
+    near(hit.point[2],88);
+  }
+  assert.equal(traceSurfaces(objects,[-7.03,5.9,87.9],[0,0,1],1).object,undefined);
+});
+
+test('the three lookout walls reach the warehouse vault',()=>{
+  const objects=warehouseSurfaces();
+  for(const x of [-2.3,0,2.3]) {
+    const hit=traceSurfaces(objects,[x,8.12,84.3],[0,0,1],.8);
+    near(hit.point?.[2],bay.front);
+  }
+  for(const side of [-1,1]) {
+    for(const z of [85,86,87.8])
+      assert.equal(traceSurfaces(objects,[side*4.5,8.1,z],[-side,0,0],2.3).kind,0);
+  }
+});
+
+test('both corners of the lower steel band have a continuous mitre',()=>{
+  const objects=warehouseSurfaces();
+  for(const side of [-1,1]) {
+    for(const x of [2.32,2.36,2.40,2.415]) {
+      const hit=traceSurfaces(objects,[side*x,4.39,84.3],[0,0,1],.5);
+      assert.equal(hit.kind,3);
+      near(hit.point[2],bay.front-.135);
+    }
   }
 });
 

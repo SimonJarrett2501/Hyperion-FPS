@@ -1,10 +1,12 @@
 import { indexProfiles } from '../physics/profiles.js';
-import { I, tr, diff, norm, cross } from '../core/math.js';
-import { makeMesh, traceSurfaces } from '../physics/surfaces.js';
+import { I, tr, diff, norm, cross, vadd } from '../core/math.js';
+import { clip, makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
-import { bay, blocks, fixtures, flights, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
+import { balconyDoor, bay, blocks, fixtures, flights, gallery, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
 import { gates, datum, gateTop } from '../levels/gates.js';
+import { roofHeight } from '../levels/layout.js';
 
+const frameFront=87.851, sillHalf=.135;
 const finishes = {
   foundryWall:[0,.44,.41,.39],
   wall:[0,.59,.55,.49],floor:[1,.57,.53,.47],deck:[2,.39,.395,.39],
@@ -18,27 +20,35 @@ function face(out,corners,n,finish,row=0,rows=1) {
   for(const i of [0,1,2,0,2,3])
     out.push(...corners[i],...n,uv[i][0],(row+uv[i][1])/rows,...finishes[finish],-1,-1);
 }
-function cuboid(out,[x,y,z,X,Y,Z],finish) {
+function cuboid(out,[x,y,z,X,Y,Z],finish,openFront=false) {
   for(const sign of [-1,1]) {
     const a=sign>0?X:x, b=sign>0?Y:y, c=sign>0?Z:z;
     const l=sign>0?x:X, r=sign>0?X:x;
     const j=sign>0?Z:z, k=sign>0?z:Z;
-    face(out,[[l,y,c],[r,y,c],[r,Y,c],[l,Y,c]],[0,0,sign],finish);
+    if(!openFront || sign>0) face(out,[[l,y,c],[r,y,c],[r,Y,c],[l,Y,c]],[0,0,sign],finish);
     face(out,[[a,y,j],[a,y,k],[a,Y,k],[a,Y,j]],[sign,0,0],finish);
     face(out,[[x,b,j],[X,b,j],[X,b,k],[x,b,k]],[0,sign,0],finish);
   }
 }
-export function plantMesh() {
-  const out=[];
-  for(const {b,finish} of [...blocks].sort((a,b)=>a.b[2]-b.b[2])) cuboid(out,b,finish);
-  // The shell already has the underside and roof. Add the two interior faces.
+export function plantMesh(out=[]) {
+  for(const {b,finish,openFront} of [...blocks].sort((a,b)=>a.b[2]-b.b[2]))
+    cuboid(out,b,finish,openFront);
+  // The shell supplies the underside. Add the two interior faces.
   for(const [y,n,finish] of [[bay.floor,1,'deck'],[bay.roof,-1,'wall']]) {
     const corners=[[-bay.half,y,bay.back],[bay.half,y,bay.back],
       [bay.nose,y,bay.front],[-bay.nose,y,bay.front]];
     face(out,n>0 ? corners : corners.reverse(),[0,n,0],finish);
   }
-  face(out,[[-bay.half,4.225,88],[bay.half,4.225,88],
-    [bay.half,bay.floor,88],[-bay.half,bay.floor,88]],[0,0,1],'iron');
+  const floor=datum+gallery, {left,right,height}=balconyDoor;
+  face(out,[[-bay.half,floor,bay.back],[bay.half,floor,bay.back],
+    [bay.half,bay.floor,bay.back],[-bay.half,bay.floor,bay.back]],[0,0,1],'iron');
+  // Steel returns from the outer frame to the concrete reveal.
+  const front=frameFront, head=floor+height;
+  for(const x of [left,right])
+    face(out,[[x,floor,front],[x,floor,bay.back],[x,head,bay.back],[x,head,front]],
+      [x===left?1:-1,0,0],'iron');
+  face(out,[[left,head,front],[right,head,front],[right,head,bay.back],[left,head,bay.back]],
+    [0,-1,0],'iron');
   // Straight sloping stringers and continuous handrails along the open flights.
   for(const {x,z,dir,height,length,width,base,across} of flights) {
     const slope=dir*height/length, axis=across?0:2, origin=across?x:z;
@@ -101,10 +111,70 @@ function shutter() {
   return new Float32Array(v);
 }
 
+// Cut only the aperture. Clipping all 14 components preserves the original
+// vault edge, material and baked lighting on both sides of each opening.
+function cutOpening(out,world,i,left,right,head) {
+  const tri=[i,i+14,i+28].map(j=>Array.from(world.subarray(j,j+14)));
+  const middle=clip(clip(tri,0,-1,left),0,1,right);
+  for(const part of [clip(tri,0,1,left),clip(tri,0,-1,right),
+                     clip(middle,1,1,datum+gallery),clip(middle,1,-1,head)])
+    for(let k=2;k<part.length;k++) out.push(...part[0],...part[k-1],...part[k]);
+}
+
+// Join the three rectangular sill beams along the angle bisectors. The
+// front and the inclined sides now have identical inner and outer corners.
+function mitreSill(world,i) {
+  const slope=(bay.half-bay.nose)/(bay.back-bay.front), half=sillHalf;
+  const inset=half*(Math.hypot(1,slope)-slope);
+  for(let j=i;j<i+42;j+=14) {
+    const x=world[j], z=world[j+2];
+    if(z>bay.front+half+.001) continue;
+    const side=z<bay.front ? 1 : -1;
+    world[j]=Math.sign(x)*(bay.nose+side*inset);
+    world[j+2]=bay.front-side*half;
+  }
+}
+
+// Identify the imported roof and trim by their elevations in the SG-1 mesh.
+// Return true for faces buried by the new joints.
+function fitLookout(world,i,material,width,top,back,crown) {
+  const bottom=Math.min(world[i+1],world[i+15],world[i+29]);
+  if(top>7.86 && top<7.88) {
+    if(material===3 && bottom===top) return true; // old flat roof cap
+    // Only the vertical exterior faces extend into the vault. Keep both
+    // the interior ceiling and the lighting at the original height.
+    if(material===0 && bottom>7.5 && bottom<7.52) {
+      for(let j=i;j<i+42;j+=14) if(world[j+1]===top) world[j+1]=crown;
+    }
+  }
+  if(material===3 && bottom>=4.298 && top<=4.488) {
+    if(back<bay.front+sillHalf+.001 && width<.25) return true; // square end caps
+    mitreSill(world,i);
+  }
+  return false;
+}
+
+// A single 25.64 m edge under the segmented wall leaves subpixel cracks at
+// grazing angles. Split it at the exact X coordinates of the upper panels.
+function stitchWall(out,[bottom,left,right],seams) {
+  const edge=diff(right,left);
+  let prev=left;
+  for(const x of [...seams].sort((a,b)=>a-b)) {
+    if(x<=left[0] || x>=right[0]) continue;
+    const next=vadd(left,edge,(x-left[0])/edge[0]);
+    out.push(...bottom,...prev,...next);
+    prev=next;
+  }
+  out.push(...bottom,...prev,...right);
+}
+
 // SG-1 has a single baked static batch. Retire only the old moving panels,
 // remove distant landscape behind this wing and instance the original truck.
 export function clearPortals(world,count) {
-  const truck=[];
+  const truck=[], facade=[], crown=roofHeight(0,bay.front);
+  const joint=Math.fround(datum+6);
+  const seams=new Set([balconyDoor.left,balconyDoor.right,-bay.half,bay.half]);
+  let lower;
   for(let i=0;i<count*14;i+=42) {
     const a=i+14,b=i+28,m=world[i+8];
     const z0=Math.min(world[i+2],world[a+2],world[b+2]);
@@ -117,17 +187,35 @@ export function clearPortals(world,count) {
       }
     }
     const inside=Math.min(Math.abs(x0),Math.abs(x1))>12.81 && Math.max(Math.abs(x0),Math.abs(x1))<20.43;
-    const portal=z0>87.84 && z1<88.03 && x0>=-9.57 && x1<=-4.87 && y1>4.18 &&
-      ((m===0 && x0< -6.56 && x1> -7.51) ||
-       (m===3 && x0< -7.63 && x1> -6.44 && z1-z0<.001));
-    const backing=m===0 && z0===88 && z1===88 && x0> -4.88 && x1<4.88 && y1>bay.roof;
-    if(backing || portal || (m===19 && z1>88 && x0<100 && x1> -55) ||
+    const flush=z0===bay.back && z1===bay.back;
+    const wall=m===0 && flush && y1>joint;
+    if(wall) {
+      seams.add(x0);
+      seams.add(x1);
+    }
+    const base=m===0 && flush && y1===joint && x0<0 && x1>0 &&
+      world[a+1]===joint && world[b+1]===joint;
+    if(base) lower=[i,a,b].map(j=>Array.from(world.subarray(j,j+14)));
+    // End faces buried in the wall (balcony slab and longitudinal beams).
+    const cap=m===3 && flush && (y1>7.78 || (x0< -8 && x1> -3.1 && y1<4.23));
+    const frame=m===3 && z0>=Math.fround(frameFront) && z1<88.03 && z1===z0 &&
+      x0< -7.63 && x1> -6.44 && y1>6.6 && y1<6.64;
+    const door=wall && x0<balconyDoor.right && x1>balconyDoor.left;
+    const opening=wall && x0<bay.half && x1> -bay.half;
+    if(door || (frame && z0<bay.back))
+      cutOpening(facade,world,i,balconyDoor.left,balconyDoor.right,datum+gallery+balconyDoor.height);
+    if(opening) cutOpening(facade,world,i,-bay.half,bay.half,bay.roof);
+
+    const discard=z0>=bay.front-sillHalf-.001 && z1<=bay.back+.07 &&
+      x0>=-4.38 && x1<=4.38 && fitLookout(world,i,m,x1-x0,y1,z1,crown);
+    if(discard || base || cap || opening || door || frame || (m===19 && z1>88 && x0<100 && x1> -55) ||
        (inside && z0>87.8 && z1<88.23 && y1<2.2 && [3,8,10].includes(m))) {
       world.copyWithin(a,i,i+14);
       world[i+8]=world[a+8]=world[b+8]=12;
     }
   }
-  return new Float32Array(truck);
+  if(lower) stitchWall(facade,lower,seams);
+  return {truck:new Float32Array(truck),facade};
 }
 
 const palette = [
@@ -184,7 +272,7 @@ function glazeBay(world,batches) {
 
 export function preparePlant(world,map,bytes,buffer,objects,game) {
   indexProfiles(bytes);
-  const truck=clearPortals(world,map.batches[0][3]);
+  const {truck,facade}=clearPortals(world,map.batches[0][3]);
   glazeBay(world,map.batches);
   map.lights.push(...fixtures);
   const parts=[], extra=[];
@@ -197,7 +285,7 @@ export function preparePlant(world,map,bytes,buffer,objects,game) {
     parts.push({vao,instances,nearZ,farZ,foundry,count:data.length/14,
       ranges:instances[0]()===I ? staticRanges(data,0,data.length/14) : null});
   }
-  batch(plantMesh(),[()=>I],25,Infinity);
+  batch(plantMesh(facade),[()=>I],25,Infinity);
   batch(foundryMesh(bytes),[()=>I],85,Infinity,{foundry:true});
   batch(shutter(),gates.map(g=>()=>g.matrix),20,Infinity,{clipTop:gateTop});
   batch(truck,trucks.map(([x,z])=>{

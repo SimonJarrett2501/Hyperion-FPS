@@ -1,6 +1,6 @@
 import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
 import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
-import { treatmentTick, symptomTick } from '../player/treatment.js';
+import { lifeSupportTick, treatmentTick, symptomTick } from '../player/treatment.js';
 import { station, rampHeight } from '../levels/layout.js';
 import { advance as advanceStation, target as stationTarget } from '../station/motion.js';
 import { plantFloor } from '../physics/plant.js';
@@ -176,6 +176,7 @@ function tick(dt) {
     worldTick(dt);
     return;
   }
+  lifeSupportTick(game, dt);
   treatmentTick(game, dt, noise);
   symptomTick(game, dt);
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);

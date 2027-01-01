@@ -5,10 +5,31 @@ import { sprintLimit } from '../levels/atmosphere.js';
 import { step, tr } from '../core/math.js';
 import { contactTime, injectionLength } from './injection.js';
 
+const packHpPerSecond = 1 / 20;
 export const healSeconds = 20;
 export const effectSeconds = healSeconds + 30;
 export const repairSeconds = 3;
 export const kitPosition = tr(-8.031, 1.470, 23.01);
+
+// The mounted life-support pack shares one healing budget across all
+// injuries. Only the damage still scheduled for the injector is reserved.
+export function lifeSupportTick(g, dt) {
+  const v = g.vitals;
+  if (dt <= 0 || g.reconstruction || v.health <= 0 || v.health >= balance.health) return;
+  const dose = g.treatment;
+  const pending = dose && dose.time < healSeconds ? 1 - dose.time / healSeconds : 0;
+  const missing = balance.health - v.health - (pending ? pending * dose.missing : 0);
+  if (missing <= 1e-8) return;
+  const restored = Math.min(missing, dt * packHpPerSecond);
+  const fraction = restored / missing;
+  for (const id in v.loss) {
+    const reserved = pending ? pending * (dose.wounds[id] || 0) : 0;
+    const untreated = v.loss[id] - reserved;
+    if (untreated > 0) setWound(v, id, v.loss[id] - untreated * fraction);
+  }
+  v.health += restored;
+  if (v.health >= balance.health - 1e-8) v.health = balance.health;
+}
 
 export function beginInjection(g) {
   if (g.injection != null || g.treatment || g.vitals.health <= 0 ||
@@ -26,7 +47,7 @@ export function treatmentTick(g, dt, sound) {
     const start = g.injection;
     g.injection += dt;
     if (start < contactTime && g.injection >= contactTime) {
-      g.treatment = { time: 0, missing: balance.health - v.health, wounds: Object.entries(v.loss) };
+      g.treatment = { time: 0, missing: balance.health - v.health, wounds: { ...v.loss } };
       sound('heal');
       dt = g.injection - contactTime;
     }
@@ -42,8 +63,8 @@ export function treatmentTick(g, dt, sound) {
     const a = before / healSeconds, b = Math.min(1, dose.time / healSeconds);
     v.health += (b - a) * dose.missing;
     if (v.health >= balance.health - 1e-8) v.health = balance.health;
-    for (const [id, hp] of dose.wounds) {
-      setWound(v,id,(v.loss[id] || 0) - hp*(b-a));
+    for (const id in dose.wounds) {
+      setWound(v,id,(v.loss[id] || 0) - dose.wounds[id]*(b-a));
     }
   }
   if (dose.time >= effectSeconds - 1e-8) g.treatment = null;

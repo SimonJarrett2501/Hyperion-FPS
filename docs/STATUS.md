@@ -3,6 +3,7 @@
 The root of main serves the playable SG-1 prototype via GitHub Pages.
 Run locally with `npm start`, run up to 60 core checks with `npm test`. Use individual test files for other mechanics. The extended suite is available via `npm run test:full`.
 
+- The life-support pack continuously restores 1 HP per 20 simulation seconds across all remaining injuries. It adds no fatigue, does not repair armour and stops during death and reconstruction. Wounds already covered by an injection follow its own schedule. The pack can still heal later hits.
 - H draws an injector from the left magazine bay and seats it directly on the original red suit valve. Contact starts 20 seconds of healing followed by 30 seconds of recovery. Both phases disable sprint and halve jump height. New hits still count. J previews the hit reaction.
 - The temporary stamina bar also drains during the first 30 seconds of low-pressure exposure. Stumbles cost 10 percentage points and falls cost 50, capped at the remaining reserve after pressure and treatment effects. Fatigue recovers on the ground at 10 points per second outside impacts and wounded sprints, provided health is above 10%.
 - At 25% health, double vision and body sway begin and a sprint consumes a full bar in 30 seconds. As health falls, both effects intensify and the sprint budget decreases linearly toward 5 seconds, before stumble costs. At 10% or less, neither sprint nor stamina recovery is available.

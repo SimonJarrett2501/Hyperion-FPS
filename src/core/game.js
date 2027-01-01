@@ -1,4 +1,5 @@
 import { afterReconstruction, dialogueTick, silenceOnDeath } from '../player/dialogue.js';
+import { vehicleTick, leaveTruck } from '../vehicles/ride.js';
 import { advanceFall, beginFall, sampleJoints } from '../player/ragdoll.js';
 import { fallSeconds, forwardFall, spendStamina, advanceFooting, footingPose, wallReaction } from '../player/footing.js';
 import { lifeSupportTick, treatmentTick, symptomTick } from '../player/treatment.js';
@@ -28,7 +29,7 @@ import { renderFrame } from '../rendering/scene.js';
 import { approachingFall, collapseSite, slideRoom, rememberLid, verticalTick, move, EYE, actorTransform, ray } from '../physics/movement.js';
 import { doorTick } from '../levels/doors.js';
 import { steer, speeds } from '../physics/kinematics.js';
-import { live, poseAt } from '../player/animation.js';
+import { live, poseAt, moveTick } from '../player/animation.js';
 
 const stationSound = [station.x, 1.4, station.z];
 
@@ -97,6 +98,7 @@ function die(cause, shot, impact = 0) {
     const sample = impact ? game.flightSample : dt > 0 ? {pose:previous.pose,dt} : null;
     r.rag = startDeath(game,av,shot,yaw,sample,impact);
   }
+  leaveTruck(game);
   game.lastBody = null;
   game.keys = {};
   game.repairTime = null;
@@ -170,6 +172,7 @@ function loseBalance(kind, wall = false, impact = 0) {
   stopEffects('zoom-in');
   stopEffects('zoom-out');
 }
+function keyedSound(name,level) { noise(name==='stow' ? 'rifle-putting-back':'sg1/'+name,level); }
 function tick(dt) {
   game.time += dt;
   if (game.receipt && (game.receipt.remaining -= dt) <= 0) game.receipt = null;
@@ -182,6 +185,19 @@ function tick(dt) {
   lifeSupportTick(game, dt);
   treatmentTick(game, dt, noise);
   symptomTick(game, dt);
+  if (game.truck.ride) {
+    vehicleTick(game,dt,keyedSound);
+    advanceFooting(game,dt,noise);
+    moveTick(dt);
+    doorTick(dt);
+    game.remain-=dt;
+    const cause=survivalTick(game.air,game.player.x,game.player.z,game.altitude,game.open,dt,game.vitals);
+    if(cause)return die(cause);
+    const fatal=worldTick(dt);
+    if(!game.vitals.health)return die('shot',fatal);
+    dialogueTick(game,false);
+    return;
+  }
   const aim = game.rightOn || ['Aim', 'Aimed', 'Single', 'Lower'].includes(game.mode);
   const low = game.ducked || game.keys.ControlLeft || game.keys.ControlRight;
   advanceFooting(game, dt, noise);
@@ -323,7 +339,7 @@ function loop(t) {
       dt -= 0.0167;
     }
     if (dt > 0) tick(dt);
-    if (game.player.z < 26.5 || !canTrack(game,live.visor)) game.targetLock = null;
+    if (game.truck.ride || game.player.z < 26.5 || !canTrack(game,live.visor)) game.targetLock = null;
     else if (game.active && frameTime > 0) {
       const motion = game.footing && footingPose(game.footing);
       trackHead(game,sightView(game,live,EYE,motion),innerHeight,frameTime,noise);

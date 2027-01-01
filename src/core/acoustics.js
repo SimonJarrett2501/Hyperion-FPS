@@ -141,6 +141,36 @@ export function createMix(ctx) {
     }
   }
 
+  let engine, timeScale=1;
+  function updateMotor(game,x,z) {
+    const truck=game.truck;
+    if(!truck)return;
+    const idle=game.clips['sg1/steady'], pull=game.clips['sg1/accelerate'];
+    if(!engine && idle && pull) {
+      // Keep the constant-load portion. The original fade is for a single pass.
+      const rate=pull.sampleRate, start=Math.round(.45*rate);
+      const looped=ctx.createBuffer(pull.numberOfChannels,Math.round(2.35*rate),rate);
+      for(let i=0;i<pull.numberOfChannels;i++) {
+        looped.copyToChannel(pull.getChannelData(i).subarray(start,start+looped.length),i);
+      }
+      const pan=ctx.createStereoPanner();
+      pan.connect(input);
+      engine={pan,idle:loop(idle,pan,true),pull:loop(looped,pan,true)};
+    }
+    if(!engine)return;
+    const {pan,idle:low,pull:high}=engine;
+    const dx=truck.x-x,dz=truck.z-z,dist=Math.hypot(dx,dz);
+    const yaw=game.yaw+(game.third?game.orbit:0);
+    const speed=Math.abs(truck.speed)*.09;
+    const gain=truck.running ? 1/(1+.031*dist*dist) : 0;
+    const power=.73*truck.load+.27*speed;
+    smooth(pan.pan,truck.ride?0:.83*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/Math.max(1,dist),.04);
+    smooth(low.gain.gain,gain*(1-.82*power)*samples['sg1/steady'][0],.07);
+    smooth(high.gain.gain,gain*power*samples['sg1/accelerate'][0],.085);
+    smooth(low.source.playbackRate,timeScale*(1+.36*speed),.07);
+    smooth(high.source.playbackRate,timeScale*(.78+.48*speed),.07);
+  }
+
   function updateLamps(clip, eye, yaw, ray, now) {
     const radius = 6;
     for (const light of fixtures) {
@@ -173,6 +203,7 @@ export function createMix(ctx) {
   function update(game, map, eyeY, ray) {
     const now = ctx.currentTime;
     const { x, z } = game.player;
+    updateMotor(game,x,z);
     const outer = map.doors.find(d => d.airlock === 'outer');
     const env = environment(game.air, x, z, game.open, outer.q, game.reconstruction ? 0 : headWound(game));
     const reset = lastAir !== game.air;
@@ -191,6 +222,7 @@ export function createMix(ctx) {
     }
   }
   function setSpeed(speed) {
+    timeScale=speed;
     tone.frequency.value = 3650 * speed;
     if (wind) wind.source.playbackRate.value = speed;
     for (const { source } of lamps.values()) source.playbackRate.value = speed;

@@ -1,13 +1,16 @@
 // +X points to the valley, +Z toward the south end of the truck passage.
+// Looking down +Z from the station, the left foundry road is on +X.
+export const truckStart = { x: 16.8, z: 457 };
 export const spawn = () => ({
-  player: { x: 7.08, z: 24.75, vx: 0, vz: 0 },
+  player: { x: truckStart.x+2.75, z: truckStart.z-.25, vx: 0, vz: 0 },
   stationTime: 0,
   stationGoal: 0,
-  yaw: 0.09,
-  pitch: -0.042,
+  altitude: rampHeight(88),
+  yaw: -1.18,
+  pitch: -.14,
 });
 
-// The rig's local +Z axis faces the threshold behind the spawn point.
+// The rig's local +Z axis faces the threshold of the vestibule.
 export const station = { x: 7.25, z: 31.1, y: 0.002, radius: 1.3, heights: [0.05016, 0.03, 0.04041] };
 station.yaw = Math.atan2(7.1 - station.x, 26.7 - station.z);
 export const vestibuleEnd = 32.55;

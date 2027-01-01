@@ -1,3 +1,4 @@
+import { localXZ,repel } from '../vehicles/drive.js';
 import { profileWalls } from './profiles.js';
 import {
   roof,
@@ -62,6 +63,9 @@ const tops = exposedTops(cargo);
 const barriers = map.barriers.map((p) => toHull(p, 6.6, 1.2, 0.802));
 const propHulls = [...cargo, ...barriers];
 function floorY(x, z) {
+  const t=game.truck;
+  const [u,w]=localXZ(t,x,z), h=support(u,Math.abs(w));
+  if(h && t.base[13]+h<=game.altitude+.095)return t.base[13]+h;
   if(inLookout(x,z) && game.altitude>4.08) return plantFloor(x,z,game.altitude,.14);
   if(z>86.5 && z<=88 && game.altitude>4.08 && x>=-8.17 && x<=-3.082)
     return Math.max(groundHeight(x,z,map.deck,game.altitude),plantFloor(x,z,game.altitude,.14));
@@ -156,6 +160,7 @@ function basisCam(y, p) {
   ];
 }
 function actorTransform() {
+  if(game.truck.ride)return game.truck.ride.body;
   const turn = game.footing ? footingPose(game.footing).turn : 0;
   return mul(tr(game.player.x, game.altitude, game.player.z), rot(1, Math.PI - game.yaw - turn));
 }
@@ -291,6 +296,15 @@ function move(dx, dz) {
     for (let [a, b, c, d, e, f] of fixedSolids) {
       if (b > game.altitude + 1.976 - live.crouch * 0.317 || e <= game.altitude + 0.002) continue;
       push(clamp(x, a, d), clamp(z, c, f), 0.214, e >= game.altitude + EYE);
+    }
+    const truck=game.truck;
+    const height=game.altitude-truck.base[13];
+    if(height<roof-.02 && height> -2.05) {
+      const q={x,z};
+      if(repel(truck,q,.214)) {
+        const [u,w]=localXZ(truck,x,z);
+        if(height+.055<support(clamp(u,-4,4),Math.min(1.5,Math.abs(w)))) {x=q.x;z=q.z;}
+      }
     }
     if(game.altitude>4 && z>=bay.front-.4 && z<=bay.back+.4) {
       // Project onto each actual pane, including both angled returns.

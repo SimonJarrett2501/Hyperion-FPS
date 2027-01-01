@@ -1,3 +1,4 @@
+import { board, doorSide, operate } from '../vehicles/ride.js';
 import { resetLevel } from '../core/reset.js';
 import { clamp } from '../core/math.js';
 import { $, cv } from '../rendering/webgl.js';
@@ -35,6 +36,14 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('mousemove', (e) => {
   if (!game.active || game.reconstruction || (!game.lock && !game.freeMouse)) return;
   const k = Number($('sens').value) * 0.00022 * (1 - 0.398 * aimFactor()) / game.magnification;
+  const ride=game.truck.ride;
+  if (ride) {
+    if (ride.phase!=='drive') return;
+    if(game.third && (game.keys.AltLeft || game.keys.AltRight)) game.orbit+=e.movementX*k;
+    else ride.look=clamp(ride.look+e.movementX*k,-1.41,1.41);
+    game.pitch=clamp(game.pitch-e.movementY*k,-.97,.55);
+    return;
+  }
   if (game.third && (game.keys.AltLeft || game.keys.AltRight)) game.orbit += e.movementX * k;
   else if (game.footing?.kind !== 'fall') game.yaw += e.movementX * k;
   game.pitch = clamp(game.pitch - e.movementY * k, -1.444, 1.415);
@@ -53,7 +62,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
   if (!game.active) return;
   if (!game.lock || !game.audio) capture();
-  if (game.reconstruction || game.injection != null || game.footing?.kind === 'fall') return;
+  if (game.truck.ride || game.reconstruction || game.injection != null || game.footing?.kind === 'fall') return;
   if (e.button === 0) {
     trigger();
     decide();
@@ -105,6 +114,11 @@ document.addEventListener('keydown', (e) => {
   if (game.footing?.kind === 'fall' &&
       ['KeyZ','Digit1','Numpad1','KeyR','KeyH','KeyE','Space','KeyC'].includes(k)) return;
   if (game.injection != null && ['KeyZ','Digit1','Numpad1','KeyR','KeyH','KeyE'].includes(k)) return;
+  if (game.truck.ride && !['KeyM','KeyV','KeyB','KeyT'].includes(k)) {
+    const note=operate(game,k,(name,level)=>noise('sg1/'+name,level));
+    if(note)msg(note);
+    return;
+  }
   if (k === 'KeyZ') zoom(true, e.timeStamp);
   if (k === 'KeyT' && !game.open && live.visor === 0) {
     game.hybrid = !game.hybrid;
@@ -114,8 +128,16 @@ document.addEventListener('keydown', (e) => {
   }
   if (k === 'Digit1' || k === 'Numpad1') toggleDraw();
   if (k === 'KeyR') reload();
-  if (k === 'KeyE') interact();
-  if (k === 'KeyV') toggleCamera();
+  if (k === 'KeyE') {
+    const side=doorSide(game);
+    if(!side)interact();
+    else {
+      const note=board(game,side);
+      if(note)msg(note);
+      else disengage();
+    }
+  }
+  if (k === 'KeyV' && (!game.truck.ride || game.truck.ride.phase==='drive')) toggleCamera();
   if (k === 'KeyB') {
     disengage();
     game.open = !game.open;

@@ -1,3 +1,4 @@
+import { createTruck } from '../vehicles/drive.js';
 import { spawn } from '../levels/layout.js';
 
 const game = {
@@ -65,7 +66,7 @@ const game = {
   impact: 0,
   ambient: undefined,
   airVolume: undefined,
-  altitude: 0,
+  truck: createTruck(),
   vertical: 0,
   airborne: false,
   redraw: true,

@@ -1,3 +1,4 @@
+import { doorSide } from '../vehicles/ride.js';
 import { balance } from '../combat/balance.js';
 import { damageColors } from '../combat/damage.js';
 import { map } from '../levels/sg1.js';
@@ -104,10 +105,25 @@ function ui() {
   );
   $('seal').hidden = !game.open;
   $('seal').classList.toggle('danger', game.open && exposed(air, x, z));
-  const control = focusPanel();
-  let d = focusDoor(),
+  const truck=game.truck, ride=truck.ride;
+  $('ammo').hidden=!!ride;
+  $('drive').hidden=ride?.phase!=='drive';
+  if(ride?.phase==='drive') {
+    text('speedometer',(truck.speed<-.01?'R ':'')+Math.round(Math.abs(truck.speed)*3.6)+' '+translate('км/ч'));
+    text('motor',truck.ignition?'I · Пуск':truck.running?'I · Заглушить':'I · Завести');
+    text('lowLamp','L · Ближний');
+    text('highLamp','K · Дальний');
+    $('motor').classList.toggle('off',!truck.running);
+    $('lowLamp').classList.toggle('lit',truck.low);
+    $('highLamp').classList.toggle('lit',truck.high);
+    text('driveKeys',translate('W · Газ   S · Тормоз / задний ход')+'\n'+translate('A/D · Руль   E · Выйти'));
+  }
+  const control = !ride && focusPanel();
+  let d = !ride && focusDoor(),
     s = '';
   if (game.remain > 0) s = game.hint;
+  else if (ride) s = '';
+  else if (doorSide(game)) s = 'E   ·   Сесть в СГ-1';
   else if (game.injection != null) s = 'Инъекция';
   else if (focusKit()) s = v.armour < balance.armour ? 'Удерживай E   ·   Ремонт 3 с' : 'Броня в норме';
   else if (air.cycling)
@@ -139,10 +155,10 @@ function ui() {
   const down = game.footing?.kind === 'fall';
   $('prompt').hidden = down || !s || !game.active;
   text('prompt', s);
-  $('cross').hidden = down || game.injection != null || (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
+  $('cross').hidden = !!ride || down || game.injection != null || (!game.third && live.visor > .06 && live.visor < .75) || stored || game.mode === 'Reload' || game.mode === 'Draw';
   $('cross').classList.toggle('ads', ads);
   $('cross').style.setProperty('--gap', 6 + game.kick * 12 + live.move * 3 + 'px');
-  $('badge').hidden = !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);
+  $('badge').hidden = !!ride || !(live.crouch > 0.25 || live.run > 0.25 || game.airborne);
   text('badge', game.airborne ? 'Прыжок' : live.crouch > 0.25 ? 'Присед' : 'Бег');
 }
 

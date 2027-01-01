@@ -3,7 +3,8 @@ import { I, tr, diff, norm, cross, vadd } from '../core/math.js';
 import { clip, makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
 import { balconyDoor, bay, blocks, fixtures, flights, gallery, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
-import { gates, datum, gateTop } from '../levels/gates.js';
+import { prepareTruck } from './truck.js';
+import { gates, rampGate, datum, gateTop } from '../levels/gates.js';
 import { roofHeight } from '../levels/layout.js';
 
 const frameFront=87.851, sillHalf=.135;
@@ -206,9 +207,14 @@ export function clearPortals(world,count) {
       cutOpening(facade,world,i,balconyDoor.left,balconyDoor.right,datum+gallery+balconyDoor.height);
     if(opening) cutOpening(facade,world,i,-bay.half,bay.half,bay.roof);
 
+    // The passage had two painted gate faces, a slab, handles and a solid
+    // backing across the opening. Keep the concrete and both sets of jambs.
+    const panel=z0>26.39 && z1<26.73 && x0>=-3.801 && x1<=3.801 && y1<=4.02 && [3,8,10].includes(m);
+    const backPlate=z0>=26.909 && z1<=26.931 && (x1-x0>9 || y1>5.99) && m===3;
+    const rearPaint=m===8 && z0>26.95 && z1<26.96;
     const discard=z0>=bay.front-sillHalf-.001 && z1<=bay.back+.07 &&
       x0>=-4.38 && x1<=4.38 && fitLookout(world,i,m,x1-x0,y1,z1,crown);
-    if(discard || base || cap || opening || door || frame || (m===19 && z1>88 && x0<100 && x1> -55) ||
+    if(panel || backPlate || rearPaint || discard || base || cap || opening || door || frame || (m===19 && z1>88 && x0<100 && x1> -55) ||
        (inside && z0>87.8 && z1<88.23 && y1<2.2 && [3,8,10].includes(m))) {
       world.copyWithin(a,i,i+14);
       world[i+8]=world[a+8]=world[b+8]=12;
@@ -287,6 +293,7 @@ export function preparePlant(world,map,bytes,buffer,objects,game) {
   }
   batch(plantMesh(facade),[()=>I],25,Infinity);
   batch(foundryMesh(bytes),[()=>I],85,Infinity,{foundry:true});
+  batch(shutter(),[()=>rampGate.matrix],-Infinity,227,{clipTop:4});
   batch(shutter(),gates.map(g=>()=>g.matrix),20,Infinity,{clipTop:gateTop});
   batch(truck,trucks.map(([x,z])=>{
     const m=tr(x,datum,z);
@@ -294,6 +301,7 @@ export function preparePlant(world,map,bytes,buffer,objects,game) {
     return ()=>m;
   }),65,224);
   objects.push(...extra);
+  if(game.truck) game.drawTruck=prepareTruck(truck,buffer,objects,game);
   game.plantRay=(o,d,t)=>traceSurfaces(extra,o,d,t);
   return (gl,pv,eye,setWorld,draw)=>{
     for(const part of parts) {

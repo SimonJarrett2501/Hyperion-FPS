@@ -1,5 +1,6 @@
 import { combatants } from '../combat/roster.js';
-import { gateTop } from '../levels/gates.js';
+import { gateTop,rampGate } from '../levels/gates.js';
+import { lampReach } from './truck.js';
 import { preparePlant, signAtlas } from './plant.js';
 import { headWound } from '../player/wounds.js';
 import { suitMarks } from './suit-marks.js';
@@ -117,6 +118,8 @@ void main(){
 flat in int leaf; in vec3 p,n,base;in vec2 tc,st; flat in int kind;
 uniform sampler2D lightmap,detail,labels,mark,martian,doorFinish,glyphs,plantLabels,gateFinish;
 ${haze}
+uniform mat4 truckBody;
+uniform vec4 beams;
 uniform vec3 flash,player;uniform float power,chamber;
 out vec4 color;
 float aa(float x,float w){float a=min(.3,.55*fwidth(x)+.0005);return 1.-smoothstep(w-a,w+a,abs(x));}
@@ -135,13 +138,32 @@ float dash(float z,float halfLength){
  float r=abs(mod(z+2.305,4.61)-2.305);
  return mix(1.-smoothstep(halfLength-a,halfLength+a,r),halfLength/2.305,smoothstep(1.,4.61,f));
 }
+// Positions in the cab frame. The two lamp pairs have separate cutoffs.
+float beam(vec3 q,vec3 N,vec3 mount,float slope,float spread,float range){
+ q.z-=mount.z*sign(q.z);
+ q.xy-=mount.xy;
+ if(q.x<0. || q.x>range)return 0.;
+ float spot=length(vec2(q.y+slope*q.x,q.z*.54))/(.19+spread*q.x);
+ float angle=max(0.,dot(N,normalize(-q)));
+ return (1.-smoothstep(.42,1.,spot))*(1.-smoothstep(.47*range,range,q.x))*
+   (.16+angle)*3.1/(1.+.0026*dot(q,q));
+}
 void shade(){
  if(leaf==1 && p.x< -7.531)discard;
  bool shutter=st.x< -2.5;
- if(shutter && p.y>=${gateTop.toFixed(7)})discard;
+ if(shutter && p.y>=(p.z<50.?4.:${gateTop.toFixed(7)}))discard;
  vec3 N=normalize(n),V=eye-p;
  float dist=length(V);V/=max(.001,dist);
  if(kind==12){color=vec4(valley(V),1.);return;}
+ if(kind==53){
+   float edge=pow(1.-min(1.,abs(dot(N,V))),3.);
+   color=vec4(.24,.43,.5,.12+.22*edge);return;
+ }
+ if(kind==54){color=vec4(base,1.);return;}
+ if(kind==51||kind==52){
+   float on=step(.01,kind==51?beams.x:beams.z);
+   color=vec4(mix(vec3(.33,.34,.31),vec3(1.5,1.39,1.14),on),1.);return;
+ }
  if(kind==13){
    // Stainless wire between the panes. Integrate coverage at grazing angles.
    vec2 cell=p.zy/.083;
@@ -352,6 +374,18 @@ void shade(){
   vec2 delta=player.xz-p.xz;
   col*=1.-.61*exp(-dot(delta,delta)*6.);
  }
+ vec3 offset=p-truckBody[3].xyz;
+ if(dot(offset,offset)<4600.){
+   mat3 inv=transpose(mat3(truckBody));
+   vec3 q=inv*offset;
+   if(abs(q.y)<.23 && N.y>.6)
+     col*=.43+.57*smoothstep(0.,.96,length(max(abs(q.xz)-vec2(3.35,.94),0.)));
+   float lamp=0.;
+   vec2 reach=q.z<0.?beams.xz:beams.yw;
+   if(reach.x>0. && q.x<3.83+reach.x)lamp+=beam(q,inv*N,vec3(3.83,1.32,.97),.117,.142,26.);
+   if(reach.y>0. && q.x<1.7+reach.y)lamp+=beam(q,inv*N,vec3(1.7,2.665,.45),.066,.088,65.);
+   col+=(d+.14)*lamp*vec3(1.,.92,.73);
+ }
  if(power>0.){vec3 r=flash-p;col+=(d+.18)*vec3(1.,.63,.26)*max(.15,dot(normalize(r),N))*power*3.75/(1.+dot(r,r));}
  if(p.z< -10.69 || kind==19 || (eye.z< -10.6 && p.z> -10.69 && p.z<30.)){
    float dust=1.-exp(-.0123*dist-.011*max(0.,-p.y-4.));
@@ -427,7 +461,7 @@ void main(){
  if(style==2.){
    uv=markUV.xy;
    grate=vec3(markPosition.xz,markUV.z);
-   visible=markUV.z>1.5?${gateTop.toFixed(7)}-markPosition.y:markUV.z>0.?markPosition.x+7.531:1.;
+   visible=markUV.z>1.5?(markPosition.z<50.?4.:${gateTop.toFixed(7)})-markPosition.y:markUV.z>0.?markPosition.x+7.531:1.;
    clarity=1.-smoothstep(55.,200.,distance(viewer,markPosition));
    gl_Position=pv*vec4(markPosition,1.);
    return;
@@ -633,6 +667,7 @@ function renderFrame(w, h) {
   const shot = stage && recoveryCamera(game, stage, w / h);
   const falling = stage?.phase === 'collapse' ? stage.progress : stage?.phase === 'disperse' ? 1 : null;
   const av = poseAt(game.model, game.mode, game.clock, falling);
+  const truck=game.truck, ride=truck.ride;
   const ad = shot ? 0 : aimFactor(),
     crouch = live.crouch,
     fx = shot ? 0 : Math.max(flare(game.mode, game.clock), game.flashTimer);
@@ -672,6 +707,23 @@ function renderFrame(w, h) {
     eye = shot.eye;
     dir = shot.dir;
     rt = shot.right;
+  } else if (ride) {
+    if (ride.phase!=='drive') {
+      const target=trans(truck.base,[.83,1.56,ride.side*1.05]);
+      const offset=diff(trans(truck.base,[-1.28,2.48,ride.side*3.52]),target);
+      const n=norm(offset);
+      eye=vadd(target,n,Math.min(Math.hypot(...offset),Math.max(.4,ray(target,n).t-.1)));
+      dir=norm(diff(target,eye));
+      rt=norm(cross(dir,[0,1,0]));
+    } else if(game.third) {
+      [rt,dir]=basisCam(look,Math.max(-.94,Math.min(.05,tilt-.11)));
+      const start=trans(truck.base,[0,2.91,0]), back=dir.map(v=>-v);
+      eye=vadd(start,back,Math.min(game.distance+4.8,Math.max(.35,ray(start,back).t-.32)));
+    } else {
+      eye=trans(mul(body,av.world[game.model.ix.Head]),[0,.128,.038]);
+      const direction=v=>trans(truck.body,[-v[2],v[1],v[0]],0);
+      [rt,dir]=basisCam(ride.look,tilt).map(direction);
+    }
   } else if (game.third) {
     let start = [game.player.x, 1.35 - 0.28*crouch + hop() - (motion?.drop || 0)*.6, game.player.z];
     if (down) start = mixv(start,mixv(trans(body,av.center('Pelvis')),head,.39),down);
@@ -689,7 +741,7 @@ function renderFrame(w, h) {
   }
   const lift = game.third || shot ? 1 : live.visor;
   const hybrid = game.hybrid && lift < 1;
-  const fov = shot?.fov ?? view.fov;
+  const fov = shot?.fov ?? (ride && !game.third ? view.fov+9 : view.fov);
   let up = cross(rt, dir),
     pv = project(eye, dir, rt, fov, w / h);
   let muzzle = Array.from(av.center('Muzzle')),
@@ -711,6 +763,8 @@ function renderFrame(w, h) {
   const shadow = down || falling != null ? trans(body,av.center("Pelvis")) : [game.player.x, 0, game.player.z];
   shadow[1] = stage?.phase === 'open' ? -100 : falling != null ? game.reconstruction.site.y : game.altitude;
   u3(scene, 'player', shadow);
+  mat4(scene,'truckBody',truck.body);
+  gl.uniform4fv(unit(scene,'beams'),lampReach(game));
   u1(
     scene,
     'chamber',
@@ -722,6 +776,7 @@ function renderFrame(w, h) {
     gl.uniform1i(unit(scene, ['lightmap', 'detail', 'labels', 'mark', 'martian', 'doorFinish', 'glyphs', 'plantLabels', 'gateFinish'][i]), i);
   });
   drawPlant(gl,pv,eye,controlWorld,drawMap);
+  game.drawTruck(gl,eye,controlWorld,drawMap,false);
   controls.render(pv,controlWorld,false);
   gl.bindVertexArray(mapVAO);
   let glass = false;
@@ -743,7 +798,7 @@ function renderFrame(w, h) {
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     }
     if (g === 101 || g === 102) {
-      if ((g === 101 && eye[2] < 26.4) || (g === 102 && eye[2] > 0)) continue;
+      if ((g === 101 && eye[2] < 26.4 && !rampGate.lift) || (g === 102 && eye[2] > 0)) continue;
       for (const { center, matrix } of instances.get(g)) {
         if (dot(dir, diff(center, eye)) < -4.3) continue;
         mat4(scene, 'world', matrix);
@@ -758,7 +813,7 @@ function renderFrame(w, h) {
   controls.render(pv,controlWorld,true);
   // The squad now patrols from level start. Skip the entire group behind
   // the passage gate, then cull individuals outside the camera frustum.
-  const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 ? [] : combatants(game).filter(e=>{
+  const visibleDelta = Math.max(game.player.z,eye[2]) < 26.5 && !rampGate.lift ? [] : combatants(game).filter(e=>{
     if(Math.hypot(...diff(e.points.pelvis,eye))>=200) return false;
     if (e.dead) return true; // the dropped rifle can lie beyond the body
     const [x,y,z]=e.points.pelvis;
@@ -903,13 +958,27 @@ function renderFrame(w, h) {
       draw(d, bodyVP, av.world[d.node]);
       gl.uniform2f(transfer, 0, 0);
     } else if (game.third) draw(d, bodyVP, av.world[d.node]);
-    else if (!d.rigid && game.pitch < -0.5 && !lean && !down) {
+    else if (ride) {
+      if(!d.rigid) {
+        draw(d,bodyVP,I,d.legs);
+        draw(d,bodyVP,I,d.fps);
+      }
+    } else if (!d.rigid && game.pitch < -0.5 && !lean && !down) {
       let chest = Array.from(av.center('Chest'));
       let chestCam = [chest[0], eyeY + bob - game.altitude, chest[2] + 0.202];
       let [rr, dd] = basisCam(Math.PI, tilt);
       draw(d, project(chestCam, dd, rr, fov, w / h), I, d.lower);
     }
   }
+  // Let the interior and driver show through the tinted panes.
+  gl.useProgram(scene);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  game.drawTruck(gl,eye,controlWorld,drawMap,true);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.useProgram(soldier);
   // Test against the world and bodies before the first-person depth clear.
   if(game.tracers?.length) {
     drawTracers(game.tracers,pv,eye,h,fov);
@@ -917,7 +986,7 @@ function renderFrame(w, h) {
   }
   if (shot) {
     drawSquares(game.model, av, body, pv, stage, lamps, h);
-  } else if (!game.third) {
+  } else if (!game.third && !ride) {
     // The weapon layer uses the animated palms, magazine and barrel of the full body.
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const {socket,aimdir,wr,wu,hstep,fov:gunFov}=weaponView(game,live,av,view,motion,ad,roll,lean,tools);

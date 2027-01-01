@@ -6,7 +6,7 @@
 <title>HYPERION: Martian Recall</title>
 <link rel="preload" href="./assets/ui/title.webp" as="image">
 <link rel="preload" href="./assets/ui/helios.svg" as="fetch" crossorigin>
-<link rel="stylesheet" href="./src/ui/game.css?v=speech1">
+<link rel="stylesheet" href="./src/ui/game.css?v=drive1">
 <link rel="preload" href="./assets/ui/panel.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="./src/ui/menu.css?v=flags1">
 <link rel="stylesheet" href="./src/ui/title.css?v=flags1">
@@ -64,6 +64,11 @@
    <div class="bar"><i id="stamina"></i></div>
   </div>
   <small id="seal" hidden></small><small id="badge" hidden></small>
+ </div>
+ <div id="drive" hidden>
+   <div><strong id="speedometer"></strong> <span id="motor"></span></div>
+   <div><span id="lowLamp"></span> &nbsp; <span id="highLamp"></span></div>
+   <div id="driveKeys"></div>
  </div>
  <div id="ammo">
   <div class="count"><b id="mag">45</b><b>45</b></div>
@@ -170,6 +175,9 @@
    <div>Смена камеры <kbd>V</kbd></div><div>Сменить мимику <kbd>Y</kbd></div>
    <div>Лечение <kbd>H</kbd></div><div>Ремкомплект <kbd>Удерж. E · 3 с</kbd></div>
    <div>Реакция на попадание <kbd>J</kbd></div><div>Моргание <kbd>G</kbd></div>
+   <div>СГ-1 · Сесть / выйти <kbd>E</kbd></div><div>Двигатель <kbd>I</kbd></div>
+   <div>Газ / тормоз и задний ход <kbd>W / S</kbd></div><div>Руль <kbd>A / D</kbd></div>
+   <div>Ближний / дальний свет <kbd>L / K</kbd></div><div>Ворота открываются кнопкой снаружи.</div>
   </div>
   <p><span>Для ИК и приближения опусти забрало. Приближение работает только от первого лица.</span> <span>С прицелом доступен только шаг. Для осмотра бойца со стороны зажми Alt и двигай мышью. Колесо меняет расстояние до камеры. Повторное нажатие V возвращает вид от первого лица.</span></p>
   <button class="back" id="backConfig">Назад</button>
@@ -188,12 +196,12 @@
 {
   "imports": {
     "./src/weapons/magazines.js": "./src/weapons/magazines.js?v=dispatch2",
-    "./src/rendering/plant.js": "./src/rendering/plant.js?v=dispatch4",
+    "./src/rendering/plant.js": "./src/rendering/plant.js?v=drive1",
     "./src/physics/profiles.js": "./src/physics/profiles.js?v=trusses1",
     "./src/physics/plant.js": "./src/physics/plant.js?v=dispatch2",
     "./src/physics/landing.js": "./src/physics/landing.js?v=foundry1",
     "./src/levels/plant.js": "./src/levels/plant.js?v=dispatch4",
-    "./src/levels/gates.js": "./src/levels/gates.js?v=gatebake1",
+    "./src/levels/gates.js": "./src/levels/gates.js?v=drive1",
     "./src/combat/roster.js": "./src/combat/roster.js?v=foundry1",
     "./src/rendering/suit-marks.js": "./src/rendering/suit-marks.js?v=armour1",
     "./src/physics/joints.js": "./src/physics/joints.js?v=hinge1",
@@ -207,7 +215,7 @@
     "./src/player/treatment.js": "./src/player/treatment.js?v=packheal1",
     "./src/player/injection.js": "./src/player/injection.js?v=hypoxia1",
     "./src/core/reconstruction.js": "./src/core/reconstruction.js?v=armour1",
-    "./src/player/animation.js": "./src/player/animation.js?v=dispatch2",
+    "./src/player/animation.js": "./src/player/animation.js?v=drive1",
     "./src/rendering/station.js": "./src/rendering/station.js?v=stationfx1",
     "./src/rendering/model.js": "./src/rendering/model.js?v=armour1",
     "./src/rendering/transfer.js": "./src/rendering/transfer.js?v=rebuild1",
@@ -224,7 +232,7 @@
     "./src/station/motion.js": "./src/station/motion.js?v=station2",
     "./src/combat/damage.js": "./src/combat/damage.js?v=armour1",
     "./src/combat/ballistics.js": "./src/combat/ballistics.js?v=flight1",
-    "./src/combat/battle.js": "./src/combat/battle.js?v=speech1",
+    "./src/combat/battle.js": "./src/combat/battle.js?v=drive1",
     "./src/combat/arena.js": "./src/combat/arena.js?v=patrol1",
     "./src/combat/balance.js": "./src/combat/balance.js?v=armour1",
     "./src/combat/voices.js": "./src/combat/voices.js?v=foundry1",
@@ -237,33 +245,38 @@
     "./src/ui/targets.js": "./src/ui/targets.js?v=lock1",
     "./src/player/optics.js": "./src/player/optics.js?v=flight1",
     "./src/ui/boot.js": "./src/ui/boot.js?v=radio1",
-    "./src/core/state.js": "./src/core/state.js?v=dispatch2",
+    "./src/core/state.js": "./src/core/state.js?v=drive1",
     "./src/rendering/vision.js": "./src/rendering/vision.js?v=stasis1",
-    "./src/core/samples.js": "./src/core/samples.js?v=pitch80",
+    "./src/core/samples.js": "./src/core/samples.js?v=drive1",
     "./src/levels/atmosphere.js": "./src/levels/atmosphere.js?v=foundry1",
     "./src/weapons/rpk29.js": "./src/weapons/rpk29.js?v=speech1",
-    "./src/core/reset.js": "./src/core/reset.js?v=speech1",
-    "./src/core/acoustics.js": "./src/core/acoustics.js?v=foundry1",
+    "./src/core/reset.js": "./src/core/reset.js?v=drive1",
+    "./src/core/acoustics.js": "./src/core/acoustics.js?v=drive1",
     "./src/core/stasis.js": "./src/core/stasis.js?v=stasis1",
     "./src/ui/menu.js": "./src/ui/menu.js?v=flags1",
     "./src/core/audio.js": "./src/core/audio.js?v=pitch80",
     "./src/core/math.js": "./src/core/math.js?v=bridge5",
-    "./src/levels/layout.js": "./src/levels/layout.js?v=foundry1",
-    "./src/levels/controls.js": "./src/levels/controls.js?v=foundry1",
+    "./src/levels/layout.js": "./src/levels/layout.js?v=drive1",
+    "./src/levels/controls.js": "./src/levels/controls.js?v=drive1",
     "./src/rendering/controls.js": "./src/rendering/controls.js?v=airlock1",
-    "./src/levels/doors.js": "./src/levels/doors.js?v=speech1",
+    "./src/levels/doors.js": "./src/levels/doors.js?v=drive1",
     "./src/rendering/delta.js": "./src/rendering/delta.js?v=lock1",
-    "./src/rendering/scene.js": "./src/rendering/scene.js?v=flight1",
+    "./src/rendering/scene.js": "./src/rendering/scene.js?v=drive1",
     "./src/rendering/bridge.js": "./src/rendering/bridge.js?v=span1",
     "./src/rendering/visibility.js": "./src/rendering/visibility.js?v=span1",
-    "./src/core/game.js": "./src/core/game.js?v=speech1",
-    "./src/levels/sg1.js": "./src/levels/sg1.js?v=dispatch2",
+    "./src/core/game.js": "./src/core/game.js?v=drive1",
+    "./src/levels/sg1.js": "./src/levels/sg1.js?v=drive1",
     "./src/physics/kinematics.js": "./src/physics/kinematics.js?v=foundry1",
-    "./src/physics/movement.js": "./src/physics/movement.js?v=dispatch2",
+    "./src/physics/movement.js": "./src/physics/movement.js?v=drive1",
 
-    "./src/ui/language.js": "./src/ui/language.js?v=speech1",
-    "./src/ui/hud.js": "./src/ui/hud.js?v=speech1",
-    "./src/player/input.js": "./src/player/input.js?v=injury1",
+    "./src/ui/language.js": "./src/ui/language.js?v=drive1",
+    "./src/ui/hud.js": "./src/ui/hud.js?v=drive1",
+    "./src/player/input.js": "./src/player/input.js?v=drive1",
+    "./src/rendering/truck.js": "./src/rendering/truck.js?v=drive1",
+    "./src/vehicles/drive.js": "./src/vehicles/drive.js?v=drive1",
+    "./src/vehicles/driver.js": "./src/vehicles/driver.js?v=drive1",
+    "./src/vehicles/ride.js": "./src/vehicles/ride.js?v=drive1",
+    "./src/vehicles/road.js": "./src/vehicles/road.js?v=drive1",
     "./src/rendering/webgl.js": "./src/rendering/webgl.js?v=bridge5"
   }
 }

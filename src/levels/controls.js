@@ -1,5 +1,5 @@
 import { diff, dot, mul, norm, rot, tr, trans } from '../core/math.js';
-import { gates, datum } from './gates.js';
+import { gates, rampGate, datum } from './gates.js';
 import { inChamber } from './layout.js';
 
 // Local +Z points out of the mounting wall. A shared gate has one button
@@ -17,8 +17,8 @@ export const buttons = [
   mount('inner', -10.31, 1.45, 0, 0),
   mount('outer', -10.31, 1.45, -5.6, Math.PI),
   mount('gate', 4.55, 1.45, 0, 0),
-  mount('gate', -4.55, 1.45, 26.5, Math.PI),
-  mount('gate', 4.55, 1.45, 26.93, 0),
+  {...mount('gate', -4.55, 1.45, 26.5, Math.PI), gate:rampGate},
+  {...mount('gate', 4.55, 1.45, 26.93, 0), gate:rampGate},
   mount('gate', -4.55, 1.45, -10.7, Math.PI),
   mount('gate', -5, 1.45, 15.69, half),
   mount('gate', -6.46, 1.45, 15.515, Math.PI),

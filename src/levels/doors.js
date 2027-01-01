@@ -1,3 +1,4 @@
+import { gateOccupied } from '../vehicles/road.js';
 import { advanceGates, resetGates, switchGate } from './gates.js';
 import { balance } from '../combat/balance.js';
 import { speak } from '../player/dialogue.js';
@@ -77,7 +78,7 @@ function interact() {
   const control = focusPanel();
   if (control) {
     game.remain = 0;
-    const accepted = control.gate ? switchGate(control.gate,game.player,noise) : beginCycle(game.air, map.doors, control.type);
+    const accepted = control.gate ? switchGate(control.gate,game.player,noise,gateOccupied(game.truck,control.gate)) : beginCycle(game.air, map.doors, control.type);
     game.air.press = { control, time: game.time, accepted };
     noise(accepted ? 'button-granted' : 'button-denied', 1, control.center);
     return;
@@ -127,7 +128,7 @@ function focusDoor() {
   return near;
 }
 function doorTick(dt) {
-  advanceGates(dt,game.player);
+  advanceGates(dt,game.player,g=>gateOccupied(game.truck,g));
   if (game.repairTime != null && repairTick(game,dt,focusKit(),noise)) {
     msg('Броня восстановлена');
     speak(game, 'repair');

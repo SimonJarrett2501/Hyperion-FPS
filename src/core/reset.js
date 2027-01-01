@@ -1,3 +1,4 @@
+import { createTruck } from '../vehicles/drive.js';
 import { restartBattle } from '../combat/battle.js';
 import { resetZoom } from '../player/optics.js';
 import { stopEffects } from './audio.js';
@@ -20,8 +21,9 @@ export function resetLevel() {
   game.sparks = [];
   game.ammo = 45;
   game.shotCount = 0;
-  Object.assign(game, spawn());
+  game.truck=createTruck();
   resetPlayer('Hip');
+  Object.assign(game, spawn());
 }
 
 export function returnToStation() {

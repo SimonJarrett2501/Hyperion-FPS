@@ -110,6 +110,22 @@ canvas,
 #readout > div:first-child { color:#da3645; }
 #readout.hybrid > div:first-child { color:#ff5a4b; }
 #readout.hybrid #ir { text-shadow:0 0 .54em #ff2c14; }
+#drive {
+  position:absolute;
+  right:2.28vw;
+  bottom:2.15vh;
+  padding:.54em .88em;
+  font-size:calc(1.43 * var(--u));
+  text-align:right;
+  color:var(--amber);
+  background:#090b0fd9;
+  border-right:.23em solid;
+  line-height:1.55;
+}
+#speedometer { font-size:1.64em; float:left; margin-right:1em; }
+#drive .lit { color:#ecffff; text-shadow:0 0 .48em #69cfff; }
+#motor.off { color:#ff6552; }
+#driveKeys { white-space:pre; color:#dae3ed; clear:both; }
 #vitals, #ammo {
   position:absolute;
   font-size:var(--u);

@@ -16,6 +16,7 @@ import {
 } from '../core/math.js';
 import { $ } from '../rendering/webgl.js';
 import { game } from '../core/state.js';
+import { driverPose } from '../vehicles/driver.js';
 import { balancePose, ragdollPose, supportPack } from './balance-pose.js';
 import { footingPose } from './footing.js';
 import { injectPose, glance } from './injection.js';
@@ -300,7 +301,7 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
     nodes = compose(model, k, u, s);
     if (t >= 10.2) nodes[model.ix.Spent] = clipPose(model, 'RPK_Reload', 3.2)[model.ix.Spent];
   } else nodes = compose(model, state, t, live);
-  if (game.third && state !== 'Cycle') {
+  if (game.third && !game.truck.ride && state !== 'Cycle') {
     const spine = nodes[model.ix.Spine];
     spine.rotation = qmul(
       axis(0, (-clamp(game.pitch, -0.82, 0.75) * 0.87 * (1 - (game.footing ? footingPose(game.footing).weight : 0))) / rad),
@@ -329,6 +330,7 @@ function poseAt(model, state, t, fall, targetsOnly = false) {
     }
   }
   let world = globals(model, nodes);
+  if (game.truck.ride && !game.reconstruction) driverPose(game.truck,model,world);
   const center = n => world[model.ix[n]].subarray(12,15);
   if (targetsOnly) return {center};
   const rig = game.footing?.rag;

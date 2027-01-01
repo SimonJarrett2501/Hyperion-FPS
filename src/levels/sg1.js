@@ -1,3 +1,4 @@
+import { rampGate } from './gates.js';
 import { addQuartersDoors } from './plant.js';
 
 export async function resource(path, kind = 'gzip') {
@@ -17,6 +18,12 @@ export async function resource(path, kind = 'gzip') {
 }
 
 const map = await resource('maps/sg1.json', 'json');
+// Retire the fixed leaf and its full-width backing. Keep the indexed metal
+// bounds and the two final vehicle entries in their original slots.
+for(const [i,b] of map.solids.entries()) {
+  if(Math.abs(b[2]-26.507)<.0001) map.solids[i]=rampGate.bounds;
+  if(Math.abs(b[2]-26.91)<.0001 && b[0]<-5 && b[3]>5) b[1]=4;
+}
 addQuartersDoors(map);
 
 export { map };

@@ -11,7 +11,7 @@ import { plantFloor,plantRoof } from '../src/physics/plant.js';
 import { integrateHeight,LIFT } from '../src/physics/kinematics.js';
 import { fallDamage,land } from '../src/physics/landing.js';
 import { buttons,controlAt } from '../src/levels/controls.js';
-import { gates,datum,gateTop,endStop,resetGates,switchGate,advanceGates } from '../src/levels/gates.js';
+import { gates,rampGate,datum,gateTop,endStop,resetGates,switchGate,advanceGates } from '../src/levels/gates.js';
 import { flights,gallery } from '../src/levels/plant.js';
 import { initialAtmosphere,survivalTick } from '../src/levels/atmosphere.js';
 
@@ -26,6 +26,14 @@ test('both sides target the same shutter, geometry and shots move with the recor
   preparePlant(world,map,unpack('foundry'),()=>{},surfaces,game);
   surfaces.push(...mapSurfaces(world,{batches:[map.batches[0]]},new Map(),()=>({slide:1})));
   const ray=(o,d,t)=>traceSurfaces(surfaces,o,d,t);
+  // The original ramp slab and both painted faces must be gone. Only
+  // the moving gate should intercept a shot from either approach.
+  for(const sign of [-1,1]){
+    const hit=ray([0,2,rampGate.z-20*sign],[0,0,sign],21);
+    assert.equal(hit.object?.clipTop,4);
+    near(hit.t,19.89);
+  }
+  switchGate(rampGate,{},()=>{});
   const sounds=[];
   for(const gate of gates) {
     const caps=buttons.filter(b=>b.gate===gate);
@@ -62,6 +70,8 @@ test('both sides target the same shutter, geometry and shots move with the recor
   assert.ok(gates.every(g=>g.moving&&g.lift<4.04));
   advanceGates(.11,{});
   assert.ok(gates.every(g=>g.open&&!g.moving&&g.lift===4.04));
+  for(const sign of [-1,1])
+    assert.equal(ray([0,2,rampGate.z-2*sign],[0,0,sign],4).object,undefined);
   for(const g of gates) {
     near(g.bounds[1],gateTop);
     assert.equal(traceSurfaces(leaves,[g.x,datum+6,g.z-2],[0,0,1],3).object,undefined);

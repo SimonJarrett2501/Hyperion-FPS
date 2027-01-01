@@ -6,6 +6,7 @@ import { combatants } from './roster.js';
 import { warehouse, ground, onApproach } from './arena.js';
 import { advanceReaction, hitMotion } from './hitReaction.js';
 import { animate } from './rig.js';
+import { repel } from '../vehicles/drive.js';
 import { collapse, simulate } from './ragdoll.js';
 import { defaultLayer, category, trace, deltaZones, firstDeltaHit, takeHit, freshVitals } from './damage.js';
 import { newVoices, updateVoices } from './voices.js';
@@ -434,6 +435,25 @@ function guard(e,g,dt,eye) {
   followPath(e,g,dt);
 }
 
+// Resolve against the moving chassis after navigation. Contact below the
+// lethal threshold displaces a soldier without resetting his current orders.
+export function truckContact(g,e) {
+  const t=g.truck;
+  if(!t || e.office || e.dead || e.y>=t.base[13]+2.8 || e.y+1.93<=t.base[13])return false;
+  if(!repel(t,e,.36))return false;
+  g.arena.confine(e,.36);
+  if(Math.abs(t.speed)<=15/3.6)return false;
+  const sign=Math.sign(t.speed), dir=[sign*Math.sin(t.yaw),0,-sign*Math.cos(t.yaw)];
+  animate(e);
+  e.hp=0;
+  collapse(e,dir,'pelvis');
+  for(const v of Object.values(e.physics.velocity)) {
+    v[0]+=dir[0]*Math.abs(t.speed)*.59;
+    v[1]+=.72;
+    v[2]+=dir[2]*Math.abs(t.speed)*.59;
+  }
+  return true;
+}
 export function battleTick(g, dt, io) {
   const v = g.vitals;
   v.flash = Math.max(0, v.flash - dt);
@@ -466,6 +486,7 @@ export function battleTick(g, dt, io) {
       e.seen = e.visible ? 6 : Math.max(0, e.seen - dt);
     }
     if (!e.office) manoeuvre(e, g, dt, hidden);
+    if (truckContact(g,e)) continue;
     const range = distance(g.player, e);
     const pitch = Math.atan2(eye[1] - 0.4 - (e.y + 1.45 - e.duck * 0.35), range);
     e.pitch = e.visible ? clamp(pitch, -0.68, 0.93) : 0;

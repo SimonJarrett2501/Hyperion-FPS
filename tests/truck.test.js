@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fitPanels } from '../src/rendering/truck-panels.js';
 import { spawn } from '../src/levels/layout.js';
 import { advanceGates, gates, rampGate, resetGates, switchGate } from '../src/levels/gates.js';
 import { createTruck, drive, setMotor, steerLimit, updateFrames } from '../src/vehicles/drive.js';
@@ -24,6 +25,29 @@ function advance(g,seconds,sound=silent) {
     vehicleTick(g,1/60,sound);
   }
 }
+test('SG-1 paint replaces only the covered panel and keeps interpolated lightmap coordinates',()=>{
+  const raw=[];
+  function panel(lo,hi,z,colour) {
+    for(const [x,y] of [[0,lo],[1,lo],[1,hi],[0,lo],[1,hi],[0,hi]])
+      raw.push(x,y,z,0,0,1,0,0,3,...colour,x/2,y/2);
+  }
+  panel(0,1,0,[1,.72,.26]);
+  panel(.4,.6,-.00045,[1,.93,.85]);
+  panel(.4,.6,-.00045,[1,.93,.85]);
+  const mesh=fitPanels(new Float32Array(raw));
+  let total=0,white=0;
+  for(let i=0;i<mesh.length;i+=42) {
+    const area=((mesh[i+14]-mesh[i])*(mesh[i+29]-mesh[i+1])-
+                (mesh[i+28]-mesh[i])*(mesh[i+15]-mesh[i+1]))/2;
+    total+=area;
+    if(mesh[i+11]>.8)white+=area;
+    for(let j=i;j<i+42;j+=14) {
+      assert.equal(mesh[j+12],mesh[j]/2);
+      assert.equal(mesh[j+13],mesh[j+1]/2);
+    }
+  }
+  assert.ok(Math.abs(total-1)<1e-6 && Math.abs(white-.2)<1e-6);
+});
 test('boarding from either side stows the rifle and ends in the same left seat',()=>{
   const g=start(), t=g.truck;
   assert.equal(doorSide(g),1);

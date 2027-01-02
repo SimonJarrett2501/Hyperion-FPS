@@ -1,4 +1,5 @@
 import { cross,diff,mul,norm,rot,tr,trans,vadd } from '../core/math.js';
+import { fitPanels } from './truck-panels.js';
 import { makeMesh } from '../physics/surfaces.js';
 import { wheelCenter } from '../vehicles/drive.js';
 
@@ -52,24 +53,46 @@ function bakeDetailUV(data) {
     }
   }
 }
+// Shear the reveals with the rake of the glass. The inner frames have their
+// own faces and close the full depth of the aperture up to the rubber seal.
+function frame(out,front,s,offset,width,bottom,top,depth,paint) {
+  const m=tr(0,0,0);
+  const tilt=front?-.286:-.3*s;
+  m[front?4:6]=tilt;
+  m[front?12:14]=-tilt*1.97;
+  const y=(bottom+top)/2;
+  if(front)box(out,1.601,y,offset,depth,top-bottom,width,paint,m);
+  else box(out,offset,y,.991*s,width,top-bottom,depth,paint,m);
+}
 function cab(out,doors,rim) {
   const B=(...args)=>box(out,...args);
   B(.82,.84,0,1.74,.08,1.91,iron);
-  // Keep the liner inside the tapered roof and window pillars.
-  B(.02,1.66,0,.09,1.77,1.60,black);
-  B(.77,2.537,0,1.43,.064,1.578,iron);
+  B(.02,1.66,0,.09,1.77,1.77,black);
+  B(.77,2.537,0,1.56,.064,1.775,iron);
   B(.58,2.484,0,.54,.047,.38,black);
   B(.58,2.459,0,.32,.008,.19,dial);
+  frame(out,true,0,0,1.78,1.954,2.02,.17,black);
+  frame(out,true,0,0,1.78,2.377,2.528,.169,black);
+  frame(out,true,0,-.005,.134,2.018,2.38,.188,iron);
   for(const s of [-1,1]) {
     const z=.47*s;
-    // Floor pan, inset door lining, rubber seal, arm rest and pull handle.
+    // Pillars run all the way from the sill to the headlining.
     B(.9,1.146,.969*s,1.72,.545,.09,iron);
-    B(.273,1.885,.852*s,.453,.94,.1,iron);
-    B(.319,2.197,.822*s,.35,.44,.12,black);
-    B(.78,2.477,.796*s,1.49,.116,.084,black);
-    B(.48,1.934,.855*s,.068,.976,.106,black);
+    B(.292,1.671,.891*s,.457,.556,.22,iron);
+    B(.293,2.195,.837*s,.456,.637,.141,iron);
+    B(.478,1.94,.838*s,.079,1.004,.155,black);
+    B(1.549,1.675,.901*s,.087,.604,.195,iron);
+    B(.776,2.469,.818*s,1.51,.113,.097,black);
+    frame(out,true,0,.853*s,.17,1.966,2.423,.197,iron);
+    frame(out,false,s,1.535,.065,1.968,2.428,.156,black);
+    frame(out,false,s,1.012,1.02,2.392,2.533,.113,black);
     const door=doors[(s+1)/2];
-    box(door,1.018,1.696,1.002*s,.99,.5,.092,iron);
+    box(door,1.018,1.694,1.002*s,.99,.55,.092,iron);
+    frame(door,false,s,1.014,.984,1.937,1.989,.12,black);
+    frame(door,false,s,1.015,.983,2.367,2.408,.116,black);
+    frame(door,false,s,.576,.103,1.988,2.37,.12,iron);
+    frame(door,false,s,1.415,.162,1.988,2.37,.133,iron);
+    box(door,1.02,1.477,.96*s,.984,.052,.068,black);
     box(door,1.05,1.765,.94*s,.68,.27,.04,pad);
     box(door,1.02,1.654,.905*s,.59,.06,.097,black);
     rod(door,[.85,1.81,.895*s],[1.1,1.81,.895*s],.02,silver);
@@ -188,7 +211,7 @@ export function prepareTruck(source,buffer,objects,game) {
   }
   cab(body,doors,rim);
   for(const p of parts) {
-    const data=new Float32Array(p.data);
+    const data=fitPanels(new Float32Array(p.data));
     bakeDetailUV(data);
     p.vao=buffer(data);
     p.count=data.length/14;

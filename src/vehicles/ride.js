@@ -63,22 +63,27 @@ export function leaveTruck(g) {
 // while still in reach, then crosses the transmission tunnel to the left.
 function poseRide(g) {
   const t=g.truck,r=t.ride,s=r.side,u=r.time;
-  const approach=step(0,1,u), clear=step(.87,1.52,u);
-  const climb=step(1.4,2.39,u), sit=step(2.12,2.96,u);
-  const cross=s>0?step(3.15,5.25,u):0;
+  const approach=step(0,.84,u), clear=step(.85,1.34,u);
+  const climb=step(1.27,1.98,u), rise=step(1.56,2.22,u);
+  const pivot=step(1.47,2.12,u), slide=step(2.27,3.31,u);
+  const sit=step(2.87,3.39,u);
+  const duck=step(2.25,2.565,u)*(1-step(2.925,3.28,u));
+  const cross=s>0?step(3.62,5.24,u):0;
   const arch=Math.sin(Math.PI*cross);
-  const x=r.x*(1-approach)+.59*approach-.35*clear+.61*climb-.12*sit+.12*arch;
-  const w=r.z*(1-approach)+s*(1.81*approach+.23*clear-.77*climb-.8*sit)-.94*cross;
-  const h=.62*climb-.212*sit+.12*arch-.1*Math.sin(Math.PI*clear);
-  const turn=-s*1.56;
-  r.turn=turn+(1-approach)*wrap(r.face-turn)-turn*step(1.96,2.95,u)-.45*arch;
-  r.dip=.6*Math.sin(Math.PI*step(1.48,2.88,u))+.54*arch;
-  r.cross=cross;
+  // Turn alongside the open door before traversing the wing. The hips
+  // remain outboard while the first boot clears the lip, then slide across.
+  const x=r.x*(1-approach)+.57*approach-.288*clear+.57*climb-.137*sit+.028*arch;
+  const w=r.z*(1-approach)+s*(1.798*approach+.204*clear-.361*climb-1.171*slide)-.94*cross;
+  const h=-.058*Math.sin(Math.PI*clear)+.644*rise-.194*sit+.096*arch-.057*duck;
+  const turn=-s*Math.PI/2;
+  r.turn=turn+(1-approach)*wrap(r.face-turn)-turn*pivot;
+  r.dip=.185*Math.sin(Math.PI*step(.74,1.41,u))+.31*step(1.26,1.83,u)
+    +.355*pivot-.565*sit+.5*arch+.113*duck;
+  r.roll=-s*(.52+.266*duck)*pivot*(1-step(2.77,3.325,u));
   r.pitch=g.pitch;
-  r.fitted=step(2.4,3.06,u);
-  r.grip=step(r.duration-.73,r.duration-.08,u);
+  r.grip=step(r.duration-.61,r.duration-.045,u);
   if(r.phase!=='drive') {
-    t.doors[s]=step(.96,1.63,u)*(1-step(2.82,3.48,u));
+    t.doors[s]=step(.91,1.53,u)*(1-step(3.21,3.77,u));
     updateFrames(t);
   }
   r.local=mul(tr(x,h,w),rot(1,Math.PI/2-r.turn));
@@ -99,13 +104,13 @@ export function vehicleTick(g,dt,sound) {
   const entry=r.phase==='enter', prev=r.time;
   r.time=clamp(prev+(entry?dt:-dt),0,r.duration);
   const crossed=a=>entry ? prev<a && r.time>=a : prev>a && r.time<=a;
-  if(r.stow && r.time<1) {
-    g.clock=r.time*1.8;
-    if(crossed(.56))sound('stow');
+  if(r.stow && r.time<.8) {
+    g.clock=r.time*2.25;
+    if(crossed(.455))sound('stow');
   } else {g.mode='Carry'; g.clock=0;}
-  if(crossed(entry ? .84:3.64))sound('door-open');
-  if(crossed(entry?2.22:2.97))sound('seat-rustling');
-  if(crossed(entry?3.39:1.02))sound('door-close');
+  if(crossed(entry ? .79:3.87))sound('door-open');
+  if(crossed(entry?2.35:3.27))sound('seat-rustling');
+  if(crossed(entry?3.67:1.02))sound('door-close');
   g.pitch=-.205;
   poseRide(g);
   if(entry && r.time===r.duration) {

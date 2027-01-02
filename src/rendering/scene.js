@@ -710,8 +710,11 @@ function renderFrame(w, h) {
     rt = shot.right;
   } else if (ride) {
     if (ride.phase!=='drive') {
-      const target=trans(truck.base,[.83,1.56,ride.side*1.05]);
-      const offset=diff(trans(truck.base,[-1.28,2.48,ride.side*3.52]),target);
+      // Follow the pivot towards the open window so the rear pillar does
+      // not hide the driver's change of seats. Reverse on the way out.
+      const follow=step(1.79,3.58,ride.time);
+      const target=trans(truck.base,mixv([.83,1.56,ride.side*1.05],[.919,1.987,ride.local[14]],follow));
+      const offset=diff(trans(truck.base,mixv([-1.28,2.48,ride.side*3.52],[.832,2.165,ride.side*2.375],follow)),target);
       const n=norm(offset);
       eye=vadd(target,n,Math.min(Math.hypot(...offset),Math.max(.4,ray(target,n).t-.1)));
       dir=norm(diff(target,eye));
@@ -961,6 +964,7 @@ function renderFrame(w, h) {
     } else if (game.third) draw(d, bodyVP, av.world[d.node]);
     else if (ride) {
       if(!d.rigid) {
+        draw(d,bodyVP,I,d.lower);
         draw(d,bodyVP,I,d.legs);
         draw(d,bodyVP,I,d.fps);
       }

@@ -3,6 +3,7 @@ import { I, tr, diff, norm, cross, vadd } from '../core/math.js';
 import { clip, makeMesh, traceSurfaces } from '../physics/surfaces.js';
 import { staticRanges, drawVisible } from './visibility.js';
 import { balconyDoor, bay, blocks, fixtures, flights, gallery, signs, trucks, foundryZ, endShutters } from '../levels/plant.js';
+import { fitPanels } from './truck-panels.js';
 import { prepareTruck } from './truck.js';
 import { gates, rampGate, datum, gateTop } from '../levels/gates.js';
 import { roofHeight } from '../levels/layout.js';
@@ -172,7 +173,7 @@ function stitchWall(out,[bottom,left,right],seams) {
 // SG-1 has a single baked static batch. Retire only the old moving panels,
 // remove distant landscape behind this wing and instance the original truck.
 export function clearPortals(world,count) {
-  const truck=[], facade=[], crown=roofHeight(0,bay.front);
+  const truck=[], parked=[], facade=[], crown=roofHeight(0,bay.front);
   const joint=Math.fround(datum+6);
   const seams=new Set([balconyDoor.left,balconyDoor.right,-bay.half,bay.half]);
   let lower;
@@ -182,10 +183,26 @@ export function clearPortals(world,count) {
     const z1=Math.max(world[i+2],world[a+2],world[b+2]);
     const x0=Math.min(world[i],world[a],world[b]),x1=Math.max(world[i],world[a],world[b]);
     const y1=Math.max(world[i+1],world[a+1],world[b+1]);
-    if(z0>11.55 && z1<14.79 && x0>=-15.12 && x1<=-6.9 && y1<=2.84 && [3,6,7,10].includes(m)) {
-      for(let j=i;j<i+42;j+=14) {
-        truck.push(world[j]+11.01,world[j+1],world[j+2]-13.162,...world.subarray(j+3,j+12),-1,-1);
+    if(((z0>11.55 && z1<14.79) || (z0>16.49 && z1<19.73)) &&
+       x0>=-15.12 && x1<=-6.9 && y1<=2.84 && [3,6,7,10].includes(m)) {
+      // Keep the baked lightmap in each bay. Only the first provides the
+      // ordered rigid parts for the driveable model and repair hall.
+      // Each flank has a 5 cm white brick buried in the 22 cm stripe.
+      // Its end caps pierce the stripe at grazing angles. Retain the slot
+      // in the ordered export so indices for the axles and doors stay valid.
+      const centre=z1<14.79?13.162:18.1;
+      if(x1< -11.085 && Math.min(world[i+1],world[a+1],world[b+1])>2.052 && y1<2.103 &&
+         Math.min(Math.abs(z0-centre),Math.abs(z1-centre))>1.16 &&
+         Math.max(Math.abs(z0-centre),Math.abs(z1-centre))<1.21)
+        world.copyWithin(a,i,i+14);
+      parked.push(...world.subarray(i,i+42));
+      if(z1<14.79) {
+        for(let j=i;j<i+42;j+=14)
+          truck.push(world[j]+11.01,world[j+1],world[j+2]-13.162,...world.subarray(j+3,j+12),-1,-1);
       }
+      world.copyWithin(a,i,i+14);
+      world[i+8]=world[a+8]=world[b+8]=12;
+      continue;
     }
     const inside=Math.min(Math.abs(x0),Math.abs(x1))>12.81 && Math.max(Math.abs(x0),Math.abs(x1))<20.43;
     const flush=z0===bay.back && z1===bay.back;
@@ -221,7 +238,7 @@ export function clearPortals(world,count) {
     }
   }
   if(lower) stitchWall(facade,lower,seams);
-  return {truck:new Float32Array(truck),facade};
+  return {truck:new Float32Array(truck),parked:new Float32Array(parked),facade};
 }
 
 const palette = [
@@ -278,7 +295,7 @@ function glazeBay(world,batches) {
 
 export function preparePlant(world,map,bytes,buffer,objects,game) {
   indexProfiles(bytes);
-  const {truck,facade}=clearPortals(world,map.batches[0][3]);
+  const {truck,parked,facade}=clearPortals(world,map.batches[0][3]);
   glazeBay(world,map.batches);
   map.lights.push(...fixtures);
   const parts=[], extra=[];
@@ -295,7 +312,8 @@ export function preparePlant(world,map,bytes,buffer,objects,game) {
   batch(foundryMesh(bytes),[()=>I],85,Infinity,{foundry:true});
   batch(shutter(),[()=>rampGate.matrix],-Infinity,227,{clipTop:4});
   batch(shutter(),gates.map(g=>()=>g.matrix),20,Infinity,{clipTop:gateTop});
-  batch(truck,trucks.map(([x,z])=>{
+  batch(fitPanels(parked),[()=>I],-Infinity,220);
+  batch(fitPanels(truck),trucks.map(([x,z])=>{
     const m=tr(x,datum,z);
     m[0]=m[10]=-1; // face the open work area
     return ()=>m;
